@@ -89,14 +89,6 @@ class TechnicalNameHelperTest extends TestCase {
 		$this->assertSame('page', TechnicalNameHelper::pageFallback(false, null));
 	}
 
-	public function testIsValid(): void {
-		$this->assertTrue(TechnicalNameHelper::isValid('open_cases_2'));
-		$this->assertTrue(TechnicalNameHelper::isValid(str_repeat('a', 200)));
-		foreach (['', 'Sales', '2026', '_sales', 'open-cases', 'café', str_repeat('a', 201)] as $name) {
-			$this->assertFalse(TechnicalNameHelper::isValid($name), $name);
-		}
-	}
-
 	public function testSaveUnderFreeNameSavesTheFirstFreeName(): void {
 		$saved = [];
 

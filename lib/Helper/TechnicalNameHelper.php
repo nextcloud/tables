@@ -11,6 +11,7 @@ namespace OCA\Tables\Helper;
 
 use Closure;
 use OCA\Tables\Errors\BadRequestError;
+use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\DB\Exception;
 use OCP\IDBConnection;
 
@@ -20,14 +21,12 @@ use OCP\IDBConnection;
  * guarantees uniqueness; the methods here choose a name that is free.
  */
 class TechnicalNameHelper {
-	public const PATTERN = '/^[a-z][a-z0-9_]*$/';
-	public const MAX_LENGTH = 200;
+	public const MAX_LENGTH = TechnicalNameValidator::MAX_LENGTH;
 	public const START_PAGE_NAME = 'dashboard';
 	public const SAVE_ATTEMPTS = 10;
 
-	public static function isValid(string $technicalName, int $maxLength = self::MAX_LENGTH): bool {
-		return strlen($technicalName) <= $maxLength
-			&& preg_match(self::PATTERN, $technicalName) === 1;
+	public static function isValid(string $technicalName): bool {
+		return TechnicalNameValidator::isValid($technicalName);
 	}
 
 	/**
