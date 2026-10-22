@@ -11,6 +11,7 @@ namespace OCA\Tables\Service;
 
 use OCA\Tables\Db\Context;
 use OCA\Tables\Db\ContextMapper;
+use OCA\Tables\Db\ContextNodeRelation;
 use OCA\Tables\Db\ContextNodeRelationMapper;
 use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageContent;
@@ -21,6 +22,7 @@ use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\ViewMapper;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IDBConnection;
+use OCP\IL10N;
 use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
@@ -34,6 +36,8 @@ final class ContextServiceTest extends TestCase {
 	private MockObject $contextNodeRelMapper;
 	private MockObject $pageMapper;
 	private MockObject $pageContentMapper;
+	private MockObject $widgetService;
+	private MockObject $dbConnection;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -46,7 +50,10 @@ final class ContextServiceTest extends TestCase {
 		$permissionsService = $this->createMock(PermissionsService::class);
 		$userManager = $this->createMock(IUserManager::class);
 		$eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$dbConnection = $this->createMock(IDBConnection::class);
+		$this->dbConnection = $this->createMock(IDBConnection::class);
+		$this->widgetService = $this->createMock(WidgetService::class);
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnArgument(0);
 		$shareService = $this->createMock(ShareService::class);
 		$navigationManager = $this->createMock(INavigationManager::class);
 		$urlGenerator = $this->createMock(IURLGenerator::class);
@@ -60,13 +67,15 @@ final class ContextServiceTest extends TestCase {
 			$permissionsService,
 			$userManager,
 			$eventDispatcher,
-			$dbConnection,
+			$this->dbConnection,
 			$shareService,
 			false,
 			$navigationManager,
 			$urlGenerator,
 			$this->createMock(TableMapper::class),
 			$this->createMock(ViewMapper::class),
+			$this->widgetService,
+			new GridWidgetTypes($l10n),
 		);
 	}
 
@@ -155,6 +164,109 @@ final class ContextServiceTest extends TestCase {
 		self::assertSame(10, $updatedOrders[502]);
 		self::assertSame(20, $updatedContext->getPages()[301]['content'][501]['order']);
 		self::assertSame(10, $updatedContext->getPages()[301]['content'][502]['order']);
+	}
+
+	public function testDeleteRemovesTheWidgetsOfEveryPage(): void {
+		$context = new Context();
+		$context->id = 7;
+		$this->contextMapper->method('findById')->with(7, 'user-1')->willReturn($context);
+		$this->pageMapper->method('getPageIdsForContext')->with(7)->willReturn([301, 302]);
+
+		$this->widgetService->expects($this->once())->method('deleteByPageIds')->with([301, 302]);
+		$this->pageMapper->expects($this->exactly(2))->method('deleteByPageId');
+		$this->contextMapper->expects($this->once())->method('delete')->with($context);
+
+		$this->service->delete(7, 'user-1');
+	}
+
+	public function testDeletingANodeUnlinksItsWidgets(): void {
+		$this->contextNodeRelMapper->method('getRelIdsForNode')->with(11, 0)->willReturn([101, 102]);
+
+		$this->widgetService->expects($this->once())->method('deleteSourcesByNodeRelIds')->with([101, 102]);
+		$this->pageContentMapper->expects($this->once())->method('deleteByNodeRelIds')->with([101, 102]);
+
+		$this->service->deleteNodeRel(11, 0);
+	}
+
+	public function testRemovingANodeFromTheContextUnlinksOnlyItsWidgets(): void {
+		$relation = new ContextNodeRelation();
+		$relation->id = 101;
+		$this->contextNodeRelMapper->method('findById')->with(101)->willReturn($relation);
+		$this->contextNodeRelMapper->method('delete')->willReturnArgument(0);
+		$this->pageContentMapper->method('findByNodeRelation')->willReturn([]);
+
+		$this->widgetService->expects($this->once())->method('deleteSourcesByNodeRelIds')->with([101]);
+		$this->widgetService->expects($this->never())->method('deleteByPageIds');
+		$this->widgetService->expects($this->never())->method('deleteByIds');
+
+		$this->service->removeNodeFromContextAndPages(101);
+	}
+
+	public function testGetPagesWithWidgetsAddsTheWidgetsOfEachPage(): void {
+		$context = new Context();
+		$context->setPages([
+			301 => ['id' => 301, 'page_type' => Page::TYPE_STARTPAGE, 'content' => []],
+			302 => ['id' => 302, 'page_type' => Page::TYPE_GRID, 'content' => []],
+		]);
+		$widget = ['id' => 9, 'type' => 'text', 'title' => null, 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2, 'settings' => ['text' => 'Hi'], 'source' => null];
+		$this->widgetService->method('findByPageIds')->with([301, 302])->willReturn([302 => [$widget]]);
+
+		$pages = $this->service->getPagesWithWidgets($context);
+
+		self::assertSame([], $pages[301]['widgets']);
+		self::assertSame([$widget], $pages[302]['widgets']);
+	}
+
+	public function testImportContextRemapsSourcesAndSkipsInvalidWidgets(): void {
+		$table = new Table();
+		$table->id = 77;
+		$table->setOwnership('user-1');
+		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
+			$context->id = 8;
+			return $context;
+		});
+		$this->contextNodeRelMapper->method('insert')->willReturnCallback(static function (ContextNodeRelation $relation): ContextNodeRelation {
+			$relation->id = 501;
+			return $relation;
+		});
+		$insertedPages = [];
+		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page) use (&$insertedPages): Page {
+			$page->id = 600 + count($insertedPages);
+			$insertedPages[] = $page;
+			return $page;
+		});
+
+		$inserted = [];
+		$this->widgetService->method('insert')->willReturnCallback(function (...$args) use (&$inserted) {
+			$inserted[] = $args;
+			return new \OCA\Tables\Db\Widget();
+		});
+
+		$this->service->importContext($table, [
+			'name' => 'Projects',
+			'nodes' => [['id' => 101, 'node_id' => 5, 'node_type' => 0, 'permissions' => 1]],
+			'pages' => [[
+				'id' => 301,
+				'page_type' => Page::TYPE_GRID,
+				'title' => 'Overview',
+				'emoji' => '📊',
+				'description' => 'At a glance',
+				'content' => [],
+				'widgets' => [
+					['type' => 'data', 'title' => 'Tasks', 'gridX' => 0, 'gridY' => 2, 'gridWidth' => 12, 'gridHeight' => 5, 'settings' => ['unknown' => 10], 'source' => ['nodeRelId' => 101]],
+					['type' => 'data', 'title' => null, 'gridX' => 0, 'gridY' => 7, 'gridWidth' => 6, 'gridHeight' => 5, 'settings' => [], 'source' => ['nodeRelId' => 999]],
+					['type' => 'text', 'title' => null, 'gridX' => 6, 'gridY' => 7, 'gridWidth' => 6, 'gridHeight' => 2, 'settings' => ['text' => 'Hi'], 'source' => ['nodeRelId' => 101]],
+					['type' => 'header', 'title' => null, 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 12, 'gridHeight' => 2, 'settings' => ['heading' => ''], 'source' => null],
+					['type' => 'chart', 'title' => null, 'gridX' => 0, 'gridY' => 9, 'gridWidth' => 12, 'gridHeight' => 2, 'settings' => [], 'source' => null],
+				],
+			]],
+		], 5);
+
+		self::assertSame(['Overview', '📊', 'At a glance'], [$insertedPages[0]->getTitle(), $insertedPages[0]->getEmoji(), $insertedPages[0]->getDescription()]);
+		self::assertCount(3, $inserted);
+		self::assertSame([600, 'data', 'Tasks', ['gridX' => 0, 'gridY' => 2, 'gridWidth' => 12, 'gridHeight' => 5], [], 501], $inserted[0]);
+		self::assertNull($inserted[1][5]);
+		self::assertSame([600, 'text', null, ['gridX' => 6, 'gridY' => 7, 'gridWidth' => 6, 'gridHeight' => 2], ['text' => 'Hi'], null], $inserted[2]);
 	}
 
 	public function testANewApplicationGetsAStartPageNamedDashboard(): void {

@@ -63,6 +63,8 @@ class ContextService {
 		protected IURLGenerator $urlGenerator,
 		private TableMapper $tableMapper,
 		private ViewMapper $viewMapper,
+		private WidgetService $widgetService,
+		private GridWidgetTypes $gridWidgetTypes,
 	) {
 	}
 
@@ -320,6 +322,7 @@ class ContextService {
 			$this->shareService->deleteAllForContext($context);
 			$this->contextNodeRelMapper->deleteAllByContextId($context->getId());
 			$pageIds = $this->pageMapper->getPageIdsForContext($context->getId());
+			$this->widgetService->deleteByPageIds($pageIds);
 			foreach ($pageIds as $pageId) {
 				$this->pageContentMapper->deleteByPageId($pageId);
 				$this->pageMapper->deleteByPageId($pageId);
@@ -333,6 +336,7 @@ class ContextService {
 		try {
 			$nodeRelIds = $this->contextNodeRelMapper->getRelIdsForNode($nodeId, $nodeType);
 			$this->atomic(function () use ($nodeRelIds): void {
+				$this->widgetService->deleteSourcesByNodeRelIds($nodeRelIds);
 				$this->pageContentMapper->deleteByNodeRelIds($nodeRelIds);
 				$this->contextNodeRelMapper->deleteByNodeRelIds($nodeRelIds);
 			}, $this->dbc);
@@ -433,6 +437,7 @@ class ContextService {
 	 */
 	public function removeNodeFromContextAndPages(int $nodeRelationId): array {
 		$nodeRelation = $this->removeNodeFromContextById($nodeRelationId);
+		$this->widgetService->deleteSourcesByNodeRelIds([$nodeRelationId]);
 		$contents = $this->removeNodeRelFromAllPages($nodeRelation);
 		return [$nodeRelation, $contents];
 	}
@@ -638,6 +643,9 @@ class ContextService {
 				$page = new Page();
 				$page->setContextId($newContext->getId());
 				$page->setPageType($pageArr['page_type'] ?? $pageArr['pageType'] ?? '');
+				$page->setTitle($pageArr['title'] ?? null);
+				$page->setEmoji($pageArr['emoji'] ?? null);
+				$page->setDescription($pageArr['description'] ?? null);
 				if ($technicalNames[$pageKey] === null) {
 					$page = $this->pageMapper->insertWithDefaultName($page);
 				} else {
@@ -657,6 +665,10 @@ class ContextService {
 						$pageContent->setOrder($contentArr['order'] ?? 100);
 						$this->pageContentMapper->insert($pageContent);
 					}
+				}
+
+				foreach ($pageArr['widgets'] ?? [] as $widgetArr) {
+					$this->importWidget($page->getId(), $widgetArr, $nodeRelMap);
 				}
 			}
 		}
@@ -692,6 +704,57 @@ class ContextService {
 			}
 		}
 		return $names;
+	}
+
+	/**
+	 * The pages of an application with the widgets of each page under `widgets`.
+	 *
+	 * @throws Exception
+	 */
+	public function getPagesWithWidgets(Context $context): array {
+		$pages = $context->getPages() ?? [];
+		$widgets = $this->widgetService->findByPageIds(array_keys($pages));
+		foreach ($pages as $pageId => $page) {
+			$pages[$pageId]['widgets'] = $widgets[$pageId] ?? [];
+		}
+		return $pages;
+	}
+
+	/**
+	 * Inserts an exported widget on a page. Its source is remapped to the imported node
+	 * relation, and dropped when that node was not imported. A widget whose type or
+	 * settings are not valid is skipped.
+	 *
+	 * @param array<array-key, ContextNodeRelation> $nodeRelMap imported node relations by their exported id
+	 * @throws Exception
+	 * @throws \JsonException
+	 */
+	private function importWidget(int $pageId, mixed $widgetArr, array $nodeRelMap): void {
+		if (!is_array($widgetArr) || !is_string($widgetArr['type'] ?? null)) {
+			return;
+		}
+		try {
+			$hasSource = $this->gridWidgetTypes->get($widgetArr['type'])['hasSource'];
+			$settings = $this->gridWidgetTypes->sanitizeSettings($widgetArr['type'], $widgetArr['settings'] ?? null);
+		} catch (BadRequestError $e) {
+			$this->logger->warning('Skipping an imported widget: ' . $e->getMessage(), ['exception' => $e]);
+			return;
+		}
+		$oldNodeRelId = $hasSource ? ($widgetArr['source']['nodeRelId'] ?? null) : null;
+		$newNodeRel = $oldNodeRelId !== null ? ($nodeRelMap[$oldNodeRelId] ?? null) : null;
+		$this->widgetService->insert(
+			$pageId,
+			$widgetArr['type'],
+			is_string($widgetArr['title'] ?? null) ? $widgetArr['title'] : null,
+			[
+				'gridX' => (int)($widgetArr['gridX'] ?? 0),
+				'gridY' => (int)($widgetArr['gridY'] ?? 0),
+				'gridWidth' => max(1, (int)($widgetArr['gridWidth'] ?? 1)),
+				'gridHeight' => max(1, (int)($widgetArr['gridHeight'] ?? 1)),
+			],
+			$settings,
+			$newNodeRel?->getId(),
+		);
 	}
 
 	/**
@@ -743,7 +806,7 @@ class ContextService {
 			$context->getIcon(),
 			$context->getDescription(),
 			array_values($nodes),
-			$context->getPages(),
+			$this->getPagesWithWidgets($context),
 			array_values($tables),
 		);
 	}
