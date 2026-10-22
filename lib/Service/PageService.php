@@ -19,8 +19,8 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
 use OCA\Tables\Helper\IconHelper;
-use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\ResponseDefinitions;
+use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\TTransactional;
@@ -77,8 +77,8 @@ class PageService {
 	}
 
 	/**
-	 * Adds a grid page to an application. Without a technical name the page gets the first
-	 * free one made from its title; a given technical name that is taken is refused.
+	 * Adds a grid page to an application. Without a technical name the page is named
+	 * `page_<id>`; a given technical name that is taken is refused.
 	 *
 	 * @return TablesPage
 	 * @throws BadRequestError
@@ -100,15 +100,7 @@ class PageService {
 			$page->setTechnicalName($this->validateTechnicalName($technicalName, $context, null));
 			$this->saveNamed(fn () => $this->pageMapper->insert($page), $technicalName);
 		} else {
-			TechnicalNameHelper::saveUnderFreeName(
-				$this->dbc,
-				TechnicalNameHelper::fromText((string)$page->getTitle()),
-				fn (): array => $this->pageMapper->findTechnicalNames($contextId),
-				function (string $name) use ($page): void {
-					$page->setTechnicalName($name);
-					$this->pageMapper->insert($page);
-				},
-			);
+			$page = $this->pageMapper->insertWithDefaultName($page);
 		}
 
 		return $this->find($contextId, $page->getId(), $userId);
@@ -360,7 +352,7 @@ class PageService {
 		try {
 			$save();
 		} catch (Exception $e) {
-			if (!TechnicalNameHelper::isUniqueViolation($e)) {
+			if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
 				throw $e;
 			}
 			throw new BadRequestError('The technical name ' . $technicalName . ' is already used by a page of this application.');
@@ -371,8 +363,8 @@ class PageService {
 	 * @throws BadRequestError
 	 */
 	private function validateTechnicalName(string $technicalName, Context $context, ?int $pageId): string {
-		if (!TechnicalNameHelper::isValid($technicalName)) {
-			throw new BadRequestError('A technical name has 1 to ' . TechnicalNameHelper::MAX_LENGTH . ' lower case letters, digits and underscores and starts with a letter.');
+		if (!TechnicalNameValidator::isValid($technicalName)) {
+			throw new BadRequestError('A technical name has 1 to ' . TechnicalNameValidator::MAX_LENGTH . ' lower case letters, digits and underscores and starts with a letter.');
 		}
 		foreach ($context->getPages() ?? [] as $id => $page) {
 			if ((int)$id !== $pageId && ($page['technical_name'] ?? null) === $technicalName) {

@@ -122,56 +122,25 @@ class PageServiceTest extends TestCase {
 		}
 	}
 
-	public function testCreateInsertsAGridPage(): void {
+	public function testCreateInsertsAGridPageNamedByItsId(): void {
 		$this->permissionsService->method('canManageContextById')->with(7, 'alice')->willReturn(true);
 		$inserted = null;
-		$this->pageMapper->expects($this->once())->method('insert')->willReturnCallback(function (Page $page) use (&$inserted): Page {
+		$this->pageMapper->expects($this->never())->method('insert');
+		$this->pageMapper->expects($this->once())->method('insertWithDefaultName')->willReturnCallback(function (Page $page) use (&$inserted): Page {
 			$page->id = self::GRID_PAGE;
+			$page->setTechnicalName('page_' . self::GRID_PAGE);
 			$inserted = $page;
 			return $page;
 		});
 
 		$this->service->create(7, '  Team Overview ', null, ' home ', '', 'alice');
 
-		$this->assertSame([7, Page::TYPE_GRID, 'team_overview', 'Team Overview', 'home', null], [$inserted->getContextId(), $inserted->getPageType(), $inserted->getTechnicalName(), $inserted->getTitle(), $inserted->getIcon(), $inserted->getDescription()]);
-	}
-
-	public function testCreateGeneratesAFreeTechnicalName(): void {
-		$this->permissionsService->method('canManageContextById')->willReturn(true);
-		$this->pageMapper->method('findTechnicalNames')->with(7)->willReturn(['dashboard' => true, 'overview' => true]);
-		$inserted = null;
-		$this->pageMapper->expects($this->once())->method('insert')->willReturnCallback(function (Page $page) use (&$inserted): Page {
-			$page->id = self::GRID_PAGE;
-			$inserted = $page;
-			return $page;
-		});
-
-		$this->service->create(7, 'Overview', null, null, null, 'alice');
-
-		$this->assertSame('overview_2', $inserted->getTechnicalName());
-	}
-
-	public function testCreateMovesAGeneratedNameToTheNextSuffixWhenAConcurrentSaveTookIt(): void {
-		$this->permissionsService->method('canManageContextById')->willReturn(true);
-		$this->pageMapper->method('findTechnicalNames')->willReturn(['dashboard' => true]);
-		$tried = [];
-		$this->pageMapper->expects($this->exactly(2))->method('insert')->willReturnCallback(function (Page $page) use (&$tried): Page {
-			$tried[] = $page->getTechnicalName();
-			if ($page->getTechnicalName() === 'planning') {
-				throw DbErrorStub::uniqueViolation();
-			}
-			$page->id = self::GRID_PAGE;
-			return $page;
-		});
-
-		$this->service->create(7, 'Planning', null, null, null, 'alice');
-
-		$this->assertSame(['planning', 'planning_2'], $tried);
+		$this->assertSame([7, Page::TYPE_GRID, 'Team Overview', 'home', null], [$inserted->getContextId(), $inserted->getPageType(), $inserted->getTitle(), $inserted->getIcon(), $inserted->getDescription()]);
 	}
 
 	public function testCreateKeepsAGivenTechnicalName(): void {
 		$this->permissionsService->method('canManageContextById')->willReturn(true);
-		$this->pageMapper->expects($this->never())->method('findTechnicalNames');
+		$this->pageMapper->expects($this->never())->method('insertWithDefaultName');
 		$inserted = null;
 		$this->pageMapper->expects($this->once())->method('insert')->willReturnCallback(function (Page $page) use (&$inserted): Page {
 			$page->id = self::GRID_PAGE;

@@ -15294,7 +15294,7 @@
                                         "type": "string",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "Technical name of the page, unique in the application; made from the title when left out"
+                                        "description": "Technical name of the page, unique in the application; `page_<id>` when left out"
                                     },
                                     "icon": {
                                         "type": "string",

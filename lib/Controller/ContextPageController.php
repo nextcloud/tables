@@ -71,7 +71,7 @@ class ContextPageController extends AOCSController {
 	 *
 	 * @param int $contextId ID of the application
 	 * @param string $title Title of the page
-	 * @param string|null $technicalName Technical name of the page, unique in the application; made from the title when left out
+	 * @param string|null $technicalName Technical name of the page, unique in the application; `page_<id>` when left out
 	 * @param string|null $icon Name of the icon shown with the title
 	 * @param string|null $description Description of the page
 	 * @return DataResponse<Http::STATUS_OK, TablesPage, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
