@@ -658,18 +658,21 @@ class ContextService {
 				// insert page conten
 				if (!empty($pageArr['content'])) {
 					foreach ($pageArr['content'] as $contentArr) {
-						$pageContent = new PageContent();
-						$pageContent->setPageId($page->getId());
 						$oldNodeRelId = $contentArr['node_rel_id'] ?? $contentArr['nodeRelId'] ?? null;
 						$newNodeRel = $nodeRelMap[$oldNodeRelId] ?? null;
-						$pageContent->setNodeRelId($newNodeRel ? $newNodeRel->getId() : null);
+						if ($newNodeRel === null) {
+							continue;
+						}
+						$pageContent = new PageContent();
+						$pageContent->setPageId($page->getId());
+						$pageContent->setNodeRelId($newNodeRel->getId());
 						$pageContent->setOrder($contentArr['order'] ?? 100);
 						$this->pageContentMapper->insert($pageContent);
 					}
 				}
 
-				foreach ($pageArr['widgets'] ?? [] as $widgetArr) {
-					$this->importWidget($page->getId(), $widgetArr, $nodeRelMap);
+				foreach (array_values($pageArr['widgets'] ?? []) as $index => $widgetArr) {
+					$this->importWidget($page->getId(), $index, $widgetArr, $nodeRelMap);
 				}
 			}
 		}
@@ -723,20 +726,23 @@ class ContextService {
 
 	/**
 	 * Inserts an exported widget on a page. Its source is remapped to the imported node
-	 * relation, and dropped when that node was not imported. A widget whose type or
-	 * settings are not valid is skipped.
+	 * relation, and dropped when that node was not imported. A widget that would not be
+	 * saved through the API, for its type, settings, title or place on the grid, is
+	 * skipped.
 	 *
 	 * @param array<array-key, ContextNodeRelation> $nodeRelMap imported node relations by their exported id
 	 * @throws Exception
 	 * @throws \JsonException
 	 */
-	private function importWidget(int $pageId, mixed $widgetArr, array $nodeRelMap): void {
+	private function importWidget(int $pageId, int $index, mixed $widgetArr, array $nodeRelMap): void {
 		if (!is_array($widgetArr) || !is_string($widgetArr['type'] ?? null)) {
 			return;
 		}
 		try {
 			$hasSource = $this->gridWidgetTypes->get($widgetArr['type'])['hasSource'];
 			$settings = $this->gridWidgetTypes->sanitizeSettings($widgetArr['type'], $widgetArr['settings'] ?? null);
+			$title = $this->gridWidgetTypes->validateTitle($index, $widgetArr['title'] ?? null);
+			$position = $this->gridWidgetTypes->validatePosition($index, $widgetArr);
 		} catch (BadRequestError $e) {
 			$this->logger->warning('Skipping an imported widget: ' . $e->getMessage(), ['exception' => $e]);
 			return;
@@ -746,13 +752,8 @@ class ContextService {
 		$this->widgetService->insert(
 			$pageId,
 			$widgetArr['type'],
-			is_string($widgetArr['title'] ?? null) ? $widgetArr['title'] : null,
-			[
-				'gridX' => (int)($widgetArr['gridX'] ?? 0),
-				'gridY' => (int)($widgetArr['gridY'] ?? 0),
-				'gridWidth' => max(1, (int)($widgetArr['gridWidth'] ?? 1)),
-				'gridHeight' => max(1, (int)($widgetArr['gridHeight'] ?? 1)),
-			],
+			$title,
+			$position,
 			$settings,
 			$newNodeRel?->getId(),
 			$this->importedIcon($widgetArr['icon'] ?? null),

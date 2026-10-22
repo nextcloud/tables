@@ -79,4 +79,51 @@ class GridWidgetTypesTest extends TestCase {
 		$this->expectExceptionMessage($message);
 		$this->types->sanitizeSettings($type, $settings);
 	}
+
+	public function testAPositionOnTheGridIsKept(): void {
+		$this->assertSame(
+			['gridX' => 6, 'gridY' => 3, 'gridWidth' => 6, 'gridHeight' => 100],
+			$this->types->validatePosition(0, ['gridX' => 6, 'gridY' => 3, 'gridWidth' => 6, 'gridHeight' => 100, 'other' => 1]),
+		);
+	}
+
+	public static function invalidPositions(): array {
+		$at = ['gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2];
+		return [
+			'missing' => [['gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2], 'needs gridX'],
+			'not a whole number' => [['gridX' => '1'] + $at, 'needs gridX'],
+			'below the grid' => [['gridY' => -1] + $at, 'needs gridY'],
+			'too far down' => [['gridY' => 10001] + $at, 'needs gridY'],
+			'no width' => [['gridWidth' => 0] + $at, 'needs gridWidth'],
+			'too high' => [['gridHeight' => 101] + $at, 'needs gridHeight'],
+			'past the last column' => [['gridX' => 7] + $at, 'does not fit in 12 columns'],
+		];
+	}
+
+	/**
+	 * @dataProvider invalidPositions
+	 */
+	public function testAPositionOffTheGridIsRefused(array $widget, string $message): void {
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('Widget 3 ' . $message);
+		$this->types->validatePosition(3, $widget);
+	}
+
+	public function testATitleIsTrimmedAndAnEmptyOneIsNone(): void {
+		$this->assertSame('Notes', $this->types->validateTitle(0, '  Notes '));
+		$this->assertNull($this->types->validateTitle(0, '  '));
+		$this->assertNull($this->types->validateTitle(0, null));
+		$this->assertSame(str_repeat('a', 200), $this->types->validateTitle(0, str_repeat('a', 200)));
+	}
+
+	public function testATitleThatIsTooLongOrNoTextIsRefused(): void {
+		foreach ([str_repeat('a', 201), 5, ['a']] as $title) {
+			try {
+				$this->types->validateTitle(2, $title);
+				$this->fail('Accepted ' . json_encode($title));
+			} catch (BadRequestError $e) {
+				$this->assertStringContainsString('The title of widget 2', $e->getMessage());
+			}
+		}
+	}
 }

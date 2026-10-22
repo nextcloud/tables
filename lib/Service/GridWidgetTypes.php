@@ -41,6 +41,9 @@ class GridWidgetTypes {
 	public const TYPE_DATA = 'data';
 
 	public const GRID_COLUMNS = 12;
+	public const GRID_MAX_HEIGHT = 100;
+	public const GRID_MAX_Y = 10000;
+	public const TITLE_MAX_LENGTH = 200;
 
 	private const HEX_COLOR = '/^#[0-9a-fA-F]{3,6}$/';
 
@@ -176,5 +179,49 @@ class GridWidgetTypes {
 			throw new BadRequestError('Widget setting ' . $label . ' must be one of: ' . implode(', ', $allowed) . '.');
 		}
 		return $value;
+	}
+
+	/**
+	 * The title of a widget, trimmed, or null when it has none.
+	 *
+	 * @throws BadRequestError
+	 */
+	public function validateTitle(int $index, mixed $title): ?string {
+		if ($title === null) {
+			return null;
+		}
+		if (!is_string($title) || mb_strlen(trim($title)) > self::TITLE_MAX_LENGTH) {
+			throw new BadRequestError('The title of widget ' . $index . ' must be a text of at most ' . self::TITLE_MAX_LENGTH . ' characters.');
+		}
+		$title = trim($title);
+		return $title === '' ? null : $title;
+	}
+
+	/**
+	 * The place of a widget on a grid of {@see self::GRID_COLUMNS} columns.
+	 *
+	 * @param array<array-key, mixed> $widget
+	 * @return array{gridX: int, gridY: int, gridWidth: int, gridHeight: int}
+	 * @throws BadRequestError
+	 */
+	public function validatePosition(int $index, array $widget): array {
+		$limits = [
+			'gridX' => [0, self::GRID_COLUMNS - 1],
+			'gridY' => [0, self::GRID_MAX_Y],
+			'gridWidth' => [1, self::GRID_COLUMNS],
+			'gridHeight' => [1, self::GRID_MAX_HEIGHT],
+		];
+		$position = [];
+		foreach ($limits as $name => [$minimum, $maximum]) {
+			$value = $widget[$name] ?? null;
+			if (!is_int($value) || $value < $minimum || $value > $maximum) {
+				throw new BadRequestError('Widget ' . $index . ' needs ' . $name . ' as a whole number from ' . $minimum . ' to ' . $maximum . '.');
+			}
+			$position[$name] = $value;
+		}
+		if ($position['gridX'] + $position['gridWidth'] > self::GRID_COLUMNS) {
+			throw new BadRequestError('Widget ' . $index . ' does not fit in ' . self::GRID_COLUMNS . ' columns.');
+		}
+		return $position;
 	}
 }
