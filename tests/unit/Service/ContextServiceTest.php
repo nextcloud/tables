@@ -13,6 +13,7 @@ use OCA\Tables\Db\Context;
 use OCA\Tables\Db\ContextMapper;
 use OCA\Tables\Db\ContextNodeRelation;
 use OCA\Tables\Db\ContextNodeRelationMapper;
+use OCA\Tables\Db\MenuItemMapper;
 use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageContent;
 use OCA\Tables\Db\PageContentMapper;
@@ -37,6 +38,7 @@ final class ContextServiceTest extends TestCase {
 	private MockObject $pageMapper;
 	private MockObject $pageContentMapper;
 	private MockObject $widgetService;
+	private MockObject $menuItemMapper;
 	private MockObject $dbConnection;
 
 	protected function setUp(): void {
@@ -52,6 +54,7 @@ final class ContextServiceTest extends TestCase {
 		$eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->dbConnection = $this->createMock(IDBConnection::class);
 		$this->widgetService = $this->createMock(WidgetService::class);
+		$this->menuItemMapper = $this->createMock(MenuItemMapper::class);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		$shareService = $this->createMock(ShareService::class);
@@ -76,6 +79,7 @@ final class ContextServiceTest extends TestCase {
 			$this->createMock(ViewMapper::class),
 			$this->widgetService,
 			new GridWidgetTypes($l10n),
+			$this->menuItemMapper,
 		);
 	}
 
@@ -177,6 +181,35 @@ final class ContextServiceTest extends TestCase {
 		$this->contextMapper->expects($this->once())->method('delete')->with($context);
 
 		$this->service->delete(7, 'user-1');
+	}
+
+	public function testDeleteRemovesTheApplicationBeforeWhatBelongsToIt(): void {
+		$context = new Context();
+		$context->id = 7;
+		$this->contextMapper->method('findById')->willReturn($context);
+		$this->pageMapper->method('getPageIdsForContext')->willReturn([301]);
+		$calls = [];
+		$this->contextMapper->method('delete')->willReturnCallback(static function (Context $deleted) use (&$calls): Context {
+			$calls[] = 'application';
+			return $deleted;
+		});
+		$this->menuItemMapper->method('deleteAllByContextId')->with(7)->willReturnCallback(static function () use (&$calls): void {
+			$calls[] = 'menu';
+		});
+		$this->contextNodeRelMapper->method('deleteAllByContextId')->willReturnCallback(static function () use (&$calls): void {
+			$calls[] = 'nodes';
+		});
+		$this->widgetService->method('deleteByPageIds')->willReturnCallback(static function () use (&$calls): void {
+			$calls[] = 'widgets';
+		});
+		$this->pageMapper->method('deleteByPageId')->willReturnCallback(static function () use (&$calls): int {
+			$calls[] = 'page';
+			return 1;
+		});
+
+		$this->service->delete(7, 'alice');
+
+		$this->assertSame(['application', 'menu', 'nodes', 'widgets', 'page'], $calls);
 	}
 
 	public function testDeletingANodeUnlinksItsWidgets(): void {
