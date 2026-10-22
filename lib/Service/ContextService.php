@@ -983,7 +983,87 @@ class ContextService {
 			}
 		}
 
+		if (is_array($context['menuItems'] ?? null)) {
+			$this->importContextMenu($newContext->getId(), $context['menuItems'], $pageMap, $tableOldId, $table->getId());
+		}
+
 		return $newContext;
+	}
+
+	/**
+	 * Inserts the exported menu of an imported application. An item opening the imported
+	 * table or one of the imported pages points at its new id and a link is kept; an item
+	 * opening anything else, or that is not valid, is skipped, and a child whose parent
+	 * was skipped moves to the top. Technical names stay unique within the menu.
+	 *
+	 * @param array<array-key, mixed> $menuItems exported menu items
+	 * @param array<array-key, Page> $pageMap imported pages by their exported id
+	 * @throws Exception
+	 */
+	private function importContextMenu(int $contextId, array $menuItems, array $pageMap, int $tableOldId, int $tableId): void {
+		$kept = [];
+		foreach ($menuItems as $item) {
+			if (!is_array($item)) {
+				continue;
+			}
+			$targetType = $item['targetType'] ?? null;
+			$targetId = match ($targetType) {
+				MenuItem::TARGET_TABLE => ($item['targetId'] ?? null) === $tableOldId ? $tableId : null,
+				MenuItem::TARGET_PAGE => isset($pageMap[$item['targetId'] ?? '']) ? $pageMap[$item['targetId']]->getId() : null,
+				default => null,
+			};
+			try {
+				$input = MenuItemInput::createFromInputArray([
+					'label' => $item['label'] ?? null,
+					'icon' => $item['icon'] ?? null,
+					'description' => $item['description'] ?? null,
+					'targetType' => $targetType,
+					'targetId' => $targetId,
+					'url' => $item['url'] ?? null,
+				]);
+			} catch (InvalidArgumentException $e) {
+				$this->logger->info('Skipping an imported menu item: ' . $e->getMessage());
+				continue;
+			}
+			$kept[] = [
+				'input' => $input,
+				'id' => $item['id'] ?? null,
+				'parentId' => $item['parentId'] ?? null,
+				'name' => is_string($item['technicalName'] ?? null) ? $item['technicalName'] : null,
+			];
+		}
+
+		$names = TechnicalNameHelper::assign(array_map(static fn (array $item): array => [
+			'name' => $item['name'],
+			'fallback' => TechnicalNameHelper::fromText($item['input']->getLabel(), 'item'),
+		], $kept));
+		$keptIds = array_filter(array_column($kept, 'id'), static fn (mixed $id): bool => $id !== null);
+
+		$newIds = [];
+		foreach ([false, true] as $childPass) {
+			foreach ($kept as $position => $item) {
+				$isChild = $item['parentId'] !== null && in_array($item['parentId'], $keptIds, true);
+				if ($isChild !== $childPass) {
+					continue;
+				}
+				$input = $item['input'];
+				$menuItem = new MenuItem();
+				$menuItem->setContextId($contextId);
+				$menuItem->setLabel($input->getLabel());
+				$menuItem->setIcon($input->getIcon());
+				$menuItem->setDescription($input->getDescription());
+				$menuItem->setTargetType($input->getTargetType());
+				$menuItem->setTargetId($input->getTargetId());
+				$menuItem->setUrl($input->getUrl());
+				$menuItem->setTechnicalName($names[$position]);
+				$menuItem->setOrder(($position + 1) * 10);
+				$menuItem->setParentId($isChild ? ($newIds[$item['parentId']] ?? null) : null);
+				$this->menuItemMapper->insert($menuItem);
+				if ($item['id'] !== null) {
+					$newIds[$item['id']] = $menuItem->getId();
+				}
+			}
+		}
 	}
 
 	/**
@@ -1125,7 +1205,144 @@ class ContextService {
 			array_values($nodes),
 			$this->getPagesWithWidgets($context),
 			array_values($tables),
+			$this->exportMenu($context, $nodes),
 		);
+	}
+
+	/**
+	 * The menu of an application as a scheme carries it: a table or view by its uuid, a
+	 * page and a parent by their technical name. A broken item is left out.
+	 *
+	 * @param array<array-key, array<string, mixed>> $nodes the nodes of the scheme, with their uuid
+	 * @return list<array{label: string, icon: ?string, description: ?string, targetType: string, technicalName: string, url: ?string, targetUuid: ?string, targetPage: ?string, parent: ?string}>
+	 */
+	private function exportMenu(Context $context, array $nodes): array {
+		$uuids = [];
+		foreach ($nodes as $node) {
+			if (isset($node['node_uuid'])) {
+				$uuids[sprintf('t%di%d', $node['node_type'], $node['node_id'])] = $node['node_uuid'];
+			}
+		}
+		$pageNames = [];
+		foreach ($context->getPages() ?? [] as $pageId => $page) {
+			$pageNames[(int)$pageId] = $page['technical_name'] ?? null;
+		}
+		$names = [];
+		foreach ($context->getMenuItems() ?? [] as $item) {
+			$names[$item['id']] = $item['technicalName'];
+		}
+
+		$menu = [];
+		foreach ($context->getMenuItems() ?? [] as $item) {
+			if ($item['broken']) {
+				continue;
+			}
+			$target = self::menuTargetNode($item['targetType'], $item['targetId']);
+			$targetUuid = $target !== null ? ($uuids[$target[0]] ?? null) : null;
+			$targetPage = $item['targetType'] === MenuItem::TARGET_PAGE ? ($pageNames[$item['targetId']] ?? null) : null;
+			if (($target !== null && $targetUuid === null) || ($item['targetType'] === MenuItem::TARGET_PAGE && $targetPage === null)) {
+				continue;
+			}
+			$menu[] = [
+				'label' => $item['label'],
+				'icon' => $item['icon'],
+				'description' => $item['description'],
+				'targetType' => $item['targetType'],
+				'technicalName' => $item['technicalName'],
+				'url' => $item['url'],
+				'targetUuid' => $targetUuid,
+				'targetPage' => $targetPage,
+				'parent' => $item['parentId'] !== null ? ($names[$item['parentId']] ?? null) : null,
+			];
+		}
+		return $menu;
+	}
+
+	/**
+	 * The menu of a scheme for an application of this instance. Tables and views are
+	 * found by uuid and pages by technical name; an item that is invalid, whose target is
+	 * not here or that the user cannot manage is skipped, and a child whose parent was
+	 * skipped moves to the top.
+	 *
+	 * @param list<mixed> $schemeMenu
+	 * @return list<MenuItemInput>
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException
+	 */
+	private function importMenu(Context $context, array $schemeMenu, string $userId): array {
+		$pageIds = [];
+		foreach ($context->getPages() ?? [] as $pageId => $page) {
+			if (is_string($page['technical_name'] ?? null)) {
+				$pageIds[$page['technical_name']] = (int)$pageId;
+			}
+		}
+
+		$items = [];
+		foreach ($schemeMenu as $entry) {
+			if (!is_array($entry) || !is_string($entry['targetType'] ?? null)) {
+				continue;
+			}
+			$targetId = null;
+			if ($entry['targetType'] === MenuItem::TARGET_TABLE || $entry['targetType'] === MenuItem::TARGET_VIEW) {
+				$uuid = $entry['targetUuid'] ?? null;
+				$node = !is_string($uuid) ? null : ($entry['targetType'] === MenuItem::TARGET_TABLE
+					? $this->tableMapper->findByUuid($uuid)
+					: $this->viewMapper->findByUuid($uuid));
+				$nodeType = $entry['targetType'] === MenuItem::TARGET_TABLE ? Application::NODE_TYPE_TABLE : Application::NODE_TYPE_VIEW;
+				if ($node === null || !$this->permissionsService->canManageNodeById($nodeType, $node->getId(), $userId)) {
+					continue;
+				}
+				$targetId = $node->getId();
+			} elseif ($entry['targetType'] === MenuItem::TARGET_PAGE) {
+				$targetId = $pageIds[$entry['targetPage'] ?? ''] ?? null;
+				if ($targetId === null) {
+					continue;
+				}
+			}
+			try {
+				$items[] = [
+					'input' => MenuItemInput::createFromInputArray([
+						'label' => $entry['label'] ?? null,
+						'icon' => $entry['icon'] ?? null,
+						'description' => $entry['description'] ?? null,
+						'targetType' => $entry['targetType'],
+						'targetId' => $targetId,
+						'url' => $entry['url'] ?? null,
+						'technicalName' => $entry['technicalName'] ?? null,
+					]),
+					'parent' => is_string($entry['parent'] ?? null) ? $entry['parent'] : null,
+				];
+			} catch (InvalidArgumentException $e) {
+				$this->logger->info('Skipping an imported menu item: ' . $e->getMessage());
+			}
+		}
+
+		$items = array_values($items);
+		$topLevelPositions = [];
+		foreach ($items as $position => $item) {
+			$technicalName = $item['input']->getTechnicalName();
+			if ($item['parent'] === null && $technicalName !== null && !isset($topLevelPositions[$technicalName])) {
+				$topLevelPositions[$technicalName] = $position;
+			}
+		}
+		$menu = [];
+		$usedNames = [];
+		foreach ($items as $item) {
+			$input = $item['input'];
+			$parentIndex = $item['parent'] !== null ? ($topLevelPositions[$item['parent']] ?? null) : null;
+			$technicalName = $input->getTechnicalName();
+			if ($technicalName !== null && isset($usedNames[$technicalName])) {
+				$technicalName = null;
+			}
+			if ($technicalName !== null) {
+				$usedNames[$technicalName] = true;
+			}
+			$menu[] = new MenuItemInput(
+				$input->getLabel(), $input->getIcon(), $input->getDescription(), $input->getTargetType(),
+				$input->getTargetId(), $input->getUrl(), $technicalName, $parentIndex,
+			);
+		}
+		return $menu;
 	}
 
 	/**
@@ -1205,6 +1422,7 @@ class ContextService {
 	 * @param array $nodes
 	 * @param array $tables
 	 * @param string $userId
+	 * @param list<mixed>|null $menuItems the menu of the scheme; null leaves the menu alone
 	 *
 	 * @return Context
 	 *
@@ -1218,7 +1436,7 @@ class ContextService {
 	 * @throws NotFoundExceptionInterface
 	 * @throws PermissionError
 	 */
-	public function importScheme(int $contextId, string $name, string $iconName, string $description, array $nodes, array $tables, string $userId): Context {
+	public function importScheme(int $contextId, string $name, string $iconName, string $description, array $nodes, array $tables, string $userId, ?array $menuItems = null): Context {
 		// Validate the structure of the columns and views arrays
 		if (!isset($tables['addTables']) || !is_array($tables['addTables'])
 			|| !isset($tables['modifyTables']) || !is_array($tables['modifyTables'])) {
@@ -1255,6 +1473,9 @@ class ContextService {
 			}
 			$tableService->validateTableScheme($tableScheme);
 			$table = $this->tableMapper->findByUuid($tableScheme['uuid']);
+			if ($table === null) {
+				throw new BadRequestError('The table ' . $tableScheme['uuid'] . ' to modify does not exist.');
+			}
 			$tableService->updateTableStructure($table->getId(), $tableScheme['columns'], $tableScheme['views'], $tableScheme['columnOrder'], $tableScheme['sort'], $userId);
 		}
 
@@ -1263,6 +1484,9 @@ class ContextService {
 		foreach ($nodes as $node) {
 			if ($node['node_type'] === Application::NODE_TYPE_TABLE) {
 				$table = $this->tableMapper->findByUuid($node['node_uuid']);
+				if ($table === null) {
+					continue;
+				}
 				$resolvedNodes[] = [
 					'id' => $table->getId(),
 					'type' => $node['node_type'],
@@ -1270,6 +1494,9 @@ class ContextService {
 				];
 			} elseif ($node['node_type'] === Application::NODE_TYPE_VIEW) {
 				$view = $this->viewMapper->findByUuid($node['node_uuid']);
+				if ($view === null) {
+					continue;
+				}
 				$resolvedNodes[] = [
 					'id' => $view->getId(),
 					'type' => $node['node_type'],
@@ -1278,8 +1505,8 @@ class ContextService {
 			}
 		}
 
-		$context = $this->update($contextId, $userId, $name, $iconName, $description, $resolvedNodes);
+		$menu = $menuItems !== null ? $this->importMenu($this->contextMapper->findById($contextId, $userId), $menuItems, $userId) : null;
 
-		return $context;
+		return $this->update($contextId, $userId, $name, $iconName, $description, $resolvedNodes, $menu);
 	}
 }

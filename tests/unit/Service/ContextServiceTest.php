@@ -26,6 +26,7 @@ use OCA\Tables\Db\Table;
 use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
 use OCA\Tables\Db\ViewMapper;
+use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\PermissionError;
 use OCA\Tables\Model\MenuItemInput;
 use OCA\Tables\Tests\Unit\Database\DbErrorStub;
@@ -989,6 +990,121 @@ final class ContextServiceTest extends TestCase {
 
 		$this->assertSame(['Overview' => null, 'Docs' => 'Overview'], self::parentLabels($inserted));
 		$this->assertSame([3, null], array_map(static fn (MenuItem $item) => $item->getTargetId(), $inserted));
+	}
+
+	public function testTheSchemeCarriesTheMenuByUuidAndTechnicalName(): void {
+		$context = $this->contextWithMenu(7, [
+			['id' => 1, 'label' => 'Dashboard', 'icon' => 'home', 'description' => null, 'targetType' => 'page', 'targetId' => 301, 'url' => null, 'technicalName' => 'dashboard', 'order' => 10, 'parentId' => null, 'broken' => false],
+			['id' => 2, 'label' => 'Docs', 'icon' => null, 'description' => 'How it works', 'targetType' => 'url', 'targetId' => null, 'url' => 'https://example.org', 'technicalName' => 'docs', 'order' => 20, 'parentId' => 1, 'broken' => false],
+			['id' => 3, 'label' => 'Gone', 'icon' => null, 'description' => null, 'targetType' => 'view', 'targetId' => 99, 'url' => null, 'technicalName' => 'gone', 'order' => 30, 'parentId' => null, 'broken' => true],
+			['id' => 4, 'label' => 'Not exported', 'icon' => null, 'description' => null, 'targetType' => 'table', 'targetId' => 98, 'url' => null, 'technicalName' => 'hidden', 'order' => 40, 'parentId' => null, 'broken' => false],
+		]);
+		$context->setPages([301 => ['id' => 301, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'dashboard', 'content' => []]]);
+		$this->contextMapper->method('findById')->willReturn($context);
+
+		$menu = $this->service->getScheme(7, 'user-1')->getMenuItems();
+
+		$this->assertSame([
+			['label' => 'Dashboard', 'icon' => 'home', 'description' => null, 'targetType' => 'page', 'technicalName' => 'dashboard', 'url' => null, 'targetUuid' => null, 'targetPage' => 'dashboard', 'parent' => null],
+			['label' => 'Docs', 'icon' => null, 'description' => 'How it works', 'targetType' => 'url', 'technicalName' => 'docs', 'url' => 'https://example.org', 'targetUuid' => null, 'targetPage' => null, 'parent' => 'dashboard'],
+		], $menu);
+	}
+
+	public function testImportingASchemeReplacesTheMenuWithWhatCanBeUsedHere(): void {
+		$context = $this->contextWithMenu(7, []);
+		$context->setPages([301 => ['id' => 301, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'dashboard', 'content' => []]]);
+		$this->contextMapper->method('findById')->willReturn($context);
+		$this->contextMapper->method('update')->willReturnArgument(0);
+		$relations = [];
+		$this->expectNodeInsertion($relations);
+		$this->expectExistingTargets([], [4 => new Table()]);
+		$this->pageContentMapper->method('insert')->willReturnCallback(static function (PageContent $content): PageContent {
+			$content->id = 501;
+			return $content;
+		});
+		$table = new Table();
+		$table->id = 4;
+		$this->tableMapper->method('findByUuid')->willReturnMap([['table-uuid', $table], ['missing-uuid', null]]);
+		$this->viewMapper->method('findByUuid')->willReturn(null);
+		$this->permissionsService->method('canManageNodeById')->willReturn(true);
+		$inserted = [];
+		$this->expectMenuReplacement(7, $inserted);
+
+		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => []], 'user-1', [
+			['label' => 'Dashboard', 'targetType' => 'page', 'targetPage' => 'dashboard', 'technicalName' => 'dashboard'],
+			['label' => 'Requests', 'targetType' => 'table', 'targetUuid' => 'table-uuid', 'technicalName' => 'requests', 'parent' => 'dashboard'],
+			['label' => 'Missing table', 'targetType' => 'table', 'targetUuid' => 'missing-uuid'],
+			['label' => 'Missing view', 'targetType' => 'view', 'targetUuid' => 'view-uuid'],
+			['label' => 'Missing page', 'targetType' => 'page', 'targetPage' => 'overview'],
+			['label' => 'Bad link', 'targetType' => 'url', 'url' => 'javascript:alert(1)'],
+			['label' => 'Docs', 'targetType' => 'url', 'url' => 'https://example.org', 'technicalName' => 'requests', 'parent' => 'missing'],
+		]);
+
+		$this->assertSame([
+			['Dashboard', 'page', 301, 'dashboard', null],
+			['Docs', 'url', null, 'docs', null],
+			['Requests', 'table', 4, 'requests', null],
+		], self::describeMenu($inserted));
+		$this->assertSame([null, null, 1], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
+		$this->assertSame([10, 30, 20], array_map(static fn (MenuItem $item) => $item->getOrder(), $inserted));
+		$this->assertSame([[4, Application::NODE_TYPE_TABLE]], array_map(static fn (ContextNodeRelation $relation): array => [$relation->getNodeId(), $relation->getNodeType()], $relations));
+	}
+
+	public function testImportingASchemeWithoutAMenuLeavesTheMenuAlone(): void {
+		$this->contextMapper->method('findById')->willReturn($this->contextWithMenu(7, []));
+		$this->contextMapper->method('update')->willReturnArgument(0);
+		$this->menuItemMapper->expects($this->never())->method('deleteAllByContextId');
+
+		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => []], 'user-1');
+	}
+
+	public function testImportingASchemeRefusesToModifyATableThatIsNotHere(): void {
+		$this->tableMapper->method('findByUuid')->willReturn(null);
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('does not exist');
+		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => [['uuid' => 'missing-uuid', 'title' => 'T', 'columns' => [], 'views' => [], 'columnOrder' => [], 'sort' => []]]], 'user-1');
+	}
+
+	public function testAnImportedApplicationKeepsTheMenuItemsItCanUse(): void {
+		$table = new Table();
+		$table->id = 40;
+		$table->setOwnership('user-1');
+		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
+			$context->id = 8;
+			return $context;
+		});
+		$this->contextNodeRelMapper->method('insert')->willReturnArgument(0);
+		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page): Page {
+			$page->id = 80;
+			return $page;
+		});
+		$inserted = [];
+		$this->menuItemMapper->method('insert')->willReturnCallback(static function (MenuItem $item) use (&$inserted): MenuItem {
+			$item->id = 900 + count($inserted);
+			$inserted[] = $item;
+			return $item;
+		});
+
+		$this->service->importContext($table, [
+			'name' => 'Projects',
+			'nodes' => [['id' => 1, 'node_id' => 4, 'node_type' => 0]],
+			'pages' => [3 => ['id' => 3, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'dashboard']],
+			'menuItems' => [
+				['id' => 11, 'label' => 'Dashboard', 'targetType' => 'page', 'targetId' => 3, 'technicalName' => 'dashboard', 'parentId' => null],
+				['id' => 12, 'label' => 'Tasks', 'targetType' => 'table', 'targetId' => 4, 'technicalName' => 'tasks', 'parentId' => 11],
+				['id' => 13, 'label' => 'Other table', 'targetType' => 'table', 'targetId' => 5, 'technicalName' => 'other', 'parentId' => null],
+				['id' => 14, 'label' => 'A view', 'targetType' => 'view', 'targetId' => 6, 'technicalName' => 'a_view', 'parentId' => null],
+				['id' => 15, 'label' => 'Docs', 'targetType' => 'url', 'url' => 'https://example.org', 'icon' => 'book', 'technicalName' => 'tasks', 'parentId' => 13],
+			],
+		], 4);
+
+		$this->assertSame([
+			['Dashboard', 'page', 80, 'dashboard', null],
+			['Docs', 'url', null, 'tasks_2', 'book'],
+			['Tasks', 'table', 40, 'tasks', null],
+		], self::describeMenu($inserted));
+		$this->assertSame([null, null, 900], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
 	}
 
 	private function buildPageContent(int $id, int $pageId, int $nodeRelId, int $order): PageContent {

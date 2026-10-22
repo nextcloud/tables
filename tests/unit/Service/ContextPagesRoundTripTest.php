@@ -25,6 +25,7 @@ use OCA\Tables\Db\WidgetMapper;
 use OCA\Tables\Db\WidgetSourceMapper;
 use OCA\Tables\Helper\GroupHelper;
 use OCA\Tables\Helper\UserHelper;
+use OCA\Tables\Model\MenuItemInput;
 use OCA\Tables\Service\ContextService;
 use OCA\Tables\Service\GridWidgetTypes;
 use OCA\Tables\Service\PermissionsService;
@@ -157,6 +158,36 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$this->assertNull($gridPages[0]['icon']);
 		$this->assertNull($gridPages[0]['widgets'][0]['icon']);
 		$this->assertSame('Where to start', $gridPages[0]['widgets'][0]['description']);
+	}
+
+	public function testTheMenuIsImportedWithItsPagesAndNesting(): void {
+		[$context, $relation, $gridPageId] = $this->createContextWithGridPage();
+		$this->service->update($context->getId(), self::OWNER, null, null, null, null, MenuItemInput::createListFromInputArray([
+			['label' => 'Overview', 'targetType' => 'page', 'targetId' => $gridPageId, 'technicalName' => 'overview'],
+			['label' => 'Docs', 'url' => 'https://example.org', 'icon' => 'book', 'description' => 'How it works', 'parentIndex' => 0],
+		]));
+		$table = new Table();
+		$table->id = 4244;
+		$table->setOwnership(self::OWNER);
+		$exported = json_decode(json_encode(array_merge(
+			$this->contextMapper->findById($context->getId(), self::OWNER)->jsonSerialize(),
+			['pages' => $this->service->getPagesWithWidgets($this->contextMapper->findById($context->getId(), self::OWNER))],
+		)), true);
+		$exported['nodes'][$relation->getId()]['node_id'] = 4244;
+
+		$imported = $this->service->importContext($table, $exported, 4244);
+		$this->assertNotNull($imported);
+		$this->contextIds[] = $imported->getId();
+
+		$importedContext = $this->contextMapper->findById($imported->getId(), self::OWNER);
+		$menu = $importedContext->getMenuItems();
+		$importedGridPageId = array_key_first(array_filter($importedContext->getPages(), static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID));
+		$this->assertSame(
+			[['overview', 'page', $importedGridPageId, null, null], ['docs', 'url', null, 'book', 'How it works']],
+			array_map(static fn (array $item): array => [$item['technicalName'], $item['targetType'], $item['targetId'], $item['icon'], $item['description']], $menu),
+		);
+		$this->assertSame([null, $menu[0]['id']], array_column($menu, 'parentId'));
+		$this->assertNotSame($gridPageId, $importedGridPageId);
 	}
 
 	public function testRemovingTheNodeKeepsTheWidgetAndDeletingTheContextRemovesIt(): void {
