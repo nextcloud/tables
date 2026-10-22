@@ -12,8 +12,8 @@ namespace OCA\Tables\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * A widget on a grid page: its type, optional title, its place on the grid and its
- * settings, stored as one JSON object.
+ * A widget on a grid page: its type, optional title, icon and description, its place
+ * on the grid and its settings, stored as one JSON object.
  *
  * @psalm-type TablesWidgetSettingValue = string|int|float|bool|null
  *
@@ -23,6 +23,10 @@ use OCP\AppFramework\Db\Entity;
  * @method setType(string $value): void
  * @method getTitle(): ?string
  * @method setTitle(?string $value): void
+ * @method getIcon(): ?string
+ * @method setIcon(?string $value): void
+ * @method getDescription(): ?string
+ * @method setDescription(?string $value): void
  * @method getGridX(): int
  * @method setGridX(int $value): void
  * @method getGridY(): int
@@ -38,6 +42,8 @@ class Widget extends Entity implements \JsonSerializable {
 	protected ?int $pageId = null;
 	protected ?string $type = null;
 	protected ?string $title = null;
+	protected ?string $icon = null;
+	protected ?string $description = null;
 	protected ?int $gridX = null;
 	protected ?int $gridY = null;
 	protected ?int $gridWidth = null;
@@ -82,6 +88,8 @@ class Widget extends Entity implements \JsonSerializable {
 			'pageId' => $this->getPageId(),
 			'type' => $this->getType(),
 			'title' => $this->getTitle(),
+			'icon' => $this->getIcon(),
+			'description' => $this->getDescription(),
 			'gridX' => $this->getGridX(),
 			'gridY' => $this->getGridY(),
 			'gridWidth' => $this->getGridWidth(),

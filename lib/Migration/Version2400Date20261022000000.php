@@ -17,7 +17,7 @@ use OCP\Migration\SimpleMigrationStep;
 use Override;
 
 /**
- * Grid pages: a title, emoji and description on pages, the widgets of a page with
+ * Grid pages: a title, icon and description on pages, the widgets of a page with
  * their settings as one JSON object, and the node a data widget shows.
  */
 class Version2400Date20261022000000 extends SimpleMigrationStep {
@@ -43,8 +43,8 @@ class Version2400Date20261022000000 extends SimpleMigrationStep {
 		if (!$table->hasColumn('title')) {
 			$table->addColumn('title', Types::STRING, ['notnull' => false, 'length' => 200]);
 		}
-		if (!$table->hasColumn('emoji')) {
-			$table->addColumn('emoji', Types::STRING, ['notnull' => false, 'length' => 64]);
+		if (!$table->hasColumn('icon')) {
+			$table->addColumn('icon', Types::STRING, ['notnull' => false, 'length' => 64]);
 		}
 		if (!$table->hasColumn('description')) {
 			$table->addColumn('description', Types::TEXT, ['notnull' => false]);
@@ -63,6 +63,8 @@ class Version2400Date20261022000000 extends SimpleMigrationStep {
 		$table->addColumn('page_id', Types::INTEGER, ['notnull' => true]);
 		$table->addColumn('type', Types::STRING, ['notnull' => true, 'length' => 64]);
 		$table->addColumn('title', Types::STRING, ['notnull' => false, 'length' => 200]);
+		$table->addColumn('icon', Types::STRING, ['notnull' => false, 'length' => 64]);
+		$table->addColumn('description', Types::TEXT, ['notnull' => false]);
 		$table->addColumn('grid_x', Types::SMALLINT, ['notnull' => true, 'default' => 0]);
 		$table->addColumn('grid_y', Types::INTEGER, ['notnull' => true, 'default' => 0]);
 		$table->addColumn('grid_width', Types::SMALLINT, ['notnull' => true, 'default' => 1]);

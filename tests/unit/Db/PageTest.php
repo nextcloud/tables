@@ -34,12 +34,12 @@ class PageTest extends DatabaseTestCase {
 		parent::tearDown();
 	}
 
-	public function testAGridPageKeepsItsTitleEmojiAndDescription(): void {
+	public function testAGridPageKeepsItsTitleIconAndDescription(): void {
 		$page = new Page();
 		$page->setContextId(self::CONTEXT);
 		$page->setPageType(Page::TYPE_GRID);
 		$page->setTitle('Overview');
-		$page->setEmoji('📊');
+		$page->setIcon('star');
 		$page->setDescription('Open tasks by team');
 		$page = $this->mapper->insert($page);
 
@@ -48,12 +48,12 @@ class PageTest extends DatabaseTestCase {
 			'contextId' => self::CONTEXT,
 			'pageType' => 'grid',
 			'title' => 'Overview',
-			'emoji' => '📊',
+			'icon' => 'star',
 			'description' => 'Open tasks by team',
 		], $this->load($page->getId())->jsonSerialize());
 	}
 
-	public function testAStartPageNeedsNoTitleEmojiOrDescription(): void {
+	public function testAStartPageNeedsNoTitleIconOrDescription(): void {
 		$page = new Page();
 		$page->setContextId(self::CONTEXT);
 		$page->setPageType(Page::TYPE_STARTPAGE);
@@ -62,7 +62,7 @@ class PageTest extends DatabaseTestCase {
 		$loaded = $this->load($page->getId());
 		$this->assertSame(Page::TYPE_STARTPAGE, $loaded->getPageType());
 		$this->assertNull($loaded->getTitle());
-		$this->assertNull($loaded->getEmoji());
+		$this->assertNull($loaded->getIcon());
 		$this->assertNull($loaded->getDescription());
 	}
 

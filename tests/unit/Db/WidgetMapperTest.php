@@ -36,7 +36,10 @@ class WidgetMapperTest extends DatabaseTestCase {
 	}
 
 	public function testAWidgetIsStoredWithAllItsFields(): void {
-		$inserted = $this->insert(self::PAGE, 'header', 'Welcome', 2, 3, 8, 4, ['heading' => 'Projects', 'showTitle' => false]);
+		$widget = $this->widget(self::PAGE, 'header', 'Welcome', 2, 3, 8, 4, ['heading' => 'Projects', 'showTitle' => false]);
+		$widget->setIcon('star');
+		$widget->setDescription('What the team works on');
+		$inserted = $this->mapper->insert($widget);
 
 		$found = $this->mapper->findByPageIds([self::PAGE]);
 
@@ -46,6 +49,8 @@ class WidgetMapperTest extends DatabaseTestCase {
 			'pageId' => self::PAGE,
 			'type' => 'header',
 			'title' => 'Welcome',
+			'icon' => 'star',
+			'description' => 'What the team works on',
 			'gridX' => 2,
 			'gridY' => 3,
 			'gridWidth' => 8,
@@ -95,6 +100,13 @@ class WidgetMapperTest extends DatabaseTestCase {
 	 * @param array<string, string|int|float|bool|null> $settings
 	 */
 	private function insert(int $pageId, string $type, ?string $title, int $x, int $y, int $width = 6, int $height = 2, array $settings = []): Widget {
+		return $this->mapper->insert($this->widget($pageId, $type, $title, $x, $y, $width, $height, $settings));
+	}
+
+	/**
+	 * @param array<string, string|int|float|bool|null> $settings
+	 */
+	private function widget(int $pageId, string $type, ?string $title, int $x, int $y, int $width = 6, int $height = 2, array $settings = []): Widget {
 		$widget = new Widget();
 		$widget->setPageId($pageId);
 		$widget->setType($type);
@@ -104,6 +116,6 @@ class WidgetMapperTest extends DatabaseTestCase {
 		$widget->setGridWidth($width);
 		$widget->setGridHeight($height);
 		$widget->setSettingsArray($settings);
-		return $this->mapper->insert($widget);
+		return $widget;
 	}
 }
