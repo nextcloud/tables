@@ -11,6 +11,7 @@ namespace OCA\Tables\Tests\Unit\Helper;
 
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Helper\TechnicalNameHelper;
+use OCA\Tables\Tests\Unit\Database\DbErrorStub;
 use OCP\DB\Exception;
 use OCP\IDBConnection;
 use PHPUnit\Framework\TestCase;
@@ -117,7 +118,7 @@ class TechnicalNameHelperTest extends TestCase {
 		$name = TechnicalNameHelper::saveUnderFreeName($db, 'sales', static fn (): array => [], static function (string $name) use (&$tried): void {
 			$tried[] = $name;
 			if ($name !== 'sales_3') {
-				throw self::dbException(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+				throw DbErrorStub::uniqueViolation();
 			}
 		});
 
@@ -131,7 +132,7 @@ class TechnicalNameHelperTest extends TestCase {
 		try {
 			TechnicalNameHelper::saveUnderFreeName($this->db(), 'sales', static fn (): array => [], static function () use (&$attempts): void {
 				$attempts++;
-				throw self::dbException(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION);
+				throw DbErrorStub::uniqueViolation();
 			});
 			$this->fail('Expected a BadRequestError');
 		} catch (BadRequestError $e) {
@@ -142,29 +143,12 @@ class TechnicalNameHelperTest extends TestCase {
 	public function testSaveUnderFreeNamePassesOtherErrorsOn(): void {
 		$db = $this->createMock(IDBConnection::class);
 		$db->expects($this->once())->method('rollBack');
-		$error = self::dbException(Exception::REASON_CONNECTION_LOST);
+		$error = new DbErrorStub(Exception::REASON_CONNECTION_LOST);
 
 		$this->expectExceptionObject($error);
 		TechnicalNameHelper::saveUnderFreeName($db, 'sales', static fn (): array => [], static function () use ($error): void {
 			throw $error;
 		});
-	}
-
-	/**
-	 * A database error with the given reason, as the database layer throws it.
-	 */
-	public static function dbException(int $reason): Exception {
-		return new class($reason) extends Exception {
-			public function __construct(
-				private readonly int $reason,
-			) {
-				parent::__construct('database error');
-			}
-
-			public function getReason(): ?int {
-				return $this->reason;
-			}
-		};
 	}
 
 	private function db(): IDBConnection {
