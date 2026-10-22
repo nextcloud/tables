@@ -995,7 +995,7 @@ class ContextService {
 	 * table or one of the imported pages points at its new id and a link is kept; an item
 	 * opening anything else, or that is not valid, is skipped, and a child whose parent
 	 * was skipped moves to the top. An exported technical name is kept while it is free
-	 * in the menu, every other item is named `item_<id>`.
+	 * in the menu and not of the automatic form, every other item is named `item_<id>`.
 	 *
 	 * @param array<array-key, mixed> $menuItems exported menu items
 	 * @param array<array-key, Page> $pageMap imported pages by their exported id
@@ -1039,7 +1039,7 @@ class ContextService {
 		foreach ($kept as $position => $item) {
 			$name = $item['name'];
 			$names[$position] = null;
-			if ($name !== null && TechnicalNameValidator::isValid($name) && !isset($taken[$name])) {
+			if ($name !== null && TechnicalNameValidator::isValid($name) && !MenuItem::isDefaultName($name) && !isset($taken[$name])) {
 				$names[$position] = $name;
 				$taken[$name] = true;
 			}
@@ -1273,7 +1273,8 @@ class ContextService {
 	 * The menu of a scheme for an application of this instance. Tables and views are
 	 * found by uuid and pages by technical name; an item that is invalid, whose target is
 	 * not here or that the user cannot manage is skipped, and a child whose parent was
-	 * skipped moves to the top.
+	 * skipped moves to the top. A technical name of the automatic form `item_<id>` is
+	 * dropped, so the item gets a name of its own.
 	 *
 	 * @param list<mixed> $schemeMenu
 	 * @return list<MenuItemInput>
@@ -1319,7 +1320,7 @@ class ContextService {
 						'targetType' => $entry['targetType'],
 						'targetId' => $targetId,
 						'url' => $entry['url'] ?? null,
-						'technicalName' => $entry['technicalName'] ?? null,
+						'technicalName' => is_string($entry['technicalName'] ?? null) && MenuItem::isDefaultName($entry['technicalName']) ? null : ($entry['technicalName'] ?? null),
 					]),
 					'parent' => is_string($entry['parent'] ?? null) ? $entry['parent'] : null,
 				];

@@ -1038,15 +1038,17 @@ final class ContextServiceTest extends TestCase {
 			['label' => 'Missing page', 'targetType' => 'page', 'targetPage' => 'overview'],
 			['label' => 'Bad link', 'targetType' => 'url', 'url' => 'javascript:alert(1)'],
 			['label' => 'Docs', 'targetType' => 'url', 'url' => 'https://example.org', 'technicalName' => 'requests', 'parent' => 'missing'],
+			['label' => 'Guide', 'targetType' => 'url', 'url' => 'https://example.org/guide', 'technicalName' => 'item_4'],
 		]);
 
 		$this->assertSame([
 			['Dashboard', 'page', 301, 'dashboard', null],
 			['Docs', 'url', null, 'item_2', null],
+			['Guide', 'url', null, 'item_3', null],
 			['Requests', 'table', 4, 'requests', null],
 		], self::describeMenu($inserted));
-		$this->assertSame([null, null, 1], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
-		$this->assertSame([10, 30, 20], array_map(static fn (MenuItem $item) => $item->getOrder(), $inserted));
+		$this->assertSame([null, null, null, 1], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
+		$this->assertSame([10, 30, 40, 20], array_map(static fn (MenuItem $item) => $item->getOrder(), $inserted));
 		$this->assertSame([[4, Application::NODE_TYPE_TABLE]], array_map(static fn (ContextNodeRelation $relation): array => [$relation->getNodeId(), $relation->getNodeType()], $relations));
 	}
 
@@ -1102,15 +1104,17 @@ final class ContextServiceTest extends TestCase {
 				['id' => 13, 'label' => 'Other table', 'targetType' => 'table', 'targetId' => 5, 'technicalName' => 'other', 'parentId' => null],
 				['id' => 14, 'label' => 'A view', 'targetType' => 'view', 'targetId' => 6, 'technicalName' => 'a_view', 'parentId' => null],
 				['id' => 15, 'label' => 'Docs', 'targetType' => 'url', 'url' => 'https://example.org', 'icon' => 'book', 'technicalName' => 'tasks', 'parentId' => 13],
+				['id' => 16, 'label' => 'Guide', 'targetType' => 'url', 'url' => 'https://example.org/guide', 'technicalName' => 'item_903', 'parentId' => null],
 			],
 		], 4);
 
 		$this->assertSame([
 			['Dashboard', 'page', 80, 'dashboard', null],
 			['Docs', 'url', null, 'item_901', 'book'],
+			['Guide', 'url', null, 'item_902', null],
 			['Tasks', 'table', 40, 'tasks', null],
 		], self::describeMenu($inserted));
-		$this->assertSame([null, null, 900], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
+		$this->assertSame([null, null, null, 900], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
 	}
 
 	private function buildPageContent(int $id, int $pageId, int $nodeRelId, int $order): PageContent {
