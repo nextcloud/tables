@@ -8323,7 +8323,7 @@ export interface operations {
                     /** @description Title of the page */
                     readonly title: string;
                     /**
-                     * @description Technical name of the page, unique in the application; `page_<id>` when left out
+                     * @description Technical name of the page, unique in the application; `page_<id>` when left out, a form reserved for automatic names
                      * @default null
                      */
                     readonly technicalName?: string | null;

@@ -366,6 +366,9 @@ class PageService {
 		if (!TechnicalNameValidator::isValid($technicalName)) {
 			throw new BadRequestError('A technical name has 1 to ' . TechnicalNameValidator::MAX_LENGTH . ' lower case letters, digits and underscores and starts with a letter.');
 		}
+		if (Page::isDefaultName($technicalName) && $technicalName !== Page::DEFAULT_NAME_PREFIX . $pageId) {
+			throw new BadRequestError('The technical name ' . $technicalName . ' is reserved for automatic names.');
+		}
 		foreach ($context->getPages() ?? [] as $id => $page) {
 			if ((int)$id !== $pageId && ($page['technical_name'] ?? null) === $technicalName) {
 				throw new BadRequestError('The technical name ' . $technicalName . ' is already used by a page of this application.');

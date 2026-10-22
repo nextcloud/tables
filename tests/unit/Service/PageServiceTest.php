@@ -161,6 +161,7 @@ class PageServiceTest extends TestCase {
 			'empty' => ['', 'lower case letters'],
 			'too long' => [str_repeat('a', 201), 'lower case letters'],
 			'taken' => ['dashboard', 'already used'],
+			'reserved' => ['page_9', 'reserved for automatic names'],
 		];
 	}
 
@@ -314,6 +315,17 @@ class PageServiceTest extends TestCase {
 		$this->pageMapper->expects($this->never())->method('update');
 
 		$this->service->update(7, self::GRID_PAGE, null, 'overview', null, null, null, 'alice');
+	}
+
+	public function testUpdateAcceptsTheAutomaticNameOfThePageItself(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$stored = $this->storedGridPage();
+		$this->pageMapper->method('findById')->willReturn($stored);
+		$this->pageMapper->expects($this->once())->method('update')->willReturnArgument(0);
+
+		$this->service->update(7, self::GRID_PAGE, null, 'page_' . self::GRID_PAGE, null, null, null, 'alice');
+
+		$this->assertSame('page_' . self::GRID_PAGE, $stored->getTechnicalName());
 	}
 
 	/**
