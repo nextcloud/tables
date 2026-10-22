@@ -84,6 +84,14 @@ class PageTest extends DatabaseTestCase {
 		$this->assertSame('page_' . $page->getId(), $this->load($page->getId())->getTechnicalName());
 	}
 
+	public function testOnlyTheAutomaticFormIsADefaultName(): void {
+		$this->assertTrue(Page::isDefaultName('page_7'));
+		$this->assertTrue(Page::isDefaultName('page_123456'));
+		foreach (['page', 'page_', 'page_7a', 'page_x', 'my_page_7', 'item_7', 'dashboard'] as $name) {
+			$this->assertFalse(Page::isDefaultName($name), $name);
+		}
+	}
+
 	public function testATechnicalNameIsUniqueWithinAnApplication(): void {
 		$this->insertNamed(self::CONTEXT, 'sales');
 		$this->insertNamed(self::OTHER_CONTEXT, 'sales');

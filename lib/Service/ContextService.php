@@ -666,8 +666,9 @@ class ContextService {
 
 	/**
 	 * The technical names of the pages of an imported application, by page key. A valid
-	 * exported name is kept unless an earlier page of the import uses it, a start page
-	 * without one gets `dashboard` while it is free, and null leaves the default name.
+	 * exported name is kept unless an earlier page of the import uses it or it has the
+	 * reserved form `page_<id>`, a start page without one gets `dashboard` while it is
+	 * free, and null leaves the default name.
 	 *
 	 * @param array<array-key, mixed> $pages exported pages
 	 * @return array<array-key, ?string>
@@ -678,7 +679,7 @@ class ContextService {
 		foreach ($pages as $key => $pageArr) {
 			$name = is_array($pageArr) ? ($pageArr['technical_name'] ?? $pageArr['technicalName'] ?? null) : null;
 			$names[$key] = null;
-			if (is_string($name) && TechnicalNameValidator::isValid($name) && !isset($taken[$name])) {
+			if (is_string($name) && TechnicalNameValidator::isValid($name) && !Page::isDefaultName($name) && !isset($taken[$name])) {
 				$names[$key] = $name;
 				$taken[$name] = true;
 			}

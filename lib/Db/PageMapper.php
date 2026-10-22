@@ -31,7 +31,7 @@ class PageMapper extends QBMapper {
 	public function insertWithDefaultName(Page $page): Page {
 		return $this->atomic(function () use ($page): Page {
 			$page = $this->insert($page);
-			$page->setTechnicalName('page_' . $page->getId());
+			$page->setTechnicalName(Page::DEFAULT_NAME_PREFIX . $page->getId());
 			return $this->update($page);
 		}, $this->db);
 	}

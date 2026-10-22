@@ -28,6 +28,7 @@ class Page extends Entity implements \JsonSerializable {
 	public const TYPE_STARTPAGE = 'startpage';
 	public const TYPE_GRID = 'grid';
 	public const START_PAGE_NAME = 'dashboard';
+	public const DEFAULT_NAME_PREFIX = 'page_';
 
 	protected ?int $contextId = null;
 	protected ?string $pageType = null;
@@ -38,6 +39,14 @@ class Page extends Entity implements \JsonSerializable {
 
 	public function __construct() {
 		$this->addType('id', 'integer');
+	}
+
+	/**
+	 * Whether a technical name has the form of the automatic `page_<id>`. Such names are
+	 * reserved, so a given name never collides with the name a later page gets.
+	 */
+	public static function isDefaultName(string $technicalName): bool {
+		return preg_match('/^' . self::DEFAULT_NAME_PREFIX . '[0-9]+$/', $technicalName) === 1;
 	}
 
 	public function jsonSerialize(): array {

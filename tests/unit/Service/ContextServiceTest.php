@@ -210,6 +210,7 @@ final class ContextServiceTest extends TestCase {
 				['id' => 4, 'page_type' => Page::TYPE_GRID, 'title' => 'Other', 'technical_name' => 'Bad Name'],
 				['id' => 5, 'page_type' => Page::TYPE_GRID, 'title' => 'Team overview'],
 				['id' => 6, 'page_type' => Page::TYPE_STARTPAGE, 'technicalName' => 'home'],
+				['id' => 7, 'page_type' => Page::TYPE_GRID, 'title' => 'Copied', 'technical_name' => 'page_2'],
 			],
 		], 4);
 
@@ -220,6 +221,7 @@ final class ContextServiceTest extends TestCase {
 			83 => 'page_83',
 			84 => 'page_84',
 			85 => 'home',
+			86 => 'page_86',
 		], $names);
 	}
 
