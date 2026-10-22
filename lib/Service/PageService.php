@@ -41,8 +41,6 @@ class PageService {
 
 	private const TITLE_MAX_LENGTH = 200;
 	private const DESCRIPTION_MAX_LENGTH = 2000;
-	private const GRID_MAX_HEIGHT = 100;
-	private const GRID_MAX_Y = 10000;
 
 	public function __construct(
 		private readonly ContextMapper $contextMapper,
@@ -277,10 +275,10 @@ class PageService {
 			$row = [
 				'id' => $id,
 				'type' => $type,
-				'title' => $this->validateWidgetTitle($index, $widget['title'] ?? null),
+				'title' => $this->gridWidgetTypes->validateTitle($index, $widget['title'] ?? null),
 				'icon' => $this->validateWidgetIcon($index, $widget['icon'] ?? null),
 				'description' => $this->validateWidgetDescription($index, $widget['description'] ?? null),
-				'position' => $this->validatePosition($index, $widget),
+				'position' => $this->gridWidgetTypes->validatePosition($index, $widget),
 				'settings' => $this->gridWidgetTypes->sanitizeSettings($type, $widget['settings'] ?? null),
 				'nodeRelId' => null,
 				'nodeKey' => null,
@@ -414,20 +412,6 @@ class PageService {
 	/**
 	 * @throws BadRequestError
 	 */
-	private function validateWidgetTitle(int $index, mixed $title): ?string {
-		if ($title === null) {
-			return null;
-		}
-		if (!is_string($title) || mb_strlen(trim($title)) > self::TITLE_MAX_LENGTH) {
-			throw new BadRequestError('The title of widget ' . $index . ' must be a text of at most ' . self::TITLE_MAX_LENGTH . ' characters.');
-		}
-		$title = trim($title);
-		return $title === '' ? null : $title;
-	}
-
-	/**
-	 * @throws BadRequestError
-	 */
 	private function validateWidgetIcon(int $index, mixed $icon): ?string {
 		if ($icon !== null && !is_string($icon)) {
 			throw new BadRequestError('The icon of widget ' . $index . ' must be the name of an icon.');
@@ -447,32 +431,6 @@ class PageService {
 		}
 		$description = trim($description);
 		return $description === '' ? null : $description;
-	}
-
-	/**
-	 * @param array<array-key, mixed> $widget
-	 * @return array{gridX: int, gridY: int, gridWidth: int, gridHeight: int}
-	 * @throws BadRequestError
-	 */
-	private function validatePosition(int $index, array $widget): array {
-		$limits = [
-			'gridX' => [0, GridWidgetTypes::GRID_COLUMNS - 1],
-			'gridY' => [0, self::GRID_MAX_Y],
-			'gridWidth' => [1, GridWidgetTypes::GRID_COLUMNS],
-			'gridHeight' => [1, self::GRID_MAX_HEIGHT],
-		];
-		$position = [];
-		foreach ($limits as $name => [$minimum, $maximum]) {
-			$value = $widget[$name] ?? null;
-			if (!is_int($value) || $value < $minimum || $value > $maximum) {
-				throw new BadRequestError('Widget ' . $index . ' needs ' . $name . ' as a whole number from ' . $minimum . ' to ' . $maximum . '.');
-			}
-			$position[$name] = $value;
-		}
-		if ($position['gridX'] + $position['gridWidth'] > GridWidgetTypes::GRID_COLUMNS) {
-			throw new BadRequestError('Widget ' . $index . ' does not fit in ' . GridWidgetTypes::GRID_COLUMNS . ' columns.');
-		}
-		return $position;
 	}
 
 	private function nodeKey(int $nodeType, int $nodeId): string {
