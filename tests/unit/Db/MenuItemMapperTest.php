@@ -13,7 +13,6 @@ use OCA\Tables\Db\ContextMapper;
 use OCA\Tables\Db\MenuItem;
 use OCA\Tables\Db\MenuItemMapper;
 use OCA\Tables\Helper\GroupHelper;
-use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\Helper\UserHelper;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
 use OCP\DB\Exception;
@@ -136,8 +135,21 @@ class MenuItemMapperTest extends DatabaseTestCase {
 			$this->createMenuItem($intakeId, 'home', MenuItem::TARGET_URL, null);
 			$this->fail('The unique index accepted a second item named home');
 		} catch (Exception $e) {
-			$this->assertTrue(TechnicalNameHelper::isUniqueViolation($e));
+			$this->assertSame(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION, $e->getReason());
 		}
+	}
+
+	public function testAnItemWithoutAGivenNameIsNamedByItsId(): void {
+		$intakeId = $this->createContext('Intake');
+		$menuItem = new MenuItem();
+		$menuItem->setContextId($intakeId);
+		$menuItem->setLabel('Docs');
+		$menuItem->setTargetType(MenuItem::TARGET_URL);
+		$menuItem->setUrl('https://example.org');
+		$menuItem = $this->menuItemMapper->insertWithDefaultName($menuItem);
+
+		$this->assertSame('item_' . $menuItem->getId(), $menuItem->getTechnicalName());
+		$this->assertSame(['item_' . $menuItem->getId()], self::technicalNames($this->menuItemMapper->findByContextId($intakeId)));
 	}
 
 	public function testOnlyTheMenuOfTheGivenApplicationIsDeleted(): void {

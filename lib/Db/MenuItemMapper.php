@@ -10,18 +10,34 @@ declare(strict_types=1);
 namespace OCA\Tables\Db;
 
 use OCP\AppFramework\Db\QBMapper;
+use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
 
 /** @template-extends QBMapper<MenuItem> */
 class MenuItemMapper extends QBMapper {
+	use TTransactional;
+
 	private const DB_CHUNK_SIZE = 1_000;
 
 	protected string $table = 'tables_contexts_menu_item';
 
 	public function __construct(IDBConnection $db) {
 		parent::__construct($db, $this->table, MenuItem::class);
+	}
+
+	/**
+	 * Inserts a menu item under the default technical name `item_<id>`.
+	 *
+	 * @throws Exception
+	 */
+	public function insertWithDefaultName(MenuItem $menuItem): MenuItem {
+		return $this->atomic(function () use ($menuItem): MenuItem {
+			$menuItem = $this->insert($menuItem);
+			$menuItem->setTechnicalName('item_' . $menuItem->getId());
+			return $this->update($menuItem);
+		}, $this->db);
 	}
 
 	/**

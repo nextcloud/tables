@@ -41,7 +41,8 @@ class Version2400Date20261022010000 extends SimpleMigrationStep {
 		$table->addColumn('target_type', Types::STRING, ['notnull' => true, 'length' => 16]);
 		$table->addColumn('target_id', Types::INTEGER, ['notnull' => false]);
 		$table->addColumn('url', Types::STRING, ['notnull' => false, 'length' => 2000]);
-		$table->addColumn('technical_name', Types::STRING, ['notnull' => true, 'length' => 200]);
+		// Nullable so an item can be inserted first and named `item_<id>` after.
+		$table->addColumn('technical_name', Types::STRING, ['notnull' => false, 'length' => 200]);
 		$table->addColumn('order', Types::INTEGER, ['notnull' => true, 'default' => 0]);
 		$table->addColumn('parent_id', Types::INTEGER, ['notnull' => false]);
 		$table->setPrimaryKey(['id']);
