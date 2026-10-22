@@ -74,6 +74,17 @@ class PageTest extends DatabaseTestCase {
 		$this->assertNull($loaded->getDescription());
 	}
 
+	public function testAPageWithoutAGivenNameIsNamedByItsId(): void {
+		$page = new Page();
+		$page->setContextId(self::CONTEXT);
+		$page->setPageType(Page::TYPE_GRID);
+		$page->setTitle('Overview');
+		$page = $this->mapper->insertWithDefaultName($page);
+
+		$this->assertSame('page_' . $page->getId(), $page->getTechnicalName());
+		$this->assertSame('page_' . $page->getId(), $this->load($page->getId())->getTechnicalName());
+	}
+
 	public function testATechnicalNameIsUniqueWithinAnApplication(): void {
 		$this->insertNamed(self::CONTEXT, 'sales');
 		$this->insertNamed(self::OTHER_CONTEXT, 'sales');

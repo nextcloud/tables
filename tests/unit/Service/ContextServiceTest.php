@@ -177,7 +177,7 @@ final class ContextServiceTest extends TestCase {
 		self::assertSame('dashboard', $context->getPages()[70]['technicalName']);
 	}
 
-	public function testImportedPagesGetUniqueTechnicalNames(): void {
+	public function testImportedPagesKeepFreeNamesAndTheRestGetTheDefault(): void {
 		$table = new Table();
 		$table->id = 40;
 		$table->setOwnership('user-1');
@@ -190,7 +190,13 @@ final class ContextServiceTest extends TestCase {
 		$pageId = 80;
 		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page) use (&$names, &$pageId): Page {
 			$page->id = $pageId++;
-			$names[] = $page->getTechnicalName();
+			$names[$page->getId()] = $page->getTechnicalName();
+			return $page;
+		});
+		$this->pageMapper->method('insertWithDefaultName')->willReturnCallback(static function (Page $page) use (&$names, &$pageId): Page {
+			$page->id = $pageId++;
+			$page->setTechnicalName('page_' . $page->getId());
+			$names[$page->getId()] = $page->getTechnicalName();
 			return $page;
 		});
 
@@ -203,11 +209,52 @@ final class ContextServiceTest extends TestCase {
 				['id' => 3, 'page_type' => Page::TYPE_GRID, 'title' => 'More sales', 'technical_name' => 'sales'],
 				['id' => 4, 'page_type' => Page::TYPE_GRID, 'title' => 'Other', 'technical_name' => 'Bad Name'],
 				['id' => 5, 'page_type' => Page::TYPE_GRID, 'title' => 'Team overview'],
-				['id' => 6, 'page_type' => Page::TYPE_GRID, 'title' => 'Board', 'technical_name' => 'dashboard'],
+				['id' => 6, 'page_type' => Page::TYPE_STARTPAGE, 'technicalName' => 'home'],
 			],
 		], 4);
 
-		self::assertSame(['dashboard_2', 'sales', 'sales_2', 'bad_name', 'team_overview', 'dashboard'], $names);
+		self::assertSame([
+			80 => 'dashboard',
+			81 => 'sales',
+			82 => 'page_82',
+			83 => 'page_83',
+			84 => 'page_84',
+			85 => 'home',
+		], $names);
+	}
+
+	public function testAnImportedStartPageLeavesDashboardToThePageExportedWithIt(): void {
+		$table = new Table();
+		$table->id = 40;
+		$table->setOwnership('user-1');
+		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
+			$context->id = 8;
+			return $context;
+		});
+		$this->contextNodeRelMapper->method('insert')->willReturnArgument(0);
+		$names = [];
+		$pageId = 80;
+		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page) use (&$names, &$pageId): Page {
+			$page->id = $pageId++;
+			$names[$page->getId()] = $page->getTechnicalName();
+			return $page;
+		});
+		$this->pageMapper->method('insertWithDefaultName')->willReturnCallback(static function (Page $page) use (&$names, &$pageId): Page {
+			$page->id = $pageId++;
+			$names[$page->getId()] = 'page_' . $page->getId();
+			return $page;
+		});
+
+		$this->service->importContext($table, [
+			'name' => 'Projects',
+			'nodes' => [['id' => 1, 'node_id' => 4, 'node_type' => 0]],
+			'pages' => [
+				['id' => 1, 'page_type' => Page::TYPE_STARTPAGE],
+				['id' => 2, 'page_type' => Page::TYPE_GRID, 'title' => 'Board', 'technical_name' => 'dashboard'],
+			],
+		], 4);
+
+		self::assertSame([80 => 'page_80', 81 => 'dashboard'], $names);
 	}
 
 	private function buildPageContent(int $id, int $pageId, int $nodeRelId, int $order): PageContent {

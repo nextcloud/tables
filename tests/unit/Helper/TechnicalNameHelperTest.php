@@ -83,12 +83,6 @@ class TechnicalNameHelperTest extends TestCase {
 		], $names);
 	}
 
-	public function testPageFallback(): void {
-		$this->assertSame('dashboard', TechnicalNameHelper::pageFallback(true, 'Anything'));
-		$this->assertSame('team_overview', TechnicalNameHelper::pageFallback(false, 'Team overview'));
-		$this->assertSame('page', TechnicalNameHelper::pageFallback(false, null));
-	}
-
 	public function testSaveUnderFreeNameSavesTheFirstFreeName(): void {
 		$saved = [];
 

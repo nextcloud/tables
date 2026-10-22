@@ -94,14 +94,6 @@ class TechnicalNameHelper {
 	}
 
 	/**
-	 * The name a page gets when none is given: `dashboard` for a start page, else one
-	 * made from its title.
-	 */
-	public static function pageFallback(bool $isStartPage, ?string $title): string {
-		return $isStartPage ? self::START_PAGE_NAME : self::fromText($title ?? '');
-	}
-
-	/**
 	 * Saves an item under the first free name made from the base. When another request
 	 * takes that name between reading the taken names and saving, the unique index
 	 * rejects the save and the next free name is tried. Every attempt runs in its own
