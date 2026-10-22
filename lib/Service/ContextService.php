@@ -25,6 +25,7 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
+use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\Model\ColumnSettings;
 use OCA\Tables\Model\ContextScheme;
 use OCA\Tables\Model\FilterSet;
@@ -525,6 +526,7 @@ class ContextService {
 		$page = new Page();
 		$page->setContextId($context->getId());
 		$page->setPageType(Page::TYPE_STARTPAGE);
+		$page->setTechnicalName(TechnicalNameHelper::START_PAGE_NAME);
 		$this->pageMapper->insert($page);
 
 		$addedPage = $page->jsonSerialize();
@@ -631,10 +633,12 @@ class ContextService {
 		// insert pages
 		$pageMap = [];
 		if (!empty($context['pages'])) {
-			foreach ($context['pages'] as $pageArr) {
+			$technicalNames = $this->importedPageNames($context['pages']);
+			foreach ($context['pages'] as $pageKey => $pageArr) {
 				$page = new Page();
 				$page->setContextId($newContext->getId());
 				$page->setPageType($pageArr['page_type'] ?? $pageArr['pageType'] ?? '');
+				$page->setTechnicalName($technicalNames[$pageKey]);
 				$page = $this->pageMapper->insert($page);
 				$pageMap[$pageArr['id'] ?? null] = $page;
 
@@ -654,6 +658,29 @@ class ContextService {
 		}
 
 		return $newContext;
+	}
+
+	/**
+	 * Unique technical names for the pages of an imported application: a valid exported
+	 * name is kept unless an earlier page of the import uses it, every other page gets a
+	 * name from its type and title.
+	 *
+	 * @param array<array-key, mixed> $pages exported pages
+	 * @return array<array-key, string> the name of every page, by its key
+	 */
+	private function importedPageNames(array $pages): array {
+		return TechnicalNameHelper::assign(array_map(static function (mixed $pageArr): array {
+			$pageArr = is_array($pageArr) ? $pageArr : [];
+			$name = $pageArr['technical_name'] ?? $pageArr['technicalName'] ?? null;
+			$title = $pageArr['title'] ?? null;
+			return [
+				'name' => is_string($name) ? $name : null,
+				'fallback' => TechnicalNameHelper::pageFallback(
+					($pageArr['page_type'] ?? $pageArr['pageType'] ?? '') === Page::TYPE_STARTPAGE,
+					is_string($title) ? $title : null,
+				),
+			];
+		}, $pages));
 	}
 
 	/**

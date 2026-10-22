@@ -11,7 +11,9 @@ namespace OCA\Tables\Tests\Unit\Db;
 
 use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageMapper;
+use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
+use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 
 /**
@@ -19,6 +21,7 @@ use OCP\DB\QueryBuilder\IQueryBuilder;
  */
 class PageTest extends DatabaseTestCase {
 	private const CONTEXT = 990301;
+	private const OTHER_CONTEXT = 990302;
 
 	private PageMapper $mapper;
 
@@ -28,8 +31,10 @@ class PageTest extends DatabaseTestCase {
 	}
 
 	protected function tearDown(): void {
-		foreach ($this->mapper->getPageIdsForContext(self::CONTEXT) as $pageId) {
-			$this->mapper->deleteByPageId($pageId);
+		foreach ([self::CONTEXT, self::OTHER_CONTEXT] as $contextId) {
+			foreach ($this->mapper->getPageIdsForContext($contextId) as $pageId) {
+				$this->mapper->deleteByPageId($pageId);
+			}
 		}
 		parent::tearDown();
 	}
@@ -38,6 +43,7 @@ class PageTest extends DatabaseTestCase {
 		$page = new Page();
 		$page->setContextId(self::CONTEXT);
 		$page->setPageType(Page::TYPE_GRID);
+		$page->setTechnicalName('overview');
 		$page->setTitle('Overview');
 		$page->setIcon('star');
 		$page->setDescription('Open tasks by team');
@@ -47,6 +53,7 @@ class PageTest extends DatabaseTestCase {
 			'id' => $page->getId(),
 			'contextId' => self::CONTEXT,
 			'pageType' => 'grid',
+			'technicalName' => 'overview',
 			'title' => 'Overview',
 			'icon' => 'star',
 			'description' => 'Open tasks by team',
@@ -57,6 +64,7 @@ class PageTest extends DatabaseTestCase {
 		$page = new Page();
 		$page->setContextId(self::CONTEXT);
 		$page->setPageType(Page::TYPE_STARTPAGE);
+		$page->setTechnicalName('dashboard');
 		$page = $this->mapper->insert($page);
 
 		$loaded = $this->load($page->getId());
@@ -64,6 +72,45 @@ class PageTest extends DatabaseTestCase {
 		$this->assertNull($loaded->getTitle());
 		$this->assertNull($loaded->getIcon());
 		$this->assertNull($loaded->getDescription());
+	}
+
+	public function testATechnicalNameIsUniqueWithinAnApplication(): void {
+		$this->insertNamed(self::CONTEXT, 'sales');
+		$this->insertNamed(self::OTHER_CONTEXT, 'sales');
+
+		try {
+			$this->insertNamed(self::CONTEXT, 'sales');
+			$this->fail('The unique index accepted a second page named sales');
+		} catch (Exception $e) {
+			$this->assertTrue(TechnicalNameHelper::isUniqueViolation($e));
+		}
+		$this->assertSame(['sales' => true], $this->mapper->findTechnicalNames(self::CONTEXT));
+	}
+
+	public function testAGeneratedNameTakenByAConcurrentSaveMovesToTheNextSuffix(): void {
+		$this->insertNamed(self::CONTEXT, 'sales');
+		$staleReads = 0;
+
+		$name = TechnicalNameHelper::saveUnderFreeName(
+			$this->connectionAdapter,
+			'sales',
+			function () use (&$staleReads): array {
+				// The first read misses the page saved above, as if it was saved in between.
+				return $staleReads++ === 0 ? [] : $this->mapper->findTechnicalNames(self::CONTEXT);
+			},
+			fn (string $technicalName) => $this->insertNamed(self::CONTEXT, $technicalName),
+		);
+
+		$this->assertSame('sales_2', $name);
+		$this->assertSame(['sales' => true, 'sales_2' => true], $this->mapper->findTechnicalNames(self::CONTEXT));
+	}
+
+	private function insertNamed(int $contextId, string $technicalName): Page {
+		$page = new Page();
+		$page->setContextId($contextId);
+		$page->setPageType(Page::TYPE_GRID);
+		$page->setTechnicalName($technicalName);
+		return $this->mapper->insert($page);
 	}
 
 	private function load(int $pageId): Page {
