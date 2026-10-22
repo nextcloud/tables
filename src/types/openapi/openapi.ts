@@ -7687,6 +7687,13 @@ export interface operations {
                         readonly addTables: readonly components["schemas"]["Table"][];
                         readonly modifyTables: readonly components["schemas"]["Table"][];
                     };
+                    /**
+                     * @description Menu of the scheme, replacing the menu of the context: tables and views are named by `targetUuid`, pages by their technical name in `targetPage` and parents by their technical name in `parent`; items that cannot be used here are skipped. Left out, the menu stays as it is
+                     * @default null
+                     */
+                    readonly menuItems?: readonly {
+                        readonly [key: string]: Record<string, never>;
+                    }[] | null;
                 };
             };
         };
