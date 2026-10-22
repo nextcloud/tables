@@ -11,7 +11,6 @@ namespace OCA\Tables\Tests\Unit\Migration;
 
 use OC\DB\SchemaWrapper;
 use OC\Migration\NullOutput;
-use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\Migration\Version2400Date20261022000000;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
 use OCP\DB\Exception;
@@ -80,7 +79,7 @@ class Version2400Date20261022000000Test extends DatabaseTestCase {
 			$this->insertPage(self::CONTEXT, 'grid', 'Sales', 'sales');
 			$this->fail('The unique index accepted a second page named sales');
 		} catch (Exception $e) {
-			$this->assertTrue(TechnicalNameHelper::isUniqueViolation($e));
+			$this->assertSame(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION, $e->getReason());
 		}
 	}
 

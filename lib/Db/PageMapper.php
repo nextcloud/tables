@@ -55,27 +55,6 @@ class PageMapper extends QBMapper {
 		return $pageIds;
 	}
 
-	/**
-	 * The technical names used by the pages of an application.
-	 *
-	 * @return array<string, true>
-	 * @throws Exception
-	 */
-	public function findTechnicalNames(int $contextId): array {
-		$qb = $this->db->getQueryBuilder();
-		$qb->select('technical_name')
-			->from($this->table)
-			->where($qb->expr()->eq('context_id', $qb->createNamedParameter($contextId, IQueryBuilder::PARAM_INT)));
-
-		$result = $qb->executeQuery();
-		$names = [];
-		while ($row = $result->fetchAssociative()) {
-			$names[(string)$row['technical_name']] = true;
-		}
-		$result->closeCursor();
-		return $names;
-	}
-
 	public function deleteByPageId(int $pageId): int {
 		$qb = $this->db->getQueryBuilder();
 

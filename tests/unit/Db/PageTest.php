@@ -11,7 +11,6 @@ namespace OCA\Tables\Tests\Unit\Db;
 
 use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageMapper;
-use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
 use OCP\DB\Exception;
 use OCP\DB\QueryBuilder\IQueryBuilder;
@@ -93,27 +92,9 @@ class PageTest extends DatabaseTestCase {
 			$this->insertNamed(self::CONTEXT, 'sales');
 			$this->fail('The unique index accepted a second page named sales');
 		} catch (Exception $e) {
-			$this->assertTrue(TechnicalNameHelper::isUniqueViolation($e));
+			$this->assertSame(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION, $e->getReason());
 		}
-		$this->assertSame(['sales' => true], $this->mapper->findTechnicalNames(self::CONTEXT));
-	}
-
-	public function testAGeneratedNameTakenByAConcurrentSaveMovesToTheNextSuffix(): void {
-		$this->insertNamed(self::CONTEXT, 'sales');
-		$staleReads = 0;
-
-		$name = TechnicalNameHelper::saveUnderFreeName(
-			$this->connectionAdapter,
-			'sales',
-			function () use (&$staleReads): array {
-				// The first read misses the page saved above, as if it was saved in between.
-				return $staleReads++ === 0 ? [] : $this->mapper->findTechnicalNames(self::CONTEXT);
-			},
-			fn (string $technicalName) => $this->insertNamed(self::CONTEXT, $technicalName),
-		);
-
-		$this->assertSame('sales_2', $name);
-		$this->assertSame(['sales' => true, 'sales_2' => true], $this->mapper->findTechnicalNames(self::CONTEXT));
+		$this->assertCount(1, $this->mapper->getPageIdsForContext(self::CONTEXT));
 	}
 
 	private function insertNamed(int $contextId, string $technicalName): Page {

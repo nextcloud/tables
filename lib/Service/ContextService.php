@@ -25,7 +25,6 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
-use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\Model\ColumnSettings;
 use OCA\Tables\Model\ContextScheme;
 use OCA\Tables\Model\FilterSet;
@@ -527,7 +526,7 @@ class ContextService {
 		$page = new Page();
 		$page->setContextId($context->getId());
 		$page->setPageType(Page::TYPE_STARTPAGE);
-		$page->setTechnicalName(TechnicalNameHelper::START_PAGE_NAME);
+		$page->setTechnicalName(Page::START_PAGE_NAME);
 		$this->pageMapper->insert($page);
 
 		$addedPage = $page->jsonSerialize();
@@ -686,9 +685,9 @@ class ContextService {
 		}
 		foreach ($pages as $key => $pageArr) {
 			$isStartPage = is_array($pageArr) && ($pageArr['page_type'] ?? $pageArr['pageType'] ?? '') === Page::TYPE_STARTPAGE;
-			if ($names[$key] === null && $isStartPage && !isset($taken[TechnicalNameHelper::START_PAGE_NAME])) {
-				$names[$key] = TechnicalNameHelper::START_PAGE_NAME;
-				$taken[TechnicalNameHelper::START_PAGE_NAME] = true;
+			if ($names[$key] === null && $isStartPage && !isset($taken[Page::START_PAGE_NAME])) {
+				$names[$key] = Page::START_PAGE_NAME;
+				$taken[Page::START_PAGE_NAME] = true;
 			}
 		}
 		return $names;
