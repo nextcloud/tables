@@ -455,6 +455,12 @@ final class ContextServiceTest extends TestCase {
 			$inserted[] = $item;
 			return $item;
 		});
+		$this->menuItemMapper->method('insertWithDefaultName')->willReturnCallback(static function (MenuItem $item) use (&$inserted): MenuItem {
+			$item->id = count($inserted) + 1;
+			$item->setTechnicalName('item_' . $item->getId());
+			$inserted[] = $item;
+			return $item;
+		});
 		$this->menuItemMapper->method('findByContextId')->willReturnCallback(static function () use (&$inserted): array {
 			return $inserted;
 		});
@@ -473,7 +479,7 @@ final class ContextServiceTest extends TestCase {
 		});
 	}
 
-	public function testUpdateReplacesTheMenuInOrderAndDerivesTechnicalNamesFromLabels(): void {
+	public function testUpdateReplacesTheMenuInOrderAndNamesUnnamedItemsByTheirId(): void {
 		$context = $this->contextWithMenu(7, []);
 		$this->contextMapper->method('findById')->with(7, 'user-1')->willReturn($context);
 		$this->contextMapper->method('update')->willReturnArgument(0);
@@ -491,7 +497,7 @@ final class ContextServiceTest extends TestCase {
 		]));
 
 		$this->assertSame([10, 20, 30], array_map(static fn (MenuItem $item) => $item->getOrder(), $inserted));
-		$this->assertSame(['home', 'welcome_table', 'docs'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
+		$this->assertSame(['home', 'item_2', 'item_3'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
 		$this->assertSame([6, 4, null], array_map(static fn (MenuItem $item) => $item->getTargetId(), $inserted));
 		$this->assertSame([null, null, 'https://docs.nextcloud.com'], array_map(static fn (MenuItem $item) => $item->getUrl(), $inserted));
 		$this->assertCount(3, $updated->getMenuItems());
@@ -591,10 +597,10 @@ final class ContextServiceTest extends TestCase {
 			['label' => 'Docs', 'url' => 'https://example.org/c'],
 		]));
 
-		$this->assertSame(['home', 'docs_2', 'docs', 'docs_3'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
+		$this->assertSame(['home', 'docs_2', 'docs', 'item_4'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
 	}
 
-	public function testDerivedTechnicalNamesGetASuffixWhenTheMenuAlreadyUsesThem(): void {
+	public function testUnnamedItemsAreNamedByTheirIdBesideGivenNames(): void {
 		$this->contextMapper->method('findById')->willReturn($this->contextWithMenu(7, []));
 		$this->contextMapper->method('update')->willReturnArgument(0);
 		$inserted = [];
@@ -606,7 +612,7 @@ final class ContextServiceTest extends TestCase {
 			['label' => 'Other', 'url' => 'https://example.org/c', 'technicalName' => 'docs_2'],
 		]));
 
-		$this->assertSame(['docs', 'docs_3', 'docs_2'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
+		$this->assertSame(['item_1', 'item_2', 'docs_2'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
 	}
 
 	public function testTwoMenuItemsWithTheSameTechnicalNameAreRefused(): void {
@@ -663,7 +669,7 @@ final class ContextServiceTest extends TestCase {
 
 		$this->assertSame('desc', $created->getDescription());
 		$this->assertCount(1, $created->getMenuItems());
-		$this->assertSame(['docs'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
+		$this->assertSame(['item_1'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
 	}
 
 	/**
@@ -722,7 +728,7 @@ final class ContextServiceTest extends TestCase {
 
 		$this->assertSame([
 			['Docs', 'url', null, 'dashboard', null],
-			['Guide', 'url', null, 'guide', null],
+			['Guide', 'url', null, 'item_2', null],
 		], self::describeMenu($inserted));
 	}
 
@@ -736,8 +742,8 @@ final class ContextServiceTest extends TestCase {
 		], allowNewStartPage: true));
 
 		$this->assertSame([
-			['Docs', 'url', null, 'docs', null],
-			['Overview', 'page', 3, 'overview', 'home'],
+			['Docs', 'url', null, 'item_1', null],
+			['Overview', 'page', 3, 'item_2', 'home'],
 		], self::describeMenu($inserted));
 	}
 
@@ -755,7 +761,7 @@ final class ContextServiceTest extends TestCase {
 			['label' => 'Dashboard', 'targetType' => 'page', 'targetId' => 301],
 		]));
 
-		$this->assertSame([['Dashboard', 'page', 301, 'dashboard', null]], self::describeMenu($inserted));
+		$this->assertSame([['Dashboard', 'page', 301, 'item_1', null]], self::describeMenu($inserted));
 		$this->assertSame([], $updated->getNodes());
 	}
 
@@ -789,7 +795,7 @@ final class ContextServiceTest extends TestCase {
 			['label' => 'Docs', 'url' => 'https://example.org'],
 		]));
 
-		$this->assertSame([['Overview', 'page', 302, 'overview', null], ['Docs', 'url', null, 'docs', null]], self::describeMenu($inserted));
+		$this->assertSame([['Overview', 'page', 302, 'overview', null], ['Docs', 'url', null, 'item_2', null]], self::describeMenu($inserted));
 	}
 
 	public static function newPageTargetsOutsideTheApplication(): array {
@@ -846,27 +852,7 @@ final class ContextServiceTest extends TestCase {
 			['label' => 'Docs', 'url' => 'https://example.org'],
 		]));
 
-		$this->assertSame([['Docs', 'url', null, 'docs', null]], self::describeMenu($inserted));
-	}
-
-	public function testAGeneratedMenuNameTakenByAConcurrentSaveMovesToTheNextSuffix(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithMenu(7, []));
-		$this->contextMapper->method('update')->willReturnArgument(0);
-		$this->menuItemMapper->method('findTechnicalNames')->willReturn([]);
-		$tried = [];
-		$this->menuItemMapper->method('insert')->willReturnCallback(static function (MenuItem $item) use (&$tried): MenuItem {
-			$tried[] = $item->getTechnicalName();
-			if ($item->getTechnicalName() === 'docs') {
-				throw DbErrorStub::uniqueViolation();
-			}
-			return $item;
-		});
-
-		$this->service->update(7, 'user-1', null, null, null, null, MenuItemInput::createListFromInputArray([
-			['label' => 'Docs', 'url' => 'https://example.org'],
-		]));
-
-		$this->assertSame(['docs', 'docs_2'], $tried);
+		$this->assertSame([['Docs', 'url', null, 'item_1', null]], self::describeMenu($inserted));
 	}
 
 	public function testAGivenMenuNameTakenByAConcurrentSaveIsRefused(): void {

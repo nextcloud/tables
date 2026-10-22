@@ -12,7 +12,7 @@ namespace OCA\Tables\Model;
 use InvalidArgumentException;
 use OCA\Tables\Db\MenuItem;
 use OCA\Tables\Helper\IconHelper;
-use OCA\Tables\Helper\TechnicalNameHelper;
+use OCA\Tables\Validation\TechnicalNameValidator;
 
 /**
  * A submitted menu item, checked on its own: its label, icon, description, target and
@@ -54,8 +54,8 @@ class MenuItemInput {
 		} elseif (!$this->pointsAtNewStartPage() && ($this->targetId === null || $this->targetId <= 0)) {
 			throw new InvalidArgumentException('A menu item pointing at a ' . $this->targetType . ' needs its id.');
 		}
-		if ($this->technicalName !== null && !TechnicalNameHelper::isValid($this->technicalName)) {
-			throw new InvalidArgumentException('A technical name has 1 to ' . TechnicalNameHelper::MAX_LENGTH . ' lower case letters, digits and underscores and starts with a letter.');
+		if ($this->technicalName !== null && !TechnicalNameValidator::isValid($this->technicalName)) {
+			throw new InvalidArgumentException('A technical name has 1 to ' . TechnicalNameValidator::MAX_LENGTH . ' lower case letters, digits and underscores and starts with a letter.');
 		}
 	}
 

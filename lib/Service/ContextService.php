@@ -189,7 +189,7 @@ class ContextService {
 			targetType: MenuItem::TARGET_PAGE,
 			targetId: $startPageId,
 			url: null,
-			technicalName: TechnicalNameHelper::START_PAGE_NAME,
+			technicalName: Page::START_PAGE_NAME,
 		);
 	}
 
@@ -241,16 +241,14 @@ class ContextService {
 
 	/**
 	 * Inserts the items of a menu in their order. An item with a kept technical name is
-	 * saved under it and refused when another save took it; every other item gets the
-	 * first free name made from its label, moving to the next suffix when a concurrent
-	 * save took that one.
+	 * saved under it and refused when another save took it; every other item is named
+	 * `item_<id>`.
 	 *
 	 * @param list<MenuItemInput> $menuItems
 	 * @param array<int, string> $keptNames technical names by position
-	 * @throws Exception|InvalidArgumentException|BadRequestError
+	 * @throws Exception|InvalidArgumentException
 	 */
 	private function insertMenuItems(int $contextId, array $menuItems, array $keptNames): void {
-		$reserved = array_fill_keys(array_values($keptNames), true);
 		foreach ($menuItems as $position => $item) {
 			$menuItem = new MenuItem();
 			$menuItem->setContextId($contextId);
@@ -262,29 +260,19 @@ class ContextService {
 			$menuItem->setUrl($item->getUrl());
 			$menuItem->setOrder(($position + 1) * 10);
 
-			if (isset($keptNames[$position])) {
-				$menuItem->setTechnicalName($keptNames[$position]);
-				try {
-					$this->menuItemMapper->insert($menuItem);
-				} catch (Exception $e) {
-					if (!TechnicalNameHelper::isUniqueViolation($e)) {
-						throw $e;
-					}
-					throw new InvalidArgumentException('The technical name ' . $keptNames[$position] . ' is already used by a menu item of this application.');
-				}
+			if (!isset($keptNames[$position])) {
+				$this->menuItemMapper->insertWithDefaultName($menuItem);
 				continue;
 			}
-
-			$name = TechnicalNameHelper::saveUnderFreeName(
-				$this->dbc,
-				TechnicalNameHelper::fromText($item->getLabel(), 'item'),
-				fn (): array => $this->menuItemMapper->findTechnicalNames($contextId) + $reserved,
-				function (string $name) use ($menuItem): void {
-					$menuItem->setTechnicalName($name);
-					$this->menuItemMapper->insert($menuItem);
-				},
-			);
-			$reserved[$name] = true;
+			$menuItem->setTechnicalName($keptNames[$position]);
+			try {
+				$this->menuItemMapper->insert($menuItem);
+			} catch (Exception $e) {
+				if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+					throw $e;
+				}
+				throw new InvalidArgumentException('The technical name ' . $keptNames[$position] . ' is already used by a menu item of this application.');
+			}
 		}
 	}
 
