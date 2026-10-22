@@ -21,6 +21,7 @@ use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\DB\Exception;
 use OCP\IL10N;
@@ -70,22 +71,24 @@ class ContextPageController extends AOCSController {
 	 *
 	 * @param int $contextId ID of the application
 	 * @param string $title Title of the page
-	 * @param string|null $emoji Emoji shown with the title
+	 * @param string|null $technicalName Technical name of the page, unique in the application; made from the title when left out
+	 * @param string|null $icon Name of the icon shown with the title
 	 * @param string|null $description Description of the page
 	 * @return DataResponse<Http::STATUS_OK, TablesPage, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Page created
-	 * 400: Invalid title, emoji or description
+	 * 400: Invalid title, icon or description, or an invalid or taken technical name
 	 * 403: No permissions
 	 * 404: Not found
 	 *
 	 * @CanManageContext
 	 */
 	#[NoAdminRequired]
+	#[UserRateLimit(limit: 20, period: 60)]
 	#[RequirePermission(permission: Application::PERMISSION_MANAGE, typeParam: 'context', idParam: 'contextId')]
-	public function create(int $contextId, string $title, ?string $emoji = null, ?string $description = null): DataResponse {
+	public function create(int $contextId, string $title, ?string $technicalName = null, ?string $icon = null, ?string $description = null): DataResponse {
 		try {
-			return new DataResponse($this->pageService->create($contextId, $title, $emoji, $description, $this->userId));
+			return new DataResponse($this->pageService->create($contextId, $title, $technicalName, $icon, $description, $this->userId));
 		} catch (BadRequestError $e) {
 			return $this->handleBadRequestError($e);
 		} catch (PermissionError $e) {
@@ -100,12 +103,13 @@ class ContextPageController extends AOCSController {
 	/**
 	 * [api v2] Change a page or its widgets
 	 *
-	 * Fields left out keep their value; an empty emoji or description removes it. When
+	 * Fields left out keep their value; an empty icon or description removes it. A new
+	 * technical name must be valid and free in the application. When
 	 * `widgets` is given, the widgets of the grid page are made to match it in one
 	 * transaction: listed widgets with an `id` are updated, listed widgets without one
 	 * are added and widgets that are not listed are deleted.
 	 *
-	 * A widget has a `type`, an optional `title`, `gridX`, `gridY`, `gridWidth` and
+	 * A widget has a `type`, an optional `title`, `icon` and `description`, `gridX`, `gridY`, `gridWidth` and
 	 * `gridHeight` on a grid of 12 columns and `settings` following the schema of its
 	 * type. A widget of a type with a source has a `source`: `{nodeRelId}` of a table or
 	 * view of this application, `{nodeType, nodeId}` of a table or view the user manages,
@@ -114,7 +118,8 @@ class ContextPageController extends AOCSController {
 	 * @param int $contextId ID of the application
 	 * @param int $pageId ID of the page
 	 * @param string|null $title New title
-	 * @param string|null $emoji New emoji, empty to remove it
+	 * @param string|null $technicalName New technical name
+	 * @param string|null $icon New icon name, empty to remove it
 	 * @param string|null $description New description, empty to remove it
 	 * @param list<array<string, mixed>>|null $widgets All widgets of the page
 	 * @return DataResponse<Http::STATUS_OK, TablesPage, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
@@ -128,9 +133,9 @@ class ContextPageController extends AOCSController {
 	 */
 	#[NoAdminRequired]
 	#[RequirePermission(permission: Application::PERMISSION_MANAGE, typeParam: 'context', idParam: 'contextId')]
-	public function update(int $contextId, int $pageId, ?string $title = null, ?string $emoji = null, ?string $description = null, ?array $widgets = null): DataResponse {
+	public function update(int $contextId, int $pageId, ?string $title = null, ?string $technicalName = null, ?string $icon = null, ?string $description = null, ?array $widgets = null): DataResponse {
 		try {
-			return new DataResponse($this->pageService->update($contextId, $pageId, $title, $emoji, $description, $widgets, $this->userId));
+			return new DataResponse($this->pageService->update($contextId, $pageId, $title, $technicalName, $icon, $description, $widgets, $this->userId));
 		} catch (BadRequestError $e) {
 			return $this->handleBadRequestError($e);
 		} catch (PermissionError $e) {

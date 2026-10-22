@@ -17,6 +17,7 @@ use OCA\Tables\Service\GridWidgetTypes;
 use OCA\Tables\Service\PageService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\IL10N;
 use OCP\IRequest;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -43,7 +44,7 @@ class ContextPageControllerTest extends TestCase {
 	}
 
 	public function testShowReturnsThePage(): void {
-		$page = ['id' => 2, 'contextId' => 7, 'pageType' => 'grid', 'title' => 'Overview', 'emoji' => null, 'description' => null, 'widgets' => []];
+		$page = ['id' => 2, 'contextId' => 7, 'pageType' => 'grid', 'technicalName' => 'overview', 'title' => 'Overview', 'icon' => null, 'description' => null, 'widgets' => []];
 		$this->pageService->method('find')->with(7, 2, 'alice')->willReturn($page);
 
 		$response = $this->controller->show(7, 2);
@@ -59,16 +60,16 @@ class ContextPageControllerTest extends TestCase {
 	}
 
 	public function testCreatePassesThePageFields(): void {
-		$this->pageService->expects($this->once())->method('create')->with(7, 'Overview', '📊', 'At a glance', 'alice')->willReturn([]);
+		$this->pageService->expects($this->once())->method('create')->with(7, 'Overview', 'overview', 'star', 'At a glance', 'alice')->willReturn([]);
 
-		$this->assertSame(Http::STATUS_OK, $this->controller->create(7, 'Overview', '📊', 'At a glance')->getStatus());
+		$this->assertSame(Http::STATUS_OK, $this->controller->create(7, 'Overview', 'overview', 'star', 'At a glance')->getStatus());
 	}
 
 	public function testUpdatePassesFieldsAndWidgets(): void {
 		$widgets = [['type' => 'text', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2]];
-		$this->pageService->expects($this->once())->method('update')->with(7, 2, null, '', null, $widgets, 'alice')->willReturn([]);
+		$this->pageService->expects($this->once())->method('update')->with(7, 2, null, 'planning', '', null, $widgets, 'alice')->willReturn([]);
 
-		$this->assertSame(Http::STATUS_OK, $this->controller->update(7, 2, null, '', null, $widgets)->getStatus());
+		$this->assertSame(Http::STATUS_OK, $this->controller->update(7, 2, null, 'planning', '', null, $widgets)->getStatus());
 	}
 
 	public static function errors(): array {
@@ -95,7 +96,7 @@ class ContextPageControllerTest extends TestCase {
 	public function testABadRequestExplainsWhy(): void {
 		$this->pageService->method('update')->willThrowException(new BadRequestError('Widget 0 needs a type.'));
 
-		$this->assertSame('Widget 0 needs a type.', $this->controller->update(7, 2, null, null, null, [[]])->getData()['message']);
+		$this->assertSame('Widget 0 needs a type.', $this->controller->update(7, 2, null, null, null, null, [[]])->getData()['message']);
 	}
 
 	public static function serviceErrors(): array {
@@ -111,6 +112,13 @@ class ContextPageControllerTest extends TestCase {
 
 		$this->assertSame($status, $this->controller->create(7, 'Overview')->getStatus());
 		$this->assertSame($status, $this->controller->destroy(7, 2)->getStatus());
+	}
+
+	public function testCreatingPagesIsRateLimitedPerUser(): void {
+		$attributes = (new \ReflectionMethod(ContextPageController::class, 'create'))->getAttributes(UserRateLimit::class);
+
+		$this->assertCount(1, $attributes);
+		$this->assertSame(['limit' => 20, 'period' => 60], $attributes[0]->getArguments());
 	}
 
 	public function testWidgetTypesListsEveryType(): void {

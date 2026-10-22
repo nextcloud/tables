@@ -18,6 +18,8 @@ use OCA\Tables\Db\PageMapper;
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
+use OCA\Tables\Helper\IconHelper;
+use OCA\Tables\Helper\TechnicalNameHelper;
 use OCA\Tables\ResponseDefinitions;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
@@ -32,13 +34,12 @@ use OCP\IDBConnection;
  *
  * @psalm-import-type TablesPage from ResponseDefinitions
  * @psalm-import-type TablesWidgetValue from ResponseDefinitions
- * @psalm-type TablesWidgetInput = array{id: ?int, type: string, title: ?string, position: array{gridX: int, gridY: int, gridWidth: int, gridHeight: int}, settings: array<string, TablesWidgetValue>, nodeRelId: ?int, nodeKey: ?string}
+ * @psalm-type TablesWidgetInput = array{id: ?int, type: string, title: ?string, icon: ?string, description: ?string, position: array{gridX: int, gridY: int, gridWidth: int, gridHeight: int}, settings: array<string, TablesWidgetValue>, nodeRelId: ?int, nodeKey: ?string}
  */
 class PageService {
 	use TTransactional;
 
 	private const TITLE_MAX_LENGTH = 200;
-	private const EMOJI_MAX_LENGTH = 32;
 	private const DESCRIPTION_MAX_LENGTH = 2000;
 	private const GRID_MAX_HEIGHT = 100;
 	private const GRID_MAX_Y = 10000;
@@ -69,15 +70,17 @@ class PageService {
 			'id' => $pageId,
 			'contextId' => $contextId,
 			'pageType' => (string)$page['page_type'],
+			'technicalName' => (string)$page['technical_name'],
 			'title' => $page['title'] ?? null,
-			'emoji' => $page['emoji'] ?? null,
+			'icon' => $page['icon'] ?? null,
 			'description' => $page['description'] ?? null,
 			'widgets' => $widgets[$pageId] ?? [],
 		];
 	}
 
 	/**
-	 * Adds a grid page to an application.
+	 * Adds a grid page to an application. Without a technical name the page gets the first
+	 * free one made from its title; a given technical name that is taken is refused.
 	 *
 	 * @return TablesPage
 	 * @throws BadRequestError
@@ -85,24 +88,39 @@ class PageService {
 	 * @throws PermissionError
 	 * @throws Exception
 	 */
-	public function create(int $contextId, string $title, ?string $emoji, ?string $description, string $userId): array {
-		$this->getManageableContext($contextId, $userId);
+	public function create(int $contextId, string $title, ?string $technicalName, ?string $icon, ?string $description, string $userId): array {
+		$context = $this->getManageableContext($contextId, $userId);
 
 		$page = new Page();
 		$page->setContextId($contextId);
 		$page->setPageType(Page::TYPE_GRID);
 		$page->setTitle($this->validateTitle($title));
-		$page->setEmoji($this->validateEmoji($emoji));
+		$page->setIcon($this->validateIcon($icon));
 		$page->setDescription($this->validateDescription($description));
-		$page = $this->pageMapper->insert($page);
+
+		if ($technicalName !== null) {
+			$page->setTechnicalName($this->validateTechnicalName($technicalName, $context, null));
+			$this->saveNamed(fn () => $this->pageMapper->insert($page), $technicalName);
+		} else {
+			TechnicalNameHelper::saveUnderFreeName(
+				$this->dbc,
+				TechnicalNameHelper::fromText((string)$page->getTitle()),
+				fn (): array => $this->pageMapper->findTechnicalNames($contextId),
+				function (string $name) use ($page): void {
+					$page->setTechnicalName($name);
+					$this->pageMapper->insert($page);
+				},
+			);
+		}
 
 		return $this->find($contextId, $page->getId(), $userId);
 	}
 
 	/**
 	 * Changes the fields of a page and, when widgets are given, makes its widgets match
-	 * them in one transaction. A null argument keeps the current value; an empty emoji
-	 * or description removes it.
+	 * them in one transaction. A null argument keeps the current value; an empty icon
+	 * or description removes it. A new technical name must be valid and free in the
+	 * application; the title does not change it.
 	 *
 	 * A widget has a `type`, an optional `id` of a widget of this page, a `title`,
 	 * `gridX`, `gridY`, `gridWidth` and `gridHeight` on a grid of 12 columns and
@@ -119,7 +137,7 @@ class PageService {
 	 * @throws PermissionError
 	 * @throws Exception
 	 */
-	public function update(int $contextId, int $pageId, ?string $title, ?string $emoji, ?string $description, ?array $widgets, string $userId): array {
+	public function update(int $contextId, int $pageId, ?string $title, ?string $technicalName, ?string $icon, ?string $description, ?array $widgets, string $userId): array {
 		$context = $this->getManageableContext($contextId, $userId);
 		$pageArray = $this->getPageArray($context, $pageId);
 
@@ -127,8 +145,11 @@ class PageService {
 		if ($title !== null) {
 			$page->setTitle($this->validateTitle($title));
 		}
-		if ($emoji !== null) {
-			$page->setEmoji($this->validateEmoji($emoji));
+		if ($technicalName !== null && $technicalName !== $page->getTechnicalName()) {
+			$page->setTechnicalName($this->validateTechnicalName($technicalName, $context, $pageId));
+		}
+		if ($icon !== null) {
+			$page->setIcon($this->validateIcon($icon));
 		}
 		if ($description !== null) {
 			$page->setDescription($this->validateDescription($description));
@@ -143,7 +164,7 @@ class PageService {
 			[$rows, $nodesToAdd] = $this->readWidgets($widgets, $context, $pageId, $userId);
 		}
 
-		$this->atomic(function () use ($page, $rows, $nodesToAdd, $contextId, $pageId, $userId): void {
+		$this->saveNamed(fn () => $this->atomic(function () use ($page, $rows, $nodesToAdd, $contextId, $pageId, $userId): void {
 			if ($page->getUpdatedFields() !== []) {
 				$this->pageMapper->update($page);
 			}
@@ -162,7 +183,7 @@ class PageService {
 				unset($row['nodeKey']);
 				return $row;
 			}, $rows));
-		}, $this->dbc);
+		}, $this->dbc), (string)$page->getTechnicalName());
 
 		return $this->find($contextId, $pageId, $userId);
 	}
@@ -257,6 +278,8 @@ class PageService {
 				'id' => $id,
 				'type' => $type,
 				'title' => $this->validateWidgetTitle($index, $widget['title'] ?? null),
+				'icon' => $this->validateWidgetIcon($index, $widget['icon'] ?? null),
+				'description' => $this->validateWidgetDescription($index, $widget['description'] ?? null),
 				'position' => $this->validatePosition($index, $widget),
 				'settings' => $this->gridWidgetTypes->sanitizeSettings($type, $widget['settings'] ?? null),
 				'nodeRelId' => null,
@@ -329,14 +352,52 @@ class PageService {
 	}
 
 	/**
+	 * Runs a save of a page under a technical name that was given, reporting a save the
+	 * unique index refused as a taken name.
+	 *
+	 * @throws BadRequestError
+	 * @throws Exception
+	 */
+	private function saveNamed(callable $save, string $technicalName): void {
+		try {
+			$save();
+		} catch (Exception $e) {
+			if (!TechnicalNameHelper::isUniqueViolation($e)) {
+				throw $e;
+			}
+			throw new BadRequestError('The technical name ' . $technicalName . ' is already used by a page of this application.');
+		}
+	}
+
+	/**
 	 * @throws BadRequestError
 	 */
-	private function validateEmoji(?string $emoji): ?string {
-		$emoji = trim((string)$emoji);
-		if (mb_strlen($emoji) > self::EMOJI_MAX_LENGTH) {
-			throw new BadRequestError('An emoji has at most ' . self::EMOJI_MAX_LENGTH . ' characters.');
+	private function validateTechnicalName(string $technicalName, Context $context, ?int $pageId): string {
+		if (!TechnicalNameHelper::isValid($technicalName)) {
+			throw new BadRequestError('A technical name has 1 to ' . TechnicalNameHelper::MAX_LENGTH . ' lower case letters, digits and underscores and starts with a letter.');
 		}
-		return $emoji === '' ? null : $emoji;
+		foreach ($context->getPages() ?? [] as $id => $page) {
+			if ((int)$id !== $pageId && ($page['technical_name'] ?? null) === $technicalName) {
+				throw new BadRequestError('The technical name ' . $technicalName . ' is already used by a page of this application.');
+			}
+		}
+		return $technicalName;
+	}
+
+	/**
+	 * A named icon, or null for an empty one.
+	 *
+	 * @throws BadRequestError
+	 */
+	private function validateIcon(?string $icon, string $of = 'A page'): ?string {
+		$icon = trim((string)$icon);
+		if ($icon === '') {
+			return null;
+		}
+		if (!IconHelper::isValid($icon)) {
+			throw new BadRequestError($of . ' has an unknown icon: ' . $icon);
+		}
+		return $icon;
 	}
 
 	/**
@@ -362,6 +423,30 @@ class PageService {
 		}
 		$title = trim($title);
 		return $title === '' ? null : $title;
+	}
+
+	/**
+	 * @throws BadRequestError
+	 */
+	private function validateWidgetIcon(int $index, mixed $icon): ?string {
+		if ($icon !== null && !is_string($icon)) {
+			throw new BadRequestError('The icon of widget ' . $index . ' must be the name of an icon.');
+		}
+		return $this->validateIcon($icon, 'Widget ' . $index);
+	}
+
+	/**
+	 * @throws BadRequestError
+	 */
+	private function validateWidgetDescription(int $index, mixed $description): ?string {
+		if ($description === null) {
+			return null;
+		}
+		if (!is_string($description) || mb_strlen(trim($description)) > self::DESCRIPTION_MAX_LENGTH) {
+			throw new BadRequestError('The description of widget ' . $index . ' must be a text of at most ' . self::DESCRIPTION_MAX_LENGTH . ' characters.');
+		}
+		$description = trim($description);
+		return $description === '' ? null : $description;
 	}
 
 	/**

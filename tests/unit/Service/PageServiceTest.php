@@ -25,6 +25,7 @@ use OCA\Tables\Service\GridWidgetTypes;
 use OCA\Tables\Service\PageService;
 use OCA\Tables\Service\PermissionsService;
 use OCA\Tables\Service\WidgetService;
+use OCA\Tables\Tests\Unit\Database\DbErrorStub;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -49,8 +50,8 @@ class PageServiceTest extends TestCase {
 		$this->context->id = 7;
 		$this->context->setNodes([self::NODE_REL => ['id' => self::NODE_REL, 'node_id' => 3, 'node_type' => Application::NODE_TYPE_TABLE, 'permissions' => 1]]);
 		$this->context->setPages([
-			self::START_PAGE => ['id' => self::START_PAGE, 'page_type' => Page::TYPE_STARTPAGE, 'title' => null, 'emoji' => null, 'description' => null, 'content' => []],
-			self::GRID_PAGE => ['id' => self::GRID_PAGE, 'page_type' => Page::TYPE_GRID, 'title' => 'Overview', 'emoji' => '📊', 'description' => null, 'content' => []],
+			self::START_PAGE => ['id' => self::START_PAGE, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'dashboard', 'title' => null, 'icon' => null, 'description' => null, 'content' => []],
+			self::GRID_PAGE => ['id' => self::GRID_PAGE, 'page_type' => Page::TYPE_GRID, 'technical_name' => 'overview', 'title' => 'Overview', 'icon' => 'star', 'description' => null, 'content' => []],
 		]);
 		$contextMapper = $this->createMock(ContextMapper::class);
 		$contextMapper->method('findById')->willReturnCallback(function (int $contextId): Context {
@@ -81,15 +82,16 @@ class PageServiceTest extends TestCase {
 	}
 
 	public function testFindReturnsThePageWithItsWidgets(): void {
-		$widget = ['id' => 31, 'type' => 'text', 'title' => null, 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2, 'settings' => ['text' => 'Hi'], 'source' => null];
+		$widget = ['id' => 31, 'type' => 'text', 'title' => null, 'icon' => null, 'description' => null, 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2, 'settings' => ['text' => 'Hi'], 'source' => null];
 		$this->widgetService->method('findByPageIds')->with([self::GRID_PAGE])->willReturn([self::GRID_PAGE => [$widget]]);
 
 		$this->assertSame([
 			'id' => self::GRID_PAGE,
 			'contextId' => 7,
 			'pageType' => Page::TYPE_GRID,
+			'technicalName' => 'overview',
 			'title' => 'Overview',
-			'emoji' => '📊',
+			'icon' => 'star',
 			'description' => null,
 			'widgets' => [$widget],
 		], $this->service->find(7, self::GRID_PAGE, 'alice'));
@@ -108,8 +110,8 @@ class PageServiceTest extends TestCase {
 
 		foreach ([
 			fn () => $this->service->find(8, self::GRID_PAGE, 'mallory'),
-			fn () => $this->service->create(8, 'Overview', null, null, 'mallory'),
-			fn () => $this->service->update(8, self::GRID_PAGE, 'Mine', null, null, [], 'mallory'),
+			fn () => $this->service->create(8, 'Overview', null, null, null, 'mallory'),
+			fn () => $this->service->update(8, self::GRID_PAGE, 'Mine', null, null, null, [], 'mallory'),
 			fn () => $this->service->delete(8, self::GRID_PAGE, 'mallory'),
 		] as $index => $call) {
 			try {
@@ -129,9 +131,99 @@ class PageServiceTest extends TestCase {
 			return $page;
 		});
 
-		$this->service->create(7, '  Overview ', ' 📊 ', '', 'alice');
+		$this->service->create(7, '  Team Overview ', null, ' home ', '', 'alice');
 
-		$this->assertSame([7, Page::TYPE_GRID, 'Overview', '📊', null], [$inserted->getContextId(), $inserted->getPageType(), $inserted->getTitle(), $inserted->getEmoji(), $inserted->getDescription()]);
+		$this->assertSame([7, Page::TYPE_GRID, 'team_overview', 'Team Overview', 'home', null], [$inserted->getContextId(), $inserted->getPageType(), $inserted->getTechnicalName(), $inserted->getTitle(), $inserted->getIcon(), $inserted->getDescription()]);
+	}
+
+	public function testCreateGeneratesAFreeTechnicalName(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->method('findTechnicalNames')->with(7)->willReturn(['dashboard' => true, 'overview' => true]);
+		$inserted = null;
+		$this->pageMapper->expects($this->once())->method('insert')->willReturnCallback(function (Page $page) use (&$inserted): Page {
+			$page->id = self::GRID_PAGE;
+			$inserted = $page;
+			return $page;
+		});
+
+		$this->service->create(7, 'Overview', null, null, null, 'alice');
+
+		$this->assertSame('overview_2', $inserted->getTechnicalName());
+	}
+
+	public function testCreateMovesAGeneratedNameToTheNextSuffixWhenAConcurrentSaveTookIt(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->method('findTechnicalNames')->willReturn(['dashboard' => true]);
+		$tried = [];
+		$this->pageMapper->expects($this->exactly(2))->method('insert')->willReturnCallback(function (Page $page) use (&$tried): Page {
+			$tried[] = $page->getTechnicalName();
+			if ($page->getTechnicalName() === 'planning') {
+				throw DbErrorStub::uniqueViolation();
+			}
+			$page->id = self::GRID_PAGE;
+			return $page;
+		});
+
+		$this->service->create(7, 'Planning', null, null, null, 'alice');
+
+		$this->assertSame(['planning', 'planning_2'], $tried);
+	}
+
+	public function testCreateKeepsAGivenTechnicalName(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->expects($this->never())->method('findTechnicalNames');
+		$inserted = null;
+		$this->pageMapper->expects($this->once())->method('insert')->willReturnCallback(function (Page $page) use (&$inserted): Page {
+			$page->id = self::GRID_PAGE;
+			$inserted = $page;
+			return $page;
+		});
+
+		$this->service->create(7, 'Overview', 'team_board', null, null, 'alice');
+
+		$this->assertSame('team_board', $inserted->getTechnicalName());
+	}
+
+	public static function refusedTechnicalNames(): array {
+		return [
+			'upper case' => ['Board', 'lower case letters'],
+			'leading digit' => ['2026_plan', 'lower case letters'],
+			'dash' => ['team-board', 'lower case letters'],
+			'empty' => ['', 'lower case letters'],
+			'too long' => [str_repeat('a', 201), 'lower case letters'],
+			'taken' => ['dashboard', 'already used'],
+		];
+	}
+
+	/**
+	 * @dataProvider refusedTechnicalNames
+	 */
+	public function testCreateRefusesAnInvalidOrTakenTechnicalName(string $technicalName, string $message): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->expects($this->never())->method('insert');
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage($message);
+		$this->service->create(7, 'Overview', $technicalName, null, null, 'alice');
+	}
+
+	public function testCreateRefusesAGivenNameAConcurrentSaveTook(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->expects($this->once())->method('insert')
+			->willThrowException(DbErrorStub::uniqueViolation());
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('already used');
+		$this->service->create(7, 'Overview', 'team_board', null, null, 'alice');
+	}
+
+	public function testCreateRefusesAnUnknownIcon(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->expects($this->never())->method('insert');
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('unknown icon');
+		$this->service->create(7, 'Overview', null, 'no-such-icon', null, 'alice');
 	}
 
 	public function testCreateNeedsManagePermission(): void {
@@ -139,7 +231,7 @@ class PageServiceTest extends TestCase {
 		$this->pageMapper->expects($this->never())->method('insert');
 
 		$this->expectException(PermissionError::class);
-		$this->service->create(7, 'Overview', null, null, 'bob');
+		$this->service->create(7, 'Overview', null, null, null, 'bob');
 	}
 
 	public function testCreateNeedsATitle(): void {
@@ -147,7 +239,7 @@ class PageServiceTest extends TestCase {
 		$this->pageMapper->expects($this->never())->method('insert');
 
 		$this->expectException(BadRequestError::class);
-		$this->service->create(7, '   ', null, null, 'alice');
+		$this->service->create(7, '   ', null, null, null, 'alice');
 	}
 
 	public function testUpdateSyncsWidgetsById(): void {
@@ -159,7 +251,7 @@ class PageServiceTest extends TestCase {
 		});
 		$this->pageMapper->expects($this->never())->method('update');
 
-		$this->service->update(7, self::GRID_PAGE, null, null, null, [
+		$this->service->update(7, self::GRID_PAGE, null, null, null, null, [
 			['id' => 31, 'type' => 'header', 'title' => ' Intro ', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 12, 'gridHeight' => 2, 'settings' => ['heading' => 'Welcome']],
 			['type' => 'data', 'gridX' => 0, 'gridY' => 2, 'gridWidth' => 6, 'gridHeight' => 5, 'source' => ['nodeRelId' => self::NODE_REL]],
 			['type' => 'data', 'gridX' => 6, 'gridY' => 2, 'gridWidth' => 6, 'gridHeight' => 5, 'source' => ['nodeType' => Application::NODE_TYPE_TABLE, 'nodeId' => 3]],
@@ -167,10 +259,10 @@ class PageServiceTest extends TestCase {
 		], 'alice');
 
 		$this->assertSame([
-			['id' => 31, 'type' => 'header', 'title' => 'Intro', 'position' => ['gridX' => 0, 'gridY' => 0, 'gridWidth' => 12, 'gridHeight' => 2], 'settings' => ['heading' => 'Welcome', 'subheading' => '', 'textAlign' => 'left', 'backgroundColor' => '', 'textColor' => ''], 'nodeRelId' => null],
-			['id' => null, 'type' => 'data', 'title' => null, 'position' => ['gridX' => 0, 'gridY' => 2, 'gridWidth' => 6, 'gridHeight' => 5], 'settings' => [], 'nodeRelId' => self::NODE_REL],
-			['id' => null, 'type' => 'data', 'title' => null, 'position' => ['gridX' => 6, 'gridY' => 2, 'gridWidth' => 6, 'gridHeight' => 5], 'settings' => [], 'nodeRelId' => self::NODE_REL],
-			['id' => null, 'type' => 'data', 'title' => null, 'position' => ['gridX' => 0, 'gridY' => 7, 'gridWidth' => 12, 'gridHeight' => 5], 'settings' => [], 'nodeRelId' => null],
+			['id' => 31, 'type' => 'header', 'title' => 'Intro', 'icon' => null, 'description' => null, 'position' => ['gridX' => 0, 'gridY' => 0, 'gridWidth' => 12, 'gridHeight' => 2], 'settings' => ['heading' => 'Welcome', 'subheading' => '', 'textAlign' => 'left', 'backgroundColor' => '', 'textColor' => ''], 'nodeRelId' => null],
+			['id' => null, 'type' => 'data', 'title' => null, 'icon' => null, 'description' => null, 'position' => ['gridX' => 0, 'gridY' => 2, 'gridWidth' => 6, 'gridHeight' => 5], 'settings' => [], 'nodeRelId' => self::NODE_REL],
+			['id' => null, 'type' => 'data', 'title' => null, 'icon' => null, 'description' => null, 'position' => ['gridX' => 6, 'gridY' => 2, 'gridWidth' => 6, 'gridHeight' => 5], 'settings' => [], 'nodeRelId' => self::NODE_REL],
+			['id' => null, 'type' => 'data', 'title' => null, 'icon' => null, 'description' => null, 'position' => ['gridX' => 0, 'gridY' => 7, 'gridWidth' => 12, 'gridHeight' => 5], 'settings' => [], 'nodeRelId' => null],
 		], $synced);
 	}
 
@@ -187,7 +279,7 @@ class PageServiceTest extends TestCase {
 			$this->assertArrayNotHasKey('nodeKey', $rows[0]);
 		});
 
-		$this->service->update(7, self::GRID_PAGE, null, null, null, [
+		$this->service->update(7, self::GRID_PAGE, null, null, null, null, [
 			['type' => 'data', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 5, 'source' => ['nodeType' => Application::NODE_TYPE_VIEW, 'nodeId' => 8]],
 			['type' => 'data', 'gridX' => 6, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 5, 'source' => ['nodeType' => Application::NODE_TYPE_VIEW, 'nodeId' => 8]],
 		], 'alice');
@@ -200,7 +292,7 @@ class PageServiceTest extends TestCase {
 		$this->widgetService->expects($this->never())->method('syncPage');
 
 		$this->expectException(PermissionError::class);
-		$this->service->update(7, self::GRID_PAGE, null, null, null, [
+		$this->service->update(7, self::GRID_PAGE, null, null, null, null, [
 			['type' => 'data', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 5, 'source' => ['nodeType' => Application::NODE_TYPE_TABLE, 'nodeId' => 9]],
 		], 'alice');
 	}
@@ -211,15 +303,16 @@ class PageServiceTest extends TestCase {
 		$this->pageMapper->expects($this->never())->method('update');
 
 		$this->expectException(PermissionError::class);
-		$this->service->update(7, self::GRID_PAGE, 'New', null, null, [], 'bob');
+		$this->service->update(7, self::GRID_PAGE, 'New', null, null, null, [], 'bob');
 	}
 
 	public function testUpdateChangesPageFields(): void {
 		$this->permissionsService->method('canManageContextById')->willReturn(true);
 		$stored = new Page();
 		$stored->id = self::GRID_PAGE;
+		$stored->setTechnicalName('overview');
 		$stored->setTitle('Overview');
-		$stored->setEmoji('📊');
+		$stored->setIcon('star');
 		$stored->resetUpdatedFields();
 		$this->pageMapper->method('findById')->with(self::GRID_PAGE)->willReturn($stored);
 		$updated = null;
@@ -229,10 +322,87 @@ class PageServiceTest extends TestCase {
 		});
 		$this->widgetService->expects($this->never())->method('syncPage');
 
-		$this->service->update(7, self::GRID_PAGE, 'Planning', '', 'What is next', null, 'alice');
+		$this->service->update(7, self::GRID_PAGE, 'Planning', 'planning', '', 'What is next', null, 'alice');
 
-		$this->assertSame([self::GRID_PAGE, 'Planning', null, 'What is next'], [$updated->getId(), $updated->getTitle(), $updated->getEmoji(), $updated->getDescription()]);
-		$this->assertSame(['title', 'emoji', 'description'], array_keys($updated->getUpdatedFields()));
+		$this->assertSame([self::GRID_PAGE, 'planning', 'Planning', null, 'What is next'], [$updated->getId(), $updated->getTechnicalName(), $updated->getTitle(), $updated->getIcon(), $updated->getDescription()]);
+		$this->assertSame(['title', 'technicalName', 'icon', 'description'], array_keys($updated->getUpdatedFields()));
+	}
+
+	public function testUpdateKeepsTheTechnicalNameWhenTheTitleChanges(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$stored = $this->storedGridPage();
+		$this->pageMapper->method('findById')->willReturn($stored);
+		$this->pageMapper->expects($this->once())->method('update')->willReturnArgument(0);
+
+		$this->service->update(7, self::GRID_PAGE, 'Planning', null, null, null, null, 'alice');
+
+		$this->assertSame('overview', $stored->getTechnicalName());
+	}
+
+	public function testUpdateAcceptsThePageItsOwnTechnicalName(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->method('findById')->willReturn($this->storedGridPage());
+		$this->pageMapper->expects($this->never())->method('update');
+
+		$this->service->update(7, self::GRID_PAGE, null, 'overview', null, null, null, 'alice');
+	}
+
+	/**
+	 * @dataProvider refusedTechnicalNames
+	 */
+	public function testUpdateRefusesAnInvalidOrTakenTechnicalName(string $technicalName, string $message): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->method('findById')->willReturn($this->storedGridPage());
+		$this->pageMapper->expects($this->never())->method('update');
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage($message);
+		$this->service->update(7, self::GRID_PAGE, null, $technicalName, null, null, null, 'alice');
+	}
+
+	public function testUpdateRefusesANameAConcurrentSaveTook(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->method('findById')->willReturn($this->storedGridPage());
+		$this->pageMapper->method('update')
+			->willThrowException(DbErrorStub::uniqueViolation());
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('already used');
+		$this->service->update(7, self::GRID_PAGE, null, 'planning', null, null, null, 'alice');
+	}
+
+	public function testUpdateRefusesAnUnknownIcon(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->pageMapper->method('findById')->willReturn($this->storedGridPage());
+		$this->pageMapper->expects($this->never())->method('update');
+
+		$this->expectException(BadRequestError::class);
+		$this->service->update(7, self::GRID_PAGE, null, null, 'no-such-icon', null, null, 'alice');
+	}
+
+	public function testUpdatePassesWidgetIconsAndDescriptions(): void {
+		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$synced = null;
+		$this->widgetService->expects($this->once())->method('syncPage')->willReturnCallback(function (int $pageId, array $rows) use (&$synced): void {
+			$synced = $rows;
+		});
+
+		$this->service->update(7, self::GRID_PAGE, null, null, null, null, [
+			['type' => 'text', 'icon' => 'star', 'description' => ' Notes ', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2],
+			['type' => 'text', 'icon' => '', 'description' => '', 'gridX' => 6, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2],
+		], 'alice');
+
+		$this->assertSame([['star', 'Notes'], [null, null]], array_map(static fn (array $row): array => [$row['icon'], $row['description']], $synced));
+	}
+
+	private function storedGridPage(): Page {
+		$stored = new Page();
+		$stored->id = self::GRID_PAGE;
+		$stored->setContextId(7);
+		$stored->setTechnicalName('overview');
+		$stored->setTitle('Overview');
+		$stored->resetUpdatedFields();
+		return $stored;
 	}
 
 	public static function invalidWidgets(): array {
@@ -250,6 +420,10 @@ class PageServiceTest extends TestCase {
 			'node of another application' => [[['type' => 'data', 'source' => ['nodeRelId' => 21]] + $at], 'not part of this application'],
 			'invalid node' => [[['type' => 'data', 'source' => ['nodeType' => 5, 'nodeId' => 1]] + $at], 'needs a nodeRelId of this application'],
 			'title not text' => [[['type' => 'text', 'title' => 5] + $at], 'The title of widget 0'],
+			'unknown icon' => [[['type' => 'text', 'icon' => 'no-such-icon'] + $at], 'Widget 0 has an unknown icon'],
+			'icon not text' => [[['type' => 'text', 'icon' => 5] + $at], 'The icon of widget 0'],
+			'description not text' => [[['type' => 'text', 'description' => ['x']] + $at], 'The description of widget 0'],
+			'description too long' => [[['type' => 'text', 'description' => str_repeat('a', 2001)] + $at], 'The description of widget 0'],
 		];
 	}
 
@@ -262,14 +436,14 @@ class PageServiceTest extends TestCase {
 
 		$this->expectException(BadRequestError::class);
 		$this->expectExceptionMessage($message);
-		$this->service->update(7, self::GRID_PAGE, null, null, null, $widgets, 'alice');
+		$this->service->update(7, self::GRID_PAGE, null, null, null, null, $widgets, 'alice');
 	}
 
 	public function testTheStartPageHoldsNoWidgets(): void {
 		$this->permissionsService->method('canManageContextById')->willReturn(true);
 
 		$this->expectException(BadRequestError::class);
-		$this->service->update(7, self::START_PAGE, null, null, null, [], 'alice');
+		$this->service->update(7, self::START_PAGE, null, null, null, null, [], 'alice');
 	}
 
 	public function testDeleteRemovesAGridPageWithItsWidgets(): void {
