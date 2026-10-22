@@ -914,8 +914,8 @@ export type paths = {
         readonly head?: never;
         /**
          * [api v2] Change a page or its widgets
-         * @description Fields left out keep their value; an empty emoji or description removes it. When `widgets` is given, the widgets of the grid page are made to match it in one transaction: listed widgets with an `id` are updated, listed widgets without one are added and widgets that are not listed are deleted.
-         *     A widget has a `type`, an optional `title`, `gridX`, `gridY`, `gridWidth` and `gridHeight` on a grid of 12 columns and `settings` following the schema of its type. A widget of a type with a source has a `source`: `{nodeRelId}` of a table or view of this application, `{nodeType, nodeId}` of a table or view the user manages, which is added to the application, or null.
+         * @description Fields left out keep their value; an empty icon or description removes it. A new technical name must be valid and free in the application. When `widgets` is given, the widgets of the grid page are made to match it in one transaction: listed widgets with an `id` are updated, listed widgets without one are added and widgets that are not listed are deleted.
+         *     A widget has a `type`, an optional `title`, `icon` and `description`, `gridX`, `gridY`, `gridWidth` and `gridHeight` on a grid of 12 columns and `settings` following the schema of its type. A widget of a type with a source has a `source`: `{nodeRelId}` of a table or view of this application, `{nodeType, nodeId}` of a table or view the user manages, which is added to the application, or null.
          */
         readonly patch: operations["context_page-update"];
         readonly trace?: never;
@@ -1251,8 +1251,9 @@ export type components = {
             /** Format: int64 */
             readonly contextId: number;
             readonly pageType: string;
+            readonly technicalName: string;
             readonly title: string | null;
-            readonly emoji: string | null;
+            readonly icon: string | null;
             readonly description: string | null;
             readonly widgets: readonly components["schemas"]["Widget"][];
         };
@@ -1488,6 +1489,8 @@ export type components = {
             readonly id: number;
             readonly type: string;
             readonly title: string | null;
+            readonly icon: string | null;
+            readonly description: string | null;
             /** Format: int64 */
             readonly gridX: number;
             /** Format: int64 */
@@ -8183,10 +8186,15 @@ export interface operations {
                      */
                     readonly title?: string | null;
                     /**
-                     * @description New emoji, empty to remove it
+                     * @description New technical name
                      * @default null
                      */
-                    readonly emoji?: string | null;
+                    readonly technicalName?: string | null;
+                    /**
+                     * @description New icon name, empty to remove it
+                     * @default null
+                     */
+                    readonly icon?: string | null;
                     /**
                      * @description New description, empty to remove it
                      * @default null
@@ -8315,10 +8323,15 @@ export interface operations {
                     /** @description Title of the page */
                     readonly title: string;
                     /**
-                     * @description Emoji shown with the title
+                     * @description Technical name of the page, unique in the application; made from the title when left out
                      * @default null
                      */
-                    readonly emoji?: string | null;
+                    readonly technicalName?: string | null;
+                    /**
+                     * @description Name of the icon shown with the title
+                     * @default null
+                     */
+                    readonly icon?: string | null;
                     /**
                      * @description Description of the page
                      * @default null
@@ -8342,7 +8355,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid title, emoji or description */
+            /** @description Invalid title, icon or description, or an invalid or taken technical name */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;
