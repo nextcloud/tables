@@ -228,10 +228,11 @@ class ContextService {
 			}
 		}
 
+		$keptNames = $this->keptTechnicalNames($menuItems, $storedMenu);
 		$this->addMenuTargetsAsNodes($context, $menuItems, $storedMenu, $userId);
 
 		$this->menuItemMapper->deleteAllByContextId($context->getId());
-		$this->insertMenuItems($context->getId(), $menuItems, $this->keptTechnicalNames($menuItems, $storedMenu));
+		$this->insertMenuItems($context->getId(), $menuItems, $keptNames);
 
 		$context->setMenuItems(array_map(
 			static fn (MenuItem $menuItem): array => $menuItem->jsonSerialize(),
@@ -283,23 +284,10 @@ class ContextService {
 	 * @param list<MenuItemInput> $menuItems
 	 * @param list<array<array-key, mixed>> $storedMenu
 	 * @return array<int, string>
-	 * @throws InvalidArgumentException when two items are given the same name
+	 * @throws InvalidArgumentException when two items are given the same name or a given
+	 *                                  name has the automatic form and is not the item's stored one
 	 */
 	private function keptTechnicalNames(array $menuItems, array $storedMenu): array {
-		$names = [];
-		$taken = [];
-		foreach ($menuItems as $position => $item) {
-			$technicalName = $item->getTechnicalName();
-			if ($technicalName === null) {
-				continue;
-			}
-			if (isset($taken[$technicalName])) {
-				throw new InvalidArgumentException('Two menu items share the technical name "' . $technicalName . '".');
-			}
-			$names[$position] = $technicalName;
-			$taken[$technicalName] = true;
-		}
-
 		$storedNames = [];
 		foreach ($storedMenu as $storedItem) {
 			$targetType = $storedItem['targetType'] ?? null;
@@ -311,6 +299,25 @@ class ContextService {
 			$url = is_string($storedItem['url'] ?? null) ? $storedItem['url'] : null;
 			$storedNames[self::menuTargetIdentity($targetType, $targetId, $url)][] = $technicalName;
 		}
+
+		$names = [];
+		$taken = [];
+		foreach ($menuItems as $position => $item) {
+			$technicalName = $item->getTechnicalName();
+			if ($technicalName === null) {
+				continue;
+			}
+			if (isset($taken[$technicalName])) {
+				throw new InvalidArgumentException('Two menu items share the technical name "' . $technicalName . '".');
+			}
+			$identity = self::menuTargetIdentity($item->getTargetType(), $item->getTargetId(), $item->getUrl());
+			if (MenuItem::isDefaultName($technicalName) && !in_array($technicalName, $storedNames[$identity] ?? [], true)) {
+				throw new InvalidArgumentException('The technical name ' . $technicalName . ' is reserved for automatic names.');
+			}
+			$names[$position] = $technicalName;
+			$taken[$technicalName] = true;
+		}
+
 		foreach ($menuItems as $position => $item) {
 			if (isset($names[$position])) {
 				continue;

@@ -627,6 +627,35 @@ final class ContextServiceTest extends TestCase {
 		]));
 	}
 
+	public function testAGivenNameOfTheAutomaticFormIsRefused(): void {
+		$this->contextMapper->method('findById')->willReturn($this->contextWithMenu(7, [
+			['targetType' => 'url', 'targetId' => null, 'url' => 'https://example.org/a', 'technicalName' => 'item_3'],
+		]));
+		$this->contextMapper->method('update')->willReturnArgument(0);
+		$this->menuItemMapper->expects($this->never())->method('deleteAllByContextId');
+
+		$this->expectException(InvalidArgumentException::class);
+		$this->expectExceptionMessage('The technical name item_3 is reserved for automatic names.');
+		$this->service->update(7, 'user-1', null, null, null, null, MenuItemInput::createListFromInputArray([
+			['label' => 'B', 'url' => 'https://example.org/b', 'technicalName' => 'item_3'],
+		]));
+	}
+
+	public function testAnItemSentBackWithItsStoredAutomaticNameKeepsIt(): void {
+		$this->contextMapper->method('findById')->willReturn($this->contextWithMenu(7, [
+			['targetType' => 'url', 'targetId' => null, 'url' => 'https://example.org/a', 'technicalName' => 'item_3'],
+		]));
+		$this->contextMapper->method('update')->willReturnArgument(0);
+		$inserted = [];
+		$this->expectMenuReplacement(7, $inserted);
+
+		$this->service->update(7, 'user-1', null, null, null, null, MenuItemInput::createListFromInputArray([
+			['label' => 'A', 'url' => 'https://example.org/a', 'technicalName' => 'item_3'],
+		]));
+
+		$this->assertSame(['item_3'], array_map(static fn (MenuItem $item) => $item->getTechnicalName(), $inserted));
+	}
+
 	public function testUpdateRunsAgainWhenTheDatabaseAsksForARetry(): void {
 		$locked = $this->createMock(DbalException::class);
 		$locked->method('isRetryable')->willReturn(true);
