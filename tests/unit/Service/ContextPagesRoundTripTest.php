@@ -85,6 +85,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 			$this->widgetService,
 			new GridWidgetTypes($l10n),
 			new MenuItemMapper($this->connectionAdapter),
+			$l10n,
 		);
 	}
 

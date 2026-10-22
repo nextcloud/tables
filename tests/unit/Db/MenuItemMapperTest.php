@@ -152,6 +152,19 @@ class MenuItemMapperTest extends DatabaseTestCase {
 		$this->assertSame(['item_' . $menuItem->getId()], self::technicalNames($this->menuItemMapper->findByContextId($intakeId)));
 	}
 
+	public function testTheTechnicalNamesOfAnApplicationAreListed(): void {
+		$intakeId = $this->createContext('Intake');
+		$reportsId = $this->createContext('Reports');
+		$this->createMenuItem($intakeId, 'home', MenuItem::TARGET_URL, null);
+		$this->createMenuItem($intakeId, 'docs', MenuItem::TARGET_URL, null);
+		$this->createMenuItem($reportsId, 'overview', MenuItem::TARGET_URL, null);
+
+		$names = $this->menuItemMapper->findTechnicalNames($intakeId);
+		ksort($names);
+
+		$this->assertSame(['docs' => true, 'home' => true], $names);
+	}
+
 	public function testOnlyTheMenuOfTheGivenApplicationIsDeleted(): void {
 		$intakeId = $this->createContext('Intake');
 		$reportsId = $this->createContext('Reports');

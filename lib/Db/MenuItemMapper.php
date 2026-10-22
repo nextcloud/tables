@@ -101,6 +101,27 @@ class MenuItemMapper extends QBMapper {
 	}
 
 	/**
+	 * The technical names used by the menu items of an application.
+	 *
+	 * @return array<string, true>
+	 * @throws Exception
+	 */
+	public function findTechnicalNames(int $contextId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('technical_name')
+			->from($this->table)
+			->where($qb->expr()->eq('context_id', $qb->createNamedParameter($contextId, IQueryBuilder::PARAM_INT)));
+
+		$result = $qb->executeQuery();
+		$names = [];
+		while ($row = $result->fetchAssociative()) {
+			$names[(string)$row['technical_name']] = true;
+		}
+		$result->closeCursor();
+		return $names;
+	}
+
+	/**
 	 * @throws Exception
 	 */
 	public function deleteAllByContextId(int $contextId): void {
