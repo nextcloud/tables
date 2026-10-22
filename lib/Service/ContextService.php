@@ -994,7 +994,8 @@ class ContextService {
 	 * Inserts the exported menu of an imported application. An item opening the imported
 	 * table or one of the imported pages points at its new id and a link is kept; an item
 	 * opening anything else, or that is not valid, is skipped, and a child whose parent
-	 * was skipped moves to the top. Technical names stay unique within the menu.
+	 * was skipped moves to the top. An exported technical name is kept while it is free
+	 * in the menu, every other item is named `item_<id>`.
 	 *
 	 * @param array<array-key, mixed> $menuItems exported menu items
 	 * @param array<array-key, Page> $pageMap imported pages by their exported id
@@ -1033,10 +1034,16 @@ class ContextService {
 			];
 		}
 
-		$names = TechnicalNameHelper::assign(array_map(static fn (array $item): array => [
-			'name' => $item['name'],
-			'fallback' => TechnicalNameHelper::fromText($item['input']->getLabel(), 'item'),
-		], $kept));
+		$names = [];
+		$taken = [];
+		foreach ($kept as $position => $item) {
+			$name = $item['name'];
+			$names[$position] = null;
+			if ($name !== null && TechnicalNameValidator::isValid($name) && !isset($taken[$name])) {
+				$names[$position] = $name;
+				$taken[$name] = true;
+			}
+		}
 		$keptIds = array_filter(array_column($kept, 'id'), static fn (mixed $id): bool => $id !== null);
 
 		$newIds = [];
@@ -1055,10 +1062,14 @@ class ContextService {
 				$menuItem->setTargetType($input->getTargetType());
 				$menuItem->setTargetId($input->getTargetId());
 				$menuItem->setUrl($input->getUrl());
-				$menuItem->setTechnicalName($names[$position]);
 				$menuItem->setOrder(($position + 1) * 10);
 				$menuItem->setParentId($isChild ? ($newIds[$item['parentId']] ?? null) : null);
-				$this->menuItemMapper->insert($menuItem);
+				if ($names[$position] === null) {
+					$this->menuItemMapper->insertWithDefaultName($menuItem);
+				} else {
+					$menuItem->setTechnicalName($names[$position]);
+					$this->menuItemMapper->insert($menuItem);
+				}
 				if ($item['id'] !== null) {
 					$newIds[$item['id']] = $menuItem->getId();
 				}

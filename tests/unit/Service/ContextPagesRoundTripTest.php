@@ -174,6 +174,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 			['pages' => $this->service->getPagesWithWidgets($this->contextMapper->findById($context->getId(), self::OWNER))],
 		)), true);
 		$exported['nodes'][$relation->getId()]['node_id'] = 4244;
+		$this->assertStringStartsWith('item_', $exported['menuItems'][1]['technicalName']);
 
 		$imported = $this->service->importContext($table, $exported, 4244);
 		$this->assertNotNull($imported);
@@ -183,7 +184,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$menu = $importedContext->getMenuItems();
 		$importedGridPageId = array_key_first(array_filter($importedContext->getPages(), static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID));
 		$this->assertSame(
-			[['overview', 'page', $importedGridPageId, null, null], ['docs', 'url', null, 'book', 'How it works']],
+			[['overview', 'page', $importedGridPageId, null, null], [$exported['menuItems'][1]['technicalName'], 'url', null, 'book', 'How it works']],
 			array_map(static fn (array $item): array => [$item['technicalName'], $item['targetType'], $item['targetId'], $item['icon'], $item['description']], $menu),
 		);
 		$this->assertSame([null, $menu[0]['id']], array_column($menu, 'parentId'));

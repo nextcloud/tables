@@ -1042,7 +1042,7 @@ final class ContextServiceTest extends TestCase {
 
 		$this->assertSame([
 			['Dashboard', 'page', 301, 'dashboard', null],
-			['Docs', 'url', null, 'docs', null],
+			['Docs', 'url', null, 'item_2', null],
 			['Requests', 'table', 4, 'requests', null],
 		], self::describeMenu($inserted));
 		$this->assertSame([null, null, 1], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
@@ -1085,6 +1085,12 @@ final class ContextServiceTest extends TestCase {
 			$inserted[] = $item;
 			return $item;
 		});
+		$this->menuItemMapper->method('insertWithDefaultName')->willReturnCallback(static function (MenuItem $item) use (&$inserted): MenuItem {
+			$item->id = 900 + count($inserted);
+			$item->setTechnicalName('item_' . $item->getId());
+			$inserted[] = $item;
+			return $item;
+		});
 
 		$this->service->importContext($table, [
 			'name' => 'Projects',
@@ -1101,7 +1107,7 @@ final class ContextServiceTest extends TestCase {
 
 		$this->assertSame([
 			['Dashboard', 'page', 80, 'dashboard', null],
-			['Docs', 'url', null, 'tasks_2', 'book'],
+			['Docs', 'url', null, 'item_901', 'book'],
 			['Tasks', 'table', 40, 'tasks', null],
 		], self::describeMenu($inserted));
 		$this->assertSame([null, null, 900], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
