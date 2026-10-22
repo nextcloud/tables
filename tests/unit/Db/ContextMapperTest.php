@@ -61,10 +61,10 @@ class ContextMapperTest extends DatabaseTestCase {
 		$context = $this->createContext();
 		$first = $this->addNode($context, 11);
 		$second = $this->addNode($context, 12);
-		$startPage = $this->addPage($context, Page::TYPE_STARTPAGE, null, null, null);
+		$startPage = $this->addPage($context, Page::TYPE_STARTPAGE, 'dashboard', null, null, null);
 		$firstContent = $this->addContent($startPage, $first, 10);
 		$secondContent = $this->addContent($startPage, $second, 20);
-		$gridPage = $this->addPage($context, Page::TYPE_GRID, 'Overview', '📊', 'Open work at a glance');
+		$gridPage = $this->addPage($context, Page::TYPE_GRID, 'overview', 'Overview', 'star', 'Open work at a glance');
 
 		$pages = $this->mapper->findById($context->getId(), self::OWNER)->getPages();
 
@@ -73,11 +73,13 @@ class ContextMapperTest extends DatabaseTestCase {
 			'content' => [],
 			'id' => $gridPage->getId(),
 			'page_type' => Page::TYPE_GRID,
+			'technical_name' => 'overview',
 			'title' => 'Overview',
-			'emoji' => '📊',
+			'icon' => 'star',
 			'description' => 'Open work at a glance',
 		], $pages[$gridPage->getId()]);
 		$this->assertNull($pages[$startPage->getId()]['title']);
+		$this->assertSame('dashboard', $pages[$startPage->getId()]['technical_name']);
 		$this->assertSame([$firstContent->getId(), $secondContent->getId()], array_keys($pages[$startPage->getId()]['content']));
 		$this->assertSame([$first->getId(), $second->getId()], array_keys($this->mapper->findById($context->getId(), self::OWNER)->getNodes()));
 	}
@@ -102,12 +104,13 @@ class ContextMapperTest extends DatabaseTestCase {
 		return $this->nodeRelMapper->insert($relation);
 	}
 
-	private function addPage(Context $context, string $type, ?string $title, ?string $emoji, ?string $description): Page {
+	private function addPage(Context $context, string $type, string $technicalName, ?string $title, ?string $icon, ?string $description): Page {
 		$page = new Page();
 		$page->setContextId($context->getId());
 		$page->setPageType($type);
+		$page->setTechnicalName($technicalName);
 		$page->setTitle($title);
-		$page->setEmoji($emoji);
+		$page->setIcon($icon);
 		$page->setDescription($description);
 		return $this->pageMapper->insert($page);
 	}

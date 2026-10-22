@@ -117,7 +117,9 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$importedPages = $this->service->getPagesWithWidgets($importedContext);
 		$gridPages = array_values(array_filter($importedPages, static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID));
 		$this->assertCount(1, $gridPages);
-		$this->assertSame(['Overview', '📊', 'At a glance'], [$gridPages[0]['title'], $gridPages[0]['emoji'], $gridPages[0]['description']]);
+		$this->assertSame(['overview', 'Overview', 'star', 'At a glance'], [$gridPages[0]['technical_name'], $gridPages[0]['title'], $gridPages[0]['icon'], $gridPages[0]['description']]);
+		$startPages = array_values(array_filter($importedPages, static fn (array $page): bool => $page['page_type'] === Page::TYPE_STARTPAGE));
+		$this->assertSame('dashboard', $startPages[0]['technical_name']);
 
 		$original = $this->service->getPagesWithWidgets($this->contextMapper->findById($context->getId(), self::OWNER))[$gridPageId]['widgets'];
 		$withoutIds = static fn (array $widgets): array => array_map(static function (array $widget): array {
@@ -128,6 +130,30 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$expected[1]['source'] = ['nodeRelId' => $importedRelationId];
 		$this->assertNotSame($relation->getId(), $importedRelationId);
 		$this->assertSame($expected, $withoutIds($gridPages[0]['widgets']));
+	}
+
+	public function testAnUnknownIconIsDroppedOnImport(): void {
+		[$context, $relation, $gridPageId] = $this->createContextWithGridPage();
+		$table = new Table();
+		$table->id = 4243;
+		$table->setOwnership(self::OWNER);
+		$exported = json_decode(json_encode(array_merge(
+			$this->contextMapper->findById($context->getId(), self::OWNER)->jsonSerialize(),
+			['pages' => $this->service->getPagesWithWidgets($this->contextMapper->findById($context->getId(), self::OWNER))],
+		)), true);
+		$exported['nodes'][$relation->getId()]['node_id'] = 4243;
+		$exported['pages'][$gridPageId]['icon'] = 'no-such-icon';
+		$exported['pages'][$gridPageId]['widgets'][0]['icon'] = '../star';
+
+		$imported = $this->service->importContext($table, $exported, 4243);
+		$this->assertNotNull($imported);
+		$this->contextIds[] = $imported->getId();
+
+		$importedPages = $this->service->getPagesWithWidgets($this->contextMapper->findById($imported->getId(), self::OWNER));
+		$gridPages = array_values(array_filter($importedPages, static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID));
+		$this->assertNull($gridPages[0]['icon']);
+		$this->assertNull($gridPages[0]['widgets'][0]['icon']);
+		$this->assertSame('Where to start', $gridPages[0]['widgets'][0]['description']);
 	}
 
 	public function testRemovingTheNodeKeepsTheWidgetAndDeletingTheContextRemovesIt(): void {
@@ -158,12 +184,13 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$page = new Page();
 		$page->setContextId($context->getId());
 		$page->setPageType(Page::TYPE_GRID);
+		$page->setTechnicalName('overview');
 		$page->setTitle('Overview');
-		$page->setEmoji('📊');
+		$page->setIcon('star');
 		$page->setDescription('At a glance');
 		$page = $this->pageMapper->insert($page);
 
-		$this->widgetService->insert($page->getId(), 'header', 'Welcome', ['gridX' => 0, 'gridY' => 0, 'gridWidth' => 12, 'gridHeight' => 2], ['heading' => 'Projects', 'subheading' => '', 'textAlign' => 'center', 'backgroundColor' => '#123456', 'textColor' => ''], null);
+		$this->widgetService->insert($page->getId(), 'header', 'Welcome', ['gridX' => 0, 'gridY' => 0, 'gridWidth' => 12, 'gridHeight' => 2], ['heading' => 'Projects', 'subheading' => '', 'textAlign' => 'center', 'backgroundColor' => '#123456', 'textColor' => ''], null, 'home', 'Where to start');
 		$this->widgetService->insert($page->getId(), 'data', null, ['gridX' => 0, 'gridY' => 2, 'gridWidth' => 12, 'gridHeight' => 5], [], $relation->getId());
 
 		return [$context, $relation, $page->getId()];

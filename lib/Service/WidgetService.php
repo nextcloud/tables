@@ -19,7 +19,7 @@ use OCP\DB\Exception;
  * shows. Callers check permissions and run writes in a transaction.
  *
  * @psalm-import-type TablesWidgetSettingValue from Widget
- * @psalm-type TablesWidgetRecord = array{id: int, type: string, title: ?string, gridX: int, gridY: int, gridWidth: int, gridHeight: int, settings: array<string, TablesWidgetSettingValue>, source: ?array{nodeRelId: int}}
+ * @psalm-type TablesWidgetRecord = array{id: int, type: string, title: ?string, icon: ?string, description: ?string, gridX: int, gridY: int, gridWidth: int, gridHeight: int, settings: array<string, TablesWidgetSettingValue>, source: ?array{nodeRelId: int}}
  */
 class WidgetService {
 	public function __construct(
@@ -45,6 +45,8 @@ class WidgetService {
 				'id' => $id,
 				'type' => $widget->getType(),
 				'title' => $widget->getTitle(),
+				'icon' => $widget->getIcon(),
+				'description' => $widget->getDescription(),
 				'gridX' => $widget->getGridX(),
 				'gridY' => $widget->getGridY(),
 				'gridWidth' => $widget->getGridWidth(),
@@ -62,10 +64,10 @@ class WidgetService {
 	 * @throws Exception
 	 * @throws \JsonException
 	 */
-	public function insert(int $pageId, string $type, ?string $title, array $position, array $settings, ?int $nodeRelId): Widget {
+	public function insert(int $pageId, string $type, ?string $title, array $position, array $settings, ?int $nodeRelId, ?string $icon = null, ?string $description = null): Widget {
 		$widget = new Widget();
 		$widget->setPageId($pageId);
-		$this->applyFields($widget, $type, $title, $position, $settings);
+		$this->applyFields($widget, $type, $title, $position, $settings, $icon, $description);
 		$widget = $this->widgetMapper->insert($widget);
 
 		$this->widgetSourceMapper->setSource($widget->getId(), $nodeRelId);
@@ -75,9 +77,9 @@ class WidgetService {
 	/**
 	 * Makes the widgets of a page match the given list: widgets with an id are updated,
 	 * widgets without one are inserted and widgets of the page that are not listed are
-	 * deleted.
+	 * deleted. A widget listed without an icon or description has none.
 	 *
-	 * @param list<array{id: ?int, type: string, title: ?string, position: array{gridX: int, gridY: int, gridWidth: int, gridHeight: int}, settings: array<string, TablesWidgetSettingValue>, nodeRelId: ?int}> $widgets
+	 * @param list<array{id: ?int, type: string, title: ?string, icon?: ?string, description?: ?string, position: array{gridX: int, gridY: int, gridWidth: int, gridHeight: int}, settings: array<string, TablesWidgetSettingValue>, nodeRelId: ?int}> $widgets
 	 * @throws \InvalidArgumentException when an id is not one of a widget of the page
 	 * @throws Exception
 	 * @throws \JsonException
@@ -101,12 +103,12 @@ class WidgetService {
 
 		foreach ($widgets as $data) {
 			if ($data['id'] === null) {
-				$this->insert($pageId, $data['type'], $data['title'], $data['position'], $data['settings'], $data['nodeRelId']);
+				$this->insert($pageId, $data['type'], $data['title'], $data['position'], $data['settings'], $data['nodeRelId'], $data['icon'] ?? null, $data['description'] ?? null);
 				continue;
 			}
 			// A new entity would not mark a field set to its default, such as a null title, as changed.
 			$widget = $existing[$data['id']];
-			$this->applyFields($widget, $data['type'], $data['title'], $data['position'], $data['settings']);
+			$this->applyFields($widget, $data['type'], $data['title'], $data['position'], $data['settings'], $data['icon'] ?? null, $data['description'] ?? null);
 			if ($widget->getUpdatedFields() !== []) {
 				$this->widgetMapper->update($widget);
 			}
@@ -152,9 +154,11 @@ class WidgetService {
 	 * @param array<string, TablesWidgetSettingValue> $settings
 	 * @throws \JsonException
 	 */
-	private function applyFields(Widget $widget, string $type, ?string $title, array $position, array $settings): void {
+	private function applyFields(Widget $widget, string $type, ?string $title, array $position, array $settings, ?string $icon, ?string $description): void {
 		$widget->setType($type);
 		$widget->setTitle($title);
+		$widget->setIcon($icon);
+		$widget->setDescription($description);
 		$widget->setGridX($position['gridX']);
 		$widget->setGridY($position['gridY']);
 		$widget->setGridWidth($position['gridWidth']);

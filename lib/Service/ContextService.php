@@ -25,6 +25,7 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
+use OCA\Tables\Helper\IconHelper;
 use OCA\Tables\Model\ColumnSettings;
 use OCA\Tables\Model\ContextScheme;
 use OCA\Tables\Model\FilterSet;
@@ -644,7 +645,7 @@ class ContextService {
 				$page->setContextId($newContext->getId());
 				$page->setPageType($pageArr['page_type'] ?? $pageArr['pageType'] ?? '');
 				$page->setTitle($pageArr['title'] ?? null);
-				$page->setEmoji($pageArr['emoji'] ?? null);
+				$page->setIcon($this->importedIcon($pageArr['icon'] ?? null));
 				$page->setDescription($pageArr['description'] ?? null);
 				if ($technicalNames[$pageKey] === null) {
 					$page = $this->pageMapper->insertWithDefaultName($page);
@@ -754,7 +755,16 @@ class ContextService {
 			],
 			$settings,
 			$newNodeRel?->getId(),
+			$this->importedIcon($widgetArr['icon'] ?? null),
+			is_string($widgetArr['description'] ?? null) ? $widgetArr['description'] : null,
 		);
+	}
+
+	/**
+	 * An exported icon name, or null when this instance has no such icon.
+	 */
+	private function importedIcon(mixed $icon): ?string {
+		return is_string($icon) && IconHelper::isValid($icon) ? $icon : null;
 	}
 
 	/**

@@ -38,7 +38,7 @@ class WidgetServiceTest extends DatabaseTestCase {
 	}
 
 	public function testInsertedWidgetsAreReadBackWithSettingsAndSource(): void {
-		$data = $this->service->insert(self::PAGE, 'data', 'Tasks', $this->position(0, 4, 12, 5), [], 31);
+		$data = $this->service->insert(self::PAGE, 'data', 'Tasks', $this->position(0, 4, 12, 5), [], 31, 'star', 'Open tasks');
 		$header = $this->service->insert(self::PAGE, 'header', null, $this->position(0, 0, 12, 2), [
 			'text' => 'Projects',
 			'showTitle' => false,
@@ -55,6 +55,8 @@ class WidgetServiceTest extends DatabaseTestCase {
 				'id' => $header->getId(),
 				'type' => 'header',
 				'title' => null,
+				'icon' => null,
+				'description' => null,
 				'gridX' => 0,
 				'gridY' => 0,
 				'gridWidth' => 12,
@@ -66,6 +68,8 @@ class WidgetServiceTest extends DatabaseTestCase {
 				'id' => $data->getId(),
 				'type' => 'data',
 				'title' => 'Tasks',
+				'icon' => 'star',
+				'description' => 'Open tasks',
 				'gridX' => 0,
 				'gridY' => 4,
 				'gridWidth' => 12,
@@ -172,6 +176,23 @@ class WidgetServiceTest extends DatabaseTestCase {
 		]);
 
 		$this->assertNull($this->service->findByPageIds([self::PAGE])[self::PAGE][0]['title']);
+	}
+
+	public function testSyncWritesAndClearsTheIconAndDescription(): void {
+		$widget = $this->service->insert(self::PAGE, 'text', null, $this->position(0, 0, 6, 2), ['text' => 'A'], null, 'star', 'Before');
+
+		$this->service->syncPage(self::PAGE, [
+			['id' => $widget->getId(), 'type' => 'text', 'title' => null, 'icon' => 'home', 'description' => 'After', 'position' => $this->position(0, 0, 6, 2), 'settings' => ['text' => 'A'], 'nodeRelId' => null],
+			['id' => null, 'type' => 'text', 'title' => null, 'icon' => 'star', 'description' => 'New', 'position' => $this->position(6, 0, 6, 2), 'settings' => ['text' => 'B'], 'nodeRelId' => null],
+		]);
+		$widgets = $this->service->findByPageIds([self::PAGE])[self::PAGE];
+		$this->assertSame([['home', 'After'], ['star', 'New']], array_map(static fn (array $widget): array => [$widget['icon'], $widget['description']], $widgets));
+
+		$this->service->syncPage(self::PAGE, [
+			['id' => $widget->getId(), 'type' => 'text', 'title' => null, 'icon' => null, 'description' => null, 'position' => $this->position(0, 0, 6, 2), 'settings' => ['text' => 'A'], 'nodeRelId' => null],
+		]);
+		$widgets = $this->service->findByPageIds([self::PAGE])[self::PAGE];
+		$this->assertSame([[null, null]], array_map(static fn (array $widget): array => [$widget['icon'], $widget['description']], $widgets));
 	}
 
 	public function testSyncRejectsTheIdOfAWidgetOnAnotherPage(): void {
