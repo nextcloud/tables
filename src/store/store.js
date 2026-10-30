@@ -616,6 +616,26 @@ export const useTablesStore = defineStore('store', {
 			}
 		},
 
+		/**
+		 * Replaces the menu of an application.
+		 *
+		 * @param {object} payload the application and its new menu
+		 * @param {number} payload.id the id of the application
+		 * @param {Array<object>} payload.menuItems the menu as the API takes it
+		 * @return {Promise<object|false>} the updated application, or false when it could not be saved
+		 */
+		async updateContextMenuItems({ id, menuItems }) {
+			try {
+				await axios.put(generateOcsUrl('/apps/tables/api/2/contexts/' + id), { menuItems })
+			} catch (e) {
+				displayError(e, t('tables', 'Could not update application.'))
+				return false
+			}
+			// The application is read again, so its pages keep the shape the rest of the app reads
+			await this.reloadContextQuietly(id)
+			return this.contexts.find(c => c.id === id) ?? false
+		},
+
 		async getContextsTablesAndViews() {
 			for (const context of this.contexts) {
 				for (const node of Object.values(context?.nodes)) {
