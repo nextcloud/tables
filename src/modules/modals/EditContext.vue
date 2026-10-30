@@ -36,6 +36,12 @@
 				</div>
 				<NcContextResource v-model:resources="resources" v-model:receivers="receivers" />
 			</div>
+			<div v-if="menuItems !== null" class="col-4 row space-T">
+				<div class="col-4">
+					{{ t('tables', 'Menu') }}
+				</div>
+				<MenuItemsEditor ref="menuItemsEditor" v-model:items="menuItems" :context="localContext" />
+			</div>
 			<div class="row space-T">
 				<NcActionCheckbox :model-value="showInNavigationDefault" @change="changeDisplayMode">
 					{{ t('tables', 'Show in app list') }}
@@ -74,6 +80,8 @@ import { getCurrentUser } from '@nextcloud/auth'
 import '@nextcloud/dialogs/style.css'
 import { mapState, mapActions } from 'pinia'
 import NcContextResource from '../../shared/components/ncContextResource/NcContextResource.vue'
+import MenuItemsEditor from '../../shared/components/ncContextResource/MenuItemsEditor.vue'
+import { areMenuItemsValid, fromMenuItems, toMenuItemPayload } from '../../shared/utils/menuItems.js'
 import NcIconPicker from '../../shared/components/ncIconPicker/NcIconPicker.vue'
 import { NODE_TYPE_TABLE, NODE_TYPE_VIEW, PERMISSION_READ, PERMISSION_CREATE, PERMISSION_UPDATE, PERMISSION_DELETE, NAV_ENTRY_MODE } from '../../shared/constants.ts'
 import svgHelper from '../../shared/components/ncIconPicker/mixins/svgHelper.js'
@@ -90,6 +98,7 @@ export default {
 		NcIconPicker,
 		NcIconSvgWrapper,
 		NcContextResource,
+		MenuItemsEditor,
 		NcActionCheckbox,
 	},
 	mixins: [svgHelper, permissionBitmask, permissionsMixin],
@@ -117,6 +126,8 @@ export default {
 			errorTitle: false,
 			resources: [],
 			receivers: [],
+			// null while the menu of the application is not loaded, so saving leaves it as it is
+			menuItems: null,
 			PERMISSION_READ,
 			PERMISSION_CREATE,
 			PERMISSION_UPDATE,
@@ -147,11 +158,31 @@ export default {
 				this.resources = context ? this.getContextResources(context) : []
 				this.receivers = context ? this.getContextReceivers(context) : []
 				this.showInNavigationDefault = this.getNavDisplay(context)
+				this.loadMenu()
 			}
 		},
 	},
 	methods: {
-		...mapActions(useTablesStore, ['updateContext', 'removeContext']),
+		...mapActions(useTablesStore, ['updateContext', 'removeContext', 'loadContext']),
+		/**
+		 * Fills the menu editor. The list of applications comes without menus, so the
+		 * application is loaded once more when its menu is missing.
+		 */
+		async loadMenu() {
+			const contextId = this.contextId
+			this.menuItems = null
+			if (!Array.isArray(this.localContext?.menuItems)) {
+				try {
+					await this.loadContext({ id: contextId })
+				} catch {
+					// loadContext reported the error; saving then leaves the menu as it is
+					return
+				}
+			}
+			if (contextId === this.contextId && Array.isArray(this.localContext?.menuItems)) {
+				this.menuItems = fromMenuItems(this.localContext.menuItems)
+			}
+		},
 		async setIcon(iconName) {
 			this.icon.name = iconName
 			this.icon.svg = await this.getContextIcon(iconName)
@@ -161,6 +192,11 @@ export default {
 			this.$emit('close')
 		},
 		async submit() {
+			// Show every menu error now, and never send a menu the server would refuse
+			this.$refs.menuItemsEditor?.touchAll()
+			if (this.menuItems !== null && !areMenuItemsValid(this.menuItems)) {
+				return
+			}
 			if (this.title === '') {
 				showError(t('tables', 'Cannot update application. Title is missing.'))
 				this.errorTitle = true
@@ -177,6 +213,9 @@ export default {
 					iconName: this.icon.name,
 					description: this.description,
 					nodes: dataResources,
+				}
+				if (this.menuItems !== null) {
+					data.menuItems = this.menuItems.map(item => toMenuItemPayload(item, this.menuItems))
 				}
 				const context = this.getContext(this.contextId)
 				// adding share to oneself to have navigation display control
@@ -206,6 +245,7 @@ export default {
 			this.receivers = context ? this.getContextReceivers(context) : []
 			this.prepareDeleteContext = false
 			this.showInNavigationDefault = this.getNavDisplay(context)
+			this.menuItems = null
 		},
 		getNavDisplay(context) {
 			const shares = Object.keys(context.sharing || {})
