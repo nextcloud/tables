@@ -119,6 +119,10 @@ class ContextPageController extends AOCSController {
 	 * which is added to the application, or null. A table or view added this way is also
 	 * placed on the start page, and both stay when the widget is removed later.
 	 *
+	 * A widget in a tab of a tabs widget has `parentIndex`, the position of that tabs
+	 * widget in `widgets`, and `parentTab`, the position of the tab. Tabs go one level
+	 * deep: a tabs widget sits on the page itself and holds no tabs widget.
+	 *
 	 * A page holds at most 100 widgets. When another save changed the page in between,
 	 * for instance removed a listed widget, the save is refused and can be retried on the
 	 * page as it is now.

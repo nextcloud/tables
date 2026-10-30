@@ -27,7 +27,7 @@ class GridWidgetTypesTest extends TestCase {
 	public function testEveryTypeDescribesItsSizeSourceAndSettings(): void {
 		$all = $this->types->all();
 
-		$this->assertSame(['header', 'text', 'data'], array_keys($all));
+		$this->assertSame(['header', 'text', 'data', 'tabs'], array_keys($all));
 		foreach ($all as $name => $type) {
 			$this->assertSame($name, $type['type']);
 			$this->assertSame($name === 'data', $type['hasSource']);
@@ -35,6 +35,13 @@ class GridWidgetTypesTest extends TestCase {
 		$this->assertSame(['heading', 'subheading', 'textAlign', 'backgroundColor', 'textColor'], array_keys($all['header']['settings']));
 		$this->assertSame([12, 5], [$all['data']['defaultWidth'], $all['data']['defaultHeight']]);
 		$this->assertSame([], $all['data']['settings']);
+	}
+
+	public function testTheTabsOfATabsWidgetAreItsNonEmptyLines(): void {
+		$this->assertSame(['Open', 'Closed'], GridWidgetTypes::tabTitles(['tabs' => " Open \n\n  \nClosed"]));
+		$this->assertSame([], GridWidgetTypes::tabTitles([]));
+		$this->assertSame(['tabs'], array_keys($this->types->get('tabs')['settings']));
+		$this->assertTrue($this->types->get('tabs')['settings']['tabs']['required']);
 	}
 
 	public function testTitlesAreTranslated(): void {

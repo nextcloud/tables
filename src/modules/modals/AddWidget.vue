@@ -76,6 +76,7 @@ import SchemaForm from '../grid/SchemaForm.vue'
 import IconField from '../../shared/components/ncIconPicker/IconField.vue'
 import { useTablesStore } from '../../store/store.js'
 import { applicationNodeOptions, defaultSettings, findWidgetType } from '../grid/gridLayout.js'
+import { WIDGET_TYPE_TABS } from '../grid/widgetRegistry.js'
 
 /**
  * Collects the type, title, icon, description and settings of a widget; the settings form comes from the
@@ -107,6 +108,11 @@ export default {
 			type: Object,
 			default: () => ({}),
 		},
+		// False for a widget in a tab: tabs go one level deep
+		allowTabs: {
+			type: Boolean,
+			default: true,
+		},
 	},
 	emits: ['close', 'submit'],
 	data() {
@@ -122,7 +128,9 @@ export default {
 	computed: {
 		...mapState(useTablesStore, ['widgetTypes', 'tables', 'views']),
 		typeOptions() {
-			return this.widgetTypes.map(widgetType => ({ id: widgetType.type, label: widgetType.title }))
+			return this.widgetTypes
+				.filter(widgetType => this.allowTabs || widgetType.type !== WIDGET_TYPE_TABS || widgetType.type === this.editingWidget?.type)
+				.map(widgetType => ({ id: widgetType.type, label: widgetType.title }))
 		},
 		widgetType() {
 			return findWidgetType(this.widgetTypes, this.selectedType?.id)

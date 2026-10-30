@@ -50,6 +50,8 @@ class Widget extends Entity implements \JsonSerializable {
 	protected ?int $gridWidth = null;
 	protected ?int $gridHeight = null;
 	protected ?string $settings = null;
+	protected ?int $parentId = null;
+	protected ?int $parentTab = null;
 
 	public function __construct() {
 		$this->addType('id', 'integer');
@@ -58,6 +60,8 @@ class Widget extends Entity implements \JsonSerializable {
 		$this->addType('gridY', 'integer');
 		$this->addType('gridWidth', 'integer');
 		$this->addType('gridHeight', 'integer');
+		$this->addType('parentId', 'integer');
+		$this->addType('parentTab', 'integer');
 	}
 
 	/**
@@ -103,6 +107,8 @@ class Widget extends Entity implements \JsonSerializable {
 			'gridWidth' => $this->getGridWidth(),
 			'gridHeight' => $this->getGridHeight(),
 			'settings' => $this->getSettingsObject(),
+			'parentId' => $this->getParentId(),
+			'parentTab' => $this->getParentTab(),
 		];
 	}
 }
