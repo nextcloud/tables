@@ -1759,41 +1759,44 @@ class ContextService {
 			}
 			$tableService->validateTableScheme($tableScheme);
 			$table = $this->tableMapper->findByUuid($tableScheme['uuid']);
-			if ($table === null) {
-				throw new BadRequestError('The table ' . $tableScheme['uuid'] . ' to modify does not exist.');
+			if ($table === null || !$this->permissionsService->canManageNodeById(Application::NODE_TYPE_TABLE, $table->getId(), $userId)) {
+				throw new BadRequestError('The table ' . $tableScheme['uuid'] . ' to modify is not here or cannot be managed by the user.');
 			}
 			$tableService->updateTableStructure($table->getId(), $tableScheme['columns'], $tableScheme['views'], $tableScheme['columnOrder'], $tableScheme['sort'], $userId);
 		}
 
-		// Resolve node ids for the new tables and views
+		// A node whose table or view is not here, or is new to the application and cannot be
+		// managed by the user, is skipped the same way, like a menu item.
+		$context = $this->contextMapper->findById($contextId, $userId);
+		$currentNodes = [];
+		foreach ($context->getNodes() ?? [] as $node) {
+			$currentNodes[sprintf('t%di%d', $node['node_type'], $node['node_id'])] = true;
+		}
 		$resolvedNodes = [];
 		foreach ($nodes as $node) {
-			if ($node['node_type'] === Application::NODE_TYPE_TABLE) {
-				$table = $this->tableMapper->findByUuid($node['node_uuid']);
-				if ($table === null) {
-					$this->logger->warning('Skipping a node of an imported scheme: no table has the uuid ' . $node['node_uuid'] . '.');
-					continue;
-				}
-				$resolvedNodes[] = [
-					'id' => $table->getId(),
-					'type' => $node['node_type'],
-					'permissions' => $node['permissions'],
-				];
-			} elseif ($node['node_type'] === Application::NODE_TYPE_VIEW) {
-				$view = $this->viewMapper->findByUuid($node['node_uuid']);
-				if ($view === null) {
-					$this->logger->warning('Skipping a node of an imported scheme: no view has the uuid ' . $node['node_uuid'] . '.');
-					continue;
-				}
-				$resolvedNodes[] = [
-					'id' => $view->getId(),
-					'type' => $node['node_type'],
-					'permissions' => $node['permissions'],
-				];
+			$what = match ($node['node_type']) {
+				Application::NODE_TYPE_TABLE => 'table',
+				Application::NODE_TYPE_VIEW => 'view',
+				default => null,
+			};
+			if ($what === null) {
+				continue;
 			}
+			$found = $what === 'table' ? $this->tableMapper->findByUuid($node['node_uuid']) : $this->viewMapper->findByUuid($node['node_uuid']);
+			if ($found === null
+				|| (!isset($currentNodes[sprintf('t%di%d', $node['node_type'], $found->getId())])
+					&& !$this->permissionsService->canManageNodeById($node['node_type'], $found->getId(), $userId))) {
+				$this->logger->warning('Skipping a node of an imported scheme: no ' . $what . ' with the uuid ' . $node['node_uuid'] . ' is here and can be managed by the user.');
+				continue;
+			}
+			$resolvedNodes[] = [
+				'id' => $found->getId(),
+				'type' => $node['node_type'],
+				'permissions' => $node['permissions'],
+			];
 		}
 
-		$menu = $menuItems !== null ? $this->importMenu($this->contextMapper->findById($contextId, $userId), $menuItems, $userId) : null;
+		$menu = $menuItems !== null ? $this->importMenu($context, $menuItems, $userId) : null;
 
 		return $this->update($contextId, $userId, $name, $iconName, $description, $resolvedNodes, $menu);
 	}

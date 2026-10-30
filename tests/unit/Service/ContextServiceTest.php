@@ -1149,12 +1149,77 @@ final class ContextServiceTest extends TestCase {
 		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => []], 'user-1');
 	}
 
-	public function testImportingASchemeRefusesToModifyATableThatIsNotHere(): void {
-		$this->tableMapper->method('findByUuid')->willReturn(null);
+	/**
+	 * @return array<string, array{?int}>
+	 */
+	public static function tablesThatCannotBeModified(): array {
+		return [
+			'not here' => [null],
+			'here but cannot be managed' => [5],
+		];
+	}
+
+	/**
+	 * @dataProvider tablesThatCannotBeModified
+	 */
+	public function testImportingASchemeRefusesToModifyATableThatIsNotHereOrCannotBeManagedAlike(?int $tableId): void {
+		$table = null;
+		if ($tableId !== null) {
+			$table = new Table();
+			$table->id = $tableId;
+		}
+		$this->tableMapper->method('findByUuid')->willReturn($table);
+		$this->permissionsService->method('canManageNodeById')->willReturn(false);
 
 		$this->expectException(BadRequestError::class);
-		$this->expectExceptionMessage('does not exist');
-		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => [['uuid' => 'missing-uuid', 'title' => 'T', 'columns' => [], 'views' => [], 'columnOrder' => [], 'sort' => []]]], 'user-1');
+		$this->expectExceptionMessage('The table some-uuid to modify is not here or cannot be managed by the user.');
+		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => [['uuid' => 'some-uuid', 'title' => 'T', 'columns' => [], 'views' => [], 'columnOrder' => [], 'sort' => []]]], 'user-1');
+	}
+
+	public function testImportingASchemeSkipsANodeThatIsNotHereOrCannotBeManagedAlike(): void {
+		$context = $this->contextWithMenu(7, []);
+		$context->setNodes([101 => ['id' => 101, 'node_id' => 3, 'node_type' => Application::NODE_TYPE_TABLE, 'permissions' => 1]]);
+		$context->setPages([301 => ['id' => 301, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'dashboard', 'content' => [601 => ['order' => 10, 'node_rel_id' => 101]]]]);
+		$this->contextMapper->method('findById')->willReturn($context);
+		$this->contextMapper->method('update')->willReturnArgument(0);
+		$relations = [];
+		$this->expectNodeInsertion($relations);
+		$this->pageContentMapper->method('insert')->willReturnCallback(static function (PageContent $content): PageContent {
+			$content->id = 602;
+			return $content;
+		});
+		$tables = [];
+		foreach (['shared-but-already-a-node' => 3, 'manageable' => 4, 'not-manageable' => 5] as $uuid => $id) {
+			$tables[$uuid] = new Table();
+			$tables[$uuid]->id = $id;
+		}
+		$this->tableMapper->method('findByUuid')->willReturnCallback(static fn (string $uuid): ?Table => $tables[$uuid] ?? null);
+		$view = new View();
+		$view->id = 6;
+		$this->viewMapper->method('findByUuid')->willReturnCallback(static fn (string $uuid): ?View => $uuid === 'not-manageable-view' ? $view : null);
+		$this->permissionsService->method('canManageNodeById')->willReturnCallback(static fn (int $type, int $id): bool => $type === Application::NODE_TYPE_TABLE && $id === 4);
+		$warnings = [];
+		$this->logger->method('warning')->willReturnCallback(static function (string $message) use (&$warnings): void {
+			$warnings[] = $message;
+		});
+		$node = static fn (int $type, string $uuid): array => ['node_type' => $type, 'node_uuid' => $uuid, 'permissions' => 1];
+
+		$this->service->importScheme(7, 'Intake', 'star', '', [
+			$node(Application::NODE_TYPE_TABLE, 'shared-but-already-a-node'),
+			$node(Application::NODE_TYPE_TABLE, 'manageable'),
+			$node(Application::NODE_TYPE_TABLE, 'not-manageable'),
+			$node(Application::NODE_TYPE_TABLE, 'missing'),
+			$node(Application::NODE_TYPE_VIEW, 'not-manageable-view'),
+			$node(Application::NODE_TYPE_VIEW, 'missing-view'),
+		], ['addTables' => [], 'modifyTables' => []], 'user-1');
+
+		$this->assertSame([[4, Application::NODE_TYPE_TABLE]], array_map(static fn (ContextNodeRelation $relation): array => [$relation->getNodeId(), $relation->getNodeType()], $relations));
+		$this->assertSame([
+			'Skipping a node of an imported scheme: no table with the uuid not-manageable is here and can be managed by the user.',
+			'Skipping a node of an imported scheme: no table with the uuid missing is here and can be managed by the user.',
+			'Skipping a node of an imported scheme: no view with the uuid not-manageable-view is here and can be managed by the user.',
+			'Skipping a node of an imported scheme: no view with the uuid missing-view is here and can be managed by the user.',
+		], $warnings);
 	}
 
 	public function testAnImportedApplicationKeepsTheMenuItemsItCanUse(): void {
