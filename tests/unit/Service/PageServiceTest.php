@@ -420,11 +420,16 @@ class PageServiceTest extends TestCase {
 		$this->service->update(7, self::GRID_PAGE, null, null, null, null, $widgets, 'alice');
 	}
 
-	public function testTheStartPageHoldsNoWidgets(): void {
+	public function testTheStartPageHoldsWidgets(): void {
 		$this->permissionsService->method('canManageContextById')->willReturn(true);
+		$this->widgetService->expects($this->once())->method('syncPage')->willReturnCallback(function (int $pageId, array $rows): void {
+			$this->assertSame(self::START_PAGE, $pageId);
+			$this->assertSame(['text'], array_column($rows, 'type'));
+		});
 
-		$this->expectException(BadRequestError::class);
-		$this->service->update(7, self::START_PAGE, null, null, null, null, [], 'alice');
+		$this->service->update(7, self::START_PAGE, null, null, null, null, [
+			['type' => 'text', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2, 'settings' => ['text' => 'Hello']],
+		], 'alice');
 	}
 
 	public function testDeleteRemovesAGridPageWithItsWidgets(): void {

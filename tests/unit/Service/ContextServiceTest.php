@@ -26,6 +26,7 @@ use OCA\Tables\Db\Table;
 use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
 use OCA\Tables\Db\ViewMapper;
+use OCA\Tables\Db\Widget;
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\PermissionError;
 use OCA\Tables\Model\MenuItemInput;
@@ -776,6 +777,43 @@ final class ContextServiceTest extends TestCase {
 
 		$this->assertSame([['translated Dashboard', 'page', 3, 'dashboard', null]], self::describeMenu($inserted));
 		$this->assertSame(3, $created->getMenuItems()[0]['targetId']);
+	}
+
+	public function testCreateFillsTheStartPageWithAHeaderAndATableOrViewPerNode(): void {
+		$inserted = [];
+		$this->expectCreation(8, 3, $inserted);
+		$this->permissionsService->method('canManageNodeById')->willReturn(true);
+		$relId = 40;
+		$this->contextNodeRelMapper->method('insert')->willReturnCallback(static function (ContextNodeRelation $relation) use (&$relId): ContextNodeRelation {
+			$relation->id = ++$relId;
+			return $relation;
+		});
+		$contentId = 60;
+		$this->pageContentMapper->method('insert')->willReturnCallback(static function (PageContent $content) use (&$contentId): PageContent {
+			$content->id = ++$contentId;
+			return $content;
+		});
+		$widgets = [];
+		$this->widgetService->expects($this->exactly(3))->method('insert')->willReturnCallback(static function (int $pageId, string $type, ?string $title, array $position, array $settings, ?int $nodeRelId) use (&$widgets): Widget {
+			$widgets[] = [$pageId, $type, $position['gridY'], $position['gridWidth'], $settings['heading'] ?? null, $settings['subheading'] ?? null, $nodeRelId];
+			return new Widget();
+		});
+
+		$this->service->create('Intake portal', 'heart', 'Requests from residents', [['id' => 5, 'type' => 0], ['id' => 9, 'type' => 1]], 'user-1', 0);
+
+		$this->assertSame([
+			[3, 'header', 0, 12, 'Intake portal', 'Requests from residents', null],
+			[3, 'data', 2, 12, null, null, 41],
+			[3, 'data', 7, 12, null, null, 42],
+		], $widgets);
+	}
+
+	public function testCreateWithoutTablesFillsTheStartPageWithAHeader(): void {
+		$inserted = [];
+		$this->expectCreation(8, 3, $inserted);
+		$this->widgetService->expects($this->once())->method('insert')->with(3, 'header');
+
+		$this->service->create('Intake portal', 'heart', '', [], 'user-1', 0);
 	}
 
 	public function testCreateWithAnEmptyMenuStoresNoItems(): void {

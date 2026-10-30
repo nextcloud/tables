@@ -107,8 +107,8 @@ class ContextPageController extends AOCSController {
 	 * [api v2] Change a page or its widgets
 	 *
 	 * Fields left out keep their value; an empty icon or description removes it. A new
-	 * technical name must be valid and free in the application. When
-	 * `widgets` is given, the widgets of the grid page are made to match it in one
+	 * technical name must be valid and free in the application. When `widgets` is
+	 * given, the widgets of the page, a grid page or the start page, are made to match it in one
 	 * transaction: listed widgets with an `id` are updated, listed widgets without one
 	 * are added and widgets that are not listed are deleted.
 	 *
