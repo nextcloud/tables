@@ -21,7 +21,6 @@ use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageContent;
 use OCA\Tables\Db\PageContentMapper;
 use OCA\Tables\Db\PageMapper;
-use OCA\Tables\Db\Table;
 use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\BadRequestError;
@@ -1035,27 +1034,26 @@ class ContextService {
 	}
 
 	/**
-	 * @param Table $table
-	 * @param array $context
-	 * @param int $tableOldId
+	 * Imports an exported application with each node pointing at the table or view it was
+	 * imported as. A node that was not imported is left out, together with the page
+	 * contents and widget sources showing it. An application none of whose nodes was
+	 * imported is not imported.
 	 *
-	 * @return Context|null
+	 * @param array<array-key, mixed> $context exported application
+	 * @param array<int, int> $tableIds new table ids by exported id
+	 * @param array<int, int> $viewIds new view ids by exported id
 	 *
 	 * @throws \Exception
 	 */
-	public function importContext(Table $table, array $context, int $tableOldId): ?Context {
-		// checking if any node in $context['nodes'] matches the old table id
-		$hasMatchingNode = false;
-		if (!empty($context['nodes'])) {
-			foreach ($context['nodes'] as $nodeArr) {
-				if (($nodeArr['node_id'] ?? null) == $tableOldId) {
-					$hasMatchingNode = true;
-					break;
-				}
+	public function importContext(array $context, string $ownerId, array $tableIds, array $viewIds): ?Context {
+		$nodes = [];
+		foreach (is_array($context['nodes'] ?? null) ? $context['nodes'] : [] as $nodeArr) {
+			$node = is_array($nodeArr) ? self::importedNode($nodeArr, $tableIds, $viewIds) : null;
+			if ($node !== null) {
+				$nodes[] = [$nodeArr, ...$node];
 			}
 		}
-
-		if (!$hasMatchingNode) {
+		if ($nodes === []) {
 			return null;
 		}
 
@@ -1063,32 +1061,21 @@ class ContextService {
 		$newContext->setName($context['name'] ?? '');
 		$newContext->setIcon($context['iconName'] ?? '');
 		$newContext->setDescription($context['description'] ?? '');
-		$newContext->setOwnerId($table->getOwnership() ?? '');
+		$newContext->setOwnerId($ownerId);
 		$newContext->setOwnerType($context['ownerType'] ?? 0);
 		$this->contextMapper->insert($newContext);
 
-		// insert nodes
 		$nodeRelMap = [];
-		// the relations of the table being imported, the only node a widget source can keep
-		$sourceRelMap = [];
-		if (!empty($context['nodes'])) {
-			foreach ($context['nodes'] as $nodeArr) {
-				$nodeType = $nodeArr['node_type'] ?? $nodeArr['nodeType'] ?? 0;
-				$contextNodeRel = new ContextNodeRelation();
-				$contextNodeRel->setContextId($newContext->getId());
-				$contextNodeRel->setNodeId($table->getId());
-				$contextNodeRel->setNodeType($nodeType);
-				$contextNodeRel->setPermissions($nodeArr['permissions'] ?? 0);
-				$contextNodeRel = $this->contextNodeRelMapper->insert($contextNodeRel);
-				$oldRelId = self::importedKey($nodeArr['id'] ?? null);
-				if ($oldRelId === null) {
-					continue;
-				}
+		foreach ($nodes as [$nodeArr, $nodeType, $nodeId]) {
+			$contextNodeRel = new ContextNodeRelation();
+			$contextNodeRel->setContextId($newContext->getId());
+			$contextNodeRel->setNodeId($nodeId);
+			$contextNodeRel->setNodeType($nodeType);
+			$contextNodeRel->setPermissions($nodeArr['permissions'] ?? 0);
+			$contextNodeRel = $this->contextNodeRelMapper->insert($contextNodeRel);
+			$oldRelId = self::importedKey($nodeArr['id'] ?? null);
+			if ($oldRelId !== null) {
 				$nodeRelMap[$oldRelId] = $contextNodeRel;
-				$oldNodeId = $nodeArr['node_id'] ?? $nodeArr['nodeId'] ?? null;
-				if (is_numeric($nodeType) && (int)$nodeType === Application::NODE_TYPE_TABLE && is_numeric($oldNodeId) && (int)$oldNodeId === $tableOldId) {
-					$sourceRelMap[$oldRelId] = $contextNodeRel;
-				}
 			}
 		}
 
@@ -1136,20 +1123,20 @@ class ContextService {
 					$this->logger->warning('Skipping ' . (count($widgets) - GridWidgetTypes::MAX_WIDGETS_PER_PAGE) . ' imported widgets: a page holds at most ' . GridWidgetTypes::MAX_WIDGETS_PER_PAGE . '.');
 				}
 				foreach (array_slice($widgets, 0, GridWidgetTypes::MAX_WIDGETS_PER_PAGE) as $index => $widgetArr) {
-					$this->importWidget($page->getId(), $index, $widgetArr, $sourceRelMap);
+					$this->importWidget($page->getId(), $index, $widgetArr, $nodeRelMap);
 				}
 			}
 		}
 
 		if (is_array($context['menuItems'] ?? null)) {
-			$this->importContextMenu($newContext->getId(), $context['menuItems'], $pageMap, $tableOldId, $table->getId());
+			$this->importContextMenu($newContext->getId(), $context['menuItems'], $pageMap, $tableIds);
 		}
 
 		return $newContext;
 	}
 
 	/**
-	 * Inserts the exported menu of an imported application. An item opening the imported
+	 * Inserts the exported menu of an imported application. An item opening an imported
 	 * table or one of the imported pages points at its new id and a link is kept; an item
 	 * opening anything else, or that is not valid, is skipped with a warning. A parent is
 	 * found by its exported id and the menu is nested by {@see self::nestImportedMenu()}.
@@ -1157,9 +1144,10 @@ class ContextService {
 	 *
 	 * @param array<array-key, mixed> $menuItems exported menu items
 	 * @param array<array-key, Page> $pageMap imported pages by their exported id
+	 * @param array<int, int> $tableIds new table ids by exported id
 	 * @throws Exception|InvalidArgumentException
 	 */
-	private function importContextMenu(int $contextId, array $menuItems, array $pageMap, int $tableOldId, int $tableId): void {
+	private function importContextMenu(int $contextId, array $menuItems, array $pageMap, array $tableIds): void {
 		$kept = [];
 		foreach (array_values($menuItems) as $index => $item) {
 			if (!is_array($item)) {
@@ -1175,7 +1163,7 @@ class ContextService {
 			}
 			$targetType = $item['targetType'] ?? null;
 			$targetId = match ($targetType) {
-				MenuItem::TARGET_TABLE => $exportedTargetId === $tableOldId ? $tableId : null,
+				MenuItem::TARGET_TABLE => $exportedTargetId !== null ? ($tableIds[$exportedTargetId] ?? null) : null,
 				MenuItem::TARGET_PAGE => $exportedTargetId !== null && isset($pageMap[$exportedTargetId]) ? $pageMap[$exportedTargetId]->getId() : null,
 				default => null,
 			};
@@ -1198,6 +1186,28 @@ class ContextService {
 
 		$menu = $this->nestImportedMenu($kept, 'imported menu item');
 		$this->insertMenuItems($contextId, $menu, array_filter(array_map(static fn (MenuItemInput $item): ?string => $item->getTechnicalName(), $menu)));
+	}
+
+	/**
+	 * The node type and new id of an exported node, or null when it was not imported.
+	 *
+	 * @param array<array-key, mixed> $nodeArr
+	 * @param array<int, int> $tableIds new table ids by exported id
+	 * @param array<int, int> $viewIds new view ids by exported id
+	 * @return array{0: int, 1: int}|null
+	 */
+	private static function importedNode(array $nodeArr, array $tableIds, array $viewIds): ?array {
+		$nodeType = $nodeArr['node_type'] ?? $nodeArr['nodeType'] ?? null;
+		$oldNodeId = $nodeArr['node_id'] ?? $nodeArr['nodeId'] ?? null;
+		if (!is_int($oldNodeId)) {
+			return null;
+		}
+		$nodeId = match ($nodeType) {
+			Application::NODE_TYPE_TABLE => $tableIds[$oldNodeId] ?? null,
+			Application::NODE_TYPE_VIEW => $viewIds[$oldNodeId] ?? null,
+			default => null,
+		};
+		return $nodeId === null ? null : [$nodeType, $nodeId];
 	}
 
 	private static function isIdOrNull(mixed $id): bool {
@@ -1322,11 +1332,11 @@ class ContextService {
 
 	/**
 	 * Inserts an exported widget on a page. Its source is remapped to the imported node
-	 * relation of the table being imported, and dropped when it showed another node. A
-	 * widget that would not be saved through the API, for its type, settings, title,
-	 * description, place on the grid or the shape of its source, is skipped.
+	 * relation of its node, and dropped when that node was not imported. A widget that
+	 * would not be saved through the API, for its type, settings, title, description,
+	 * place on the grid or the shape of its source, is skipped.
 	 *
-	 * @param array<array-key, ContextNodeRelation> $nodeRelMap imported node relations of the table by their exported id
+	 * @param array<array-key, ContextNodeRelation> $nodeRelMap imported node relations by their exported id
 	 * @throws Exception
 	 */
 	private function importWidget(int $pageId, int $index, mixed $widgetArr, array $nodeRelMap): void {
