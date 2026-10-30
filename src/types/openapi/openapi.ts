@@ -919,6 +919,7 @@ export type paths = {
          * [api v2] Change a page or its widgets
          * @description Fields left out keep their value; an empty icon or description removes it. A new technical name must be valid and free in the application. When `widgets` is given, the widgets of the page, a grid page or the start page, are made to match it in one transaction: listed widgets with an `id` are updated, listed widgets without one are added and widgets that are not listed are deleted.
          *     A widget has a `type`, an optional `title`, `icon` and `description`, `gridX`, `gridY`, `gridWidth` and `gridHeight` on a grid of 12 columns and `settings` following the schema of its type. A widget of a type with a source has a `source`: `{nodeRelId}` of a table or view of this application, `{nodeType, nodeId}` of a table or view the user manages, which is added to the application, or null. A table or view added this way is also placed on the start page, and both stay when the widget is removed later.
+         *     A widget in a tab of a tabs widget has `parentIndex`, the position of that tabs widget in `widgets`, and `parentTab`, the position of the tab. Tabs go one level deep: a tabs widget sits on the page itself and holds no tabs widget.
          *     A page holds at most 100 widgets. When another save changed the page in between, for instance removed a listed widget, the save is refused and can be retried on the page as it is now.
          */
         readonly patch: operations["context_page-update"];
@@ -1531,6 +1532,10 @@ export type components = {
                 /** Format: int64 */
                 readonly nodeRelId: number;
             } | null;
+            /** Format: int64 */
+            readonly parentId: number | null;
+            /** Format: int64 */
+            readonly parentTab: number | null;
         };
         readonly WidgetSettingSchema: {
             /** @enum {string} */
