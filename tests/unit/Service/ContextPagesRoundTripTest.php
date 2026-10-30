@@ -215,6 +215,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$this->contextIds[] = $context->getId();
 		$this->service->update($context->getId(), self::OWNER, null, null, null, null, MenuItemInput::createListFromInputArray([
 			['label' => 'People', 'targetType' => 'table', 'targetId' => 4152],
+			['label' => 'Team', 'targetType' => 'view', 'targetId' => 4153],
 		]));
 		$stored = $this->contextMapper->findById($context->getId(), self::OWNER);
 		$relationIds = array_column($stored->getNodes(), 'id', 'node_id');
@@ -248,7 +249,10 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 			array_combine(array_column($gridPage['widgets'], 'title'), array_map(static fn (array $widget): ?int => $widget['source']['nodeRelId'] ?? null, $gridPage['widgets'])),
 		);
 		$menu = $importedContext->getMenuItems();
-		$this->assertSame([['table', 5152]], array_map(static fn (array $item): array => [$item['targetType'], $item['targetId']], array_values(array_filter($menu, static fn (array $item): bool => $item['label'] === 'People'))));
+		$this->assertSame(
+			[['People', 'table', 5152], ['Team', 'view', 5153]],
+			array_map(static fn (array $item): array => [$item['label'], $item['targetType'], $item['targetId']], array_values(array_filter($menu, static fn (array $item): bool => in_array($item['label'], ['People', 'Team'], true)))),
+		);
 	}
 
 	/**

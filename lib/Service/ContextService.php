@@ -1129,7 +1129,7 @@ class ContextService {
 		}
 
 		if (is_array($context['menuItems'] ?? null)) {
-			$this->importContextMenu($newContext->getId(), $context['menuItems'], $pageMap, $tableIds);
+			$this->importContextMenu($newContext->getId(), $context['menuItems'], $pageMap, $tableIds, $viewIds);
 		}
 
 		return $newContext;
@@ -1137,17 +1137,18 @@ class ContextService {
 
 	/**
 	 * Inserts the exported menu of an imported application. An item opening an imported
-	 * table or one of the imported pages points at its new id and a link is kept; an item
-	 * opening anything else, or that is not valid, is skipped with a warning. A parent is
-	 * found by its exported id and the menu is nested by {@see self::nestImportedMenu()}.
+	 * table, view or page points at its new id and a link is kept; an item opening
+	 * anything else, or that is not valid, is skipped with a warning. A parent is found by
+	 * its exported id and the menu is nested by {@see self::nestImportedMenu()}.
 	 * At most {@see MenuItem::MAX_ITEMS_PER_APPLICATION} items are kept.
 	 *
 	 * @param array<array-key, mixed> $menuItems exported menu items
 	 * @param array<array-key, Page> $pageMap imported pages by their exported id
 	 * @param array<int, int> $tableIds new table ids by exported id
+	 * @param array<int, int> $viewIds new view ids by exported id
 	 * @throws Exception|InvalidArgumentException
 	 */
-	private function importContextMenu(int $contextId, array $menuItems, array $pageMap, array $tableIds): void {
+	private function importContextMenu(int $contextId, array $menuItems, array $pageMap, array $tableIds, array $viewIds): void {
 		$kept = [];
 		foreach (array_values($menuItems) as $index => $item) {
 			if (!is_array($item)) {
@@ -1164,6 +1165,7 @@ class ContextService {
 			$targetType = $item['targetType'] ?? null;
 			$targetId = match ($targetType) {
 				MenuItem::TARGET_TABLE => $exportedTargetId !== null ? ($tableIds[$exportedTargetId] ?? null) : null,
+				MenuItem::TARGET_VIEW => $exportedTargetId !== null ? ($viewIds[$exportedTargetId] ?? null) : null,
 				MenuItem::TARGET_PAGE => $exportedTargetId !== null && isset($pageMap[$exportedTargetId]) ? $pageMap[$exportedTargetId]->getId() : null,
 				default => null,
 			};

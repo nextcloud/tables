@@ -1183,18 +1183,20 @@ final class ContextServiceTest extends TestCase {
 				['id' => 12, 'label' => 'Tasks', 'targetType' => 'table', 'targetId' => 4, 'technicalName' => 'tasks', 'parentId' => 11],
 				['id' => 13, 'label' => 'Other table', 'targetType' => 'table', 'targetId' => 5, 'technicalName' => 'other', 'parentId' => null],
 				['id' => 14, 'label' => 'A view', 'targetType' => 'view', 'targetId' => 6, 'technicalName' => 'a_view', 'parentId' => null],
+				['id' => 17, 'label' => 'Other view', 'targetType' => 'view', 'targetId' => 7, 'technicalName' => 'other_view', 'parentId' => null],
 				['id' => 15, 'label' => 'Docs', 'targetType' => 'url', 'url' => 'https://example.org', 'icon' => 'book', 'technicalName' => 'tasks', 'parentId' => 13],
-				['id' => 16, 'label' => 'Guide', 'targetType' => 'url', 'url' => 'https://example.org/guide', 'technicalName' => 'item_903', 'parentId' => null],
+				['id' => 16, 'label' => 'Guide', 'targetType' => 'url', 'url' => 'https://example.org/guide', 'technicalName' => 'item_904', 'parentId' => null],
 			],
-		], 'user-1', [4 => 40], []);
+		], 'user-1', [4 => 40], [6 => 60]);
 
 		$this->assertSame([
 			['Dashboard', 'page', 80, 'dashboard', null],
-			['Docs', 'url', null, 'item_901', 'book'],
-			['Guide', 'url', null, 'item_902', null],
+			['A view', 'view', 60, 'a_view', null],
+			['Docs', 'url', null, 'item_902', 'book'],
+			['Guide', 'url', null, 'item_903', null],
 			['Tasks', 'table', 40, 'tasks', null],
 		], self::describeMenu($inserted));
-		$this->assertSame([null, null, null, 900], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
+		$this->assertSame([null, null, null, null, 900], array_map(static fn (MenuItem $item) => $item->getParentId(), $inserted));
 	}
 
 	private function buildPageContent(int $id, int $pageId, int $nodeRelId, int $order): PageContent {
