@@ -389,3 +389,17 @@ export function retarget(item, target) {
 		broken: false,
 	}
 }
+
+/**
+ * Where a menu item leads inside the app, or null for an external link.
+ *
+ * @param {object} item a stored menu item
+ * @param {number|string} contextId the application the item belongs to
+ * @return {string|null} the route
+ */
+export function menuItemRoute(item, contextId) {
+	if (item.targetType === 'url') {
+		return null
+	}
+	return '/application/' + contextId + '/menu/' + item.technicalName
+}
