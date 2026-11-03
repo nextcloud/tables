@@ -26,6 +26,7 @@ use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Service\ColumnService;
 use OCA\Tables\Service\ContextService;
 use OCA\Tables\Service\FavoritesService;
+use OCA\Tables\Service\MenuService;
 use OCA\Tables\Service\RowService;
 use OCA\Tables\Service\ShareService;
 use OCA\Tables\Service\TableService;
@@ -103,7 +104,8 @@ class TablesMigratorTest extends TestCase {
 			$this->columnService,
 			$this->rowService,
 			$this->contextService,
-			$this->shareService
+			$this->shareService,
+			$this->createMock(MenuService::class),
 		);
 	}
 
