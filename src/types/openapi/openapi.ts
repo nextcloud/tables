@@ -891,7 +891,10 @@ export type paths = {
         };
         readonly get?: never;
         readonly put?: never;
-        /** [api v2] Preview the changes that would be applied to a context scheme */
+        /**
+         * [api v2] Preview the changes that would be applied to a context scheme
+         * @description When the scheme carries `menuItems`, the changes hold `menuItems` with the current menu under `from`, the items an import would save under `to` and the items it would skip, with the reason, under `skipped`.
+         */
         readonly post: operations["context-preview-scheme-changes"];
         readonly delete?: never;
         readonly options?: never;
@@ -1246,6 +1249,7 @@ export type components = {
             readonly owner: string;
             /** Format: int64 */
             readonly ownerType: number;
+            readonly menuItems?: readonly components["schemas"]["MenuItem"][];
         };
         readonly ContextNavigation: {
             /** Format: int64 */
@@ -1279,6 +1283,26 @@ export type components = {
         readonly LinkShare: {
             readonly shareToken: string;
             readonly url: string;
+        };
+        readonly MenuItem: {
+            /** Format: int64 */
+            readonly id: number;
+            /** Format: int64 */
+            readonly contextId: number;
+            readonly label: string;
+            readonly icon: string | null;
+            readonly description: string | null;
+            /** @enum {string} */
+            readonly targetType: "view" | "table" | "url" | "page";
+            /** Format: int64 */
+            readonly targetId: number | null;
+            readonly url: string | null;
+            readonly technicalName: string;
+            /** Format: int64 */
+            readonly order: number;
+            /** Format: int64 */
+            readonly parentId: number | null;
+            readonly broken: boolean;
         };
         readonly NotifyConfig: {
             readonly "notify-assigned": boolean;
@@ -7212,6 +7236,23 @@ export interface operations {
                         /** Format: int64 */
                         readonly permissions?: number;
                     }[];
+                    /**
+                     * @description optional menu of the context, in order; parentIndex is the position of the parent item, for one level of nesting; the views and tables it opens become nodes of the context and a page item without a targetId opens the start page; without a menu the context gets one item opening the start page
+                     * @default null
+                     */
+                    readonly menuItems?: readonly {
+                        readonly label: string;
+                        readonly icon?: string;
+                        readonly description?: string;
+                        /** @enum {string} */
+                        readonly targetType?: "view" | "table" | "url" | "page";
+                        /** Format: int64 */
+                        readonly targetId?: number;
+                        readonly url?: string;
+                        readonly technicalName?: string;
+                        /** Format: int64 */
+                        readonly parentIndex?: number;
+                    }[] | null;
                 };
             };
         };
@@ -7402,6 +7443,23 @@ export interface operations {
                         /** Format: int64 */
                         readonly order: number;
                     } | null;
+                    /**
+                     * @description provide this parameter to replace the menu; parentIndex is the position of the parent item, for one level of nesting; the views and tables it opens become nodes of the context, and an item without a technicalName keeps the one stored for the same target
+                     * @default null
+                     */
+                    readonly menuItems?: readonly {
+                        readonly label: string;
+                        readonly icon?: string;
+                        readonly description?: string;
+                        /** @enum {string} */
+                        readonly targetType?: "view" | "table" | "url" | "page";
+                        /** Format: int64 */
+                        readonly targetId?: number;
+                        readonly url?: string;
+                        readonly technicalName?: string;
+                        /** Format: int64 */
+                        readonly parentIndex?: number;
+                    }[] | null;
                 };
             };
         };
@@ -7837,6 +7895,13 @@ export interface operations {
                         readonly addTables: readonly components["schemas"]["Table"][];
                         readonly modifyTables: readonly components["schemas"]["Table"][];
                     };
+                    /**
+                     * @description Menu of the scheme, replacing the menu of the context: tables and views are named by `targetUuid`, pages by their technical name in `targetPage` and parents by their technical name in `parent`; items that cannot be used here are skipped. Left out, the menu stays as it is
+                     * @default null
+                     */
+                    readonly menuItems?: readonly {
+                        readonly [key: string]: Record<string, never>;
+                    }[] | null;
                 };
             };
         };

@@ -15,6 +15,8 @@ use OCA\Tables\Db\Context;
 use OCA\Tables\Db\ContextMapper;
 use OCA\Tables\Db\ContextNodeRelation;
 use OCA\Tables\Db\ContextNodeRelationMapper;
+use OCA\Tables\Db\MenuItem;
+use OCA\Tables\Db\MenuItemMapper;
 use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageContent;
 use OCA\Tables\Db\PageContentMapper;
@@ -31,6 +33,7 @@ use OCA\Tables\Helper\IconHelper;
 use OCA\Tables\Model\ColumnSettings;
 use OCA\Tables\Model\ContextScheme;
 use OCA\Tables\Model\FilterSet;
+use OCA\Tables\Model\MenuItemInput;
 use OCA\Tables\Model\SortRuleSet;
 use OCA\Tables\Model\ViewSettings;
 use OCA\Tables\Service\Support\AuditLogServiceInterface;
@@ -40,6 +43,7 @@ use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\IDBConnection;
+use OCP\IL10N;
 use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
@@ -67,6 +71,8 @@ class ContextService {
 		private ViewMapper $viewMapper,
 		private WidgetService $widgetService,
 		private GridWidgetTypes $gridWidgetTypes,
+		private MenuItemMapper $menuItemMapper,
+		private IL10N $l10n,
 	) {
 	}
 
@@ -86,7 +92,11 @@ class ContextService {
 			$this->logger->warning($error);
 			throw new InternalError($error);
 		}
-		return $this->contextMapper->findAll($userId);
+		$contexts = $this->contextMapper->findAll($userId);
+		foreach ($contexts as $context) {
+			$this->markMenuForReader($context, $userId);
+		}
+		return $contexts;
 	}
 
 	public function findForNavigation(string $userId): array {
@@ -131,14 +141,58 @@ class ContextService {
 			throw new InternalError($error);
 		}
 
-		return $this->contextMapper->findById($id, $userId);
+		$context = $this->contextMapper->findById($id, $userId);
+		$this->markMenuForReader($context, $userId);
+		return $context;
 	}
 
 	/**
+	 * Marks a menu item as broken for a reader who cannot open its table or view, the
+	 * way an item whose target is gone is broken for everyone. A table or view of the
+	 * application itself is open to everyone the application is shared with.
+	 */
+	private function markMenuForReader(Context $context, ?string $userId): void {
+		$menuItems = $context->getMenuItems();
+		if ($userId === null || !is_array($menuItems)) {
+			return;
+		}
+		$readableNodes = [];
+		foreach ($context->getNodes() ?? [] as $node) {
+			if (((int)$node['permissions'] & Application::PERMISSION_READ) !== 0) {
+				$readableNodes[sprintf('t%di%d', $node['node_type'], $node['node_id'])] = true;
+			}
+		}
+		$changed = false;
+		foreach ($menuItems as $index => $item) {
+			$nodeType = match ($item['targetType'] ?? null) {
+				MenuItem::TARGET_VIEW => Application::NODE_TYPE_VIEW,
+				MenuItem::TARGET_TABLE => Application::NODE_TYPE_TABLE,
+				default => null,
+			};
+			$nodeId = $item['targetId'] ?? null;
+			if ($nodeType === null || !is_int($nodeId) || ($item['broken'] ?? false) || isset($readableNodes[sprintf('t%di%d', $nodeType, $nodeId)])) {
+				continue;
+			}
+			if (!$this->permissionsService->canAccessNodeById($nodeType, $nodeId, $userId)) {
+				$menuItems[$index]['broken'] = true;
+				$changed = true;
+			}
+		}
+		if ($changed) {
+			$context->setMenuItems($menuItems);
+		}
+	}
+
+	/**
+	 * Creates an application with its start page. Without a menu it gets a "Dashboard"
+	 * item opening the start page; a given menu, even an empty one, is stored as it is,
+	 * where a page item without an id opens the start page.
+	 *
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int}> $nodes
+	 * @param list<MenuItemInput>|null $menuItems
 	 * @throws Exception|PermissionError|InvalidArgumentException
 	 */
-	public function create(string $name, string $iconName, string $description, array $nodes, string $ownerId, int $ownerType): Context {
+	public function create(string $name, string $iconName, string $description, array $nodes, string $ownerId, int $ownerType, ?array $menuItems = null): Context {
 		$context = new Context();
 		$context->setName(trim($name));
 		$context->setIcon(trim($iconName));
@@ -146,7 +200,7 @@ class ContextService {
 		$context->setOwnerId($ownerId);
 		$context->setOwnerType($ownerType);
 
-		$this->atomic(function () use ($context, $nodes): void {
+		$this->atomic(function () use ($context, $nodes, $menuItems, $ownerId): void {
 			$this->contextMapper->insert($context);
 
 			if (!empty($nodes)) {
@@ -154,6 +208,14 @@ class ContextService {
 				$this->insertNodesFromArray($context, $nodes);
 			}
 			$this->insertPage($context);
+			$startPageId = self::startPageId($context->getPages() ?? []);
+			$menu = $menuItems ?? [];
+			if ($startPageId !== null) {
+				$menu = $menuItems === null
+					? [$this->dashboardItem($startPageId)]
+					: array_map(static fn (MenuItemInput $item): MenuItemInput => $item->pointsAtNewStartPage() ? $item->withPageId($startPageId) : $item, $menuItems);
+			}
+			$this->replaceMenu($context, $menu, $ownerId);
 		}, $this->dbc);
 		$this->auditLogService->log(Operation::ContextCreated, 'Tables application with ID %s was created for user %s', [
 			'contextId' => $context->getId(),
@@ -161,6 +223,328 @@ class ContextService {
 			'nodes' => array_map(static fn (array $node): array => ['nodeType' => (int)$node['type'], 'nodeId' => (int)$node['id']], $nodes),
 		]);
 
+		$this->shapeAddedForResponse($context, [], [], true);
+		return $context;
+	}
+
+	/**
+	 * Puts the nodes and start page contents a save added into the shape the application
+	 * endpoints have always returned for them: a node as its relation and a content entry
+	 * as its row. While saving, every lookup uses the shape of the context mapper.
+	 *
+	 * @param array<array-key, true> $knownNodeIds relation ids the application had before the save
+	 * @param array<array-key, true> $knownContentIds content ids the application had before the save
+	 * @param bool $isNew a new application lists its nodes and leaves the page id out of its contents
+	 */
+	private function shapeAddedForResponse(Context $context, array $knownNodeIds, array $knownContentIds, bool $isNew): void {
+		$nodes = $context->getNodes();
+		if (is_array($nodes)) {
+			foreach ($nodes as $relId => $node) {
+				if (!isset($knownNodeIds[$relId]) && isset($node['node_id'])) {
+					$nodes[$relId] = [
+						'id' => $node['id'],
+						'contextId' => $context->getId(),
+						'nodeId' => $node['node_id'],
+						'nodeType' => $node['node_type'],
+						'permissions' => $node['permissions'],
+					];
+				}
+			}
+			$context->setNodes($isNew ? array_values($nodes) : $nodes);
+		}
+		$pages = $context->getPages();
+		if (is_array($pages)) {
+			foreach ($pages as $pageId => $page) {
+				foreach ($page['content'] ?? [] as $contentId => $content) {
+					if (isset($knownContentIds[$contentId]) || !isset($content['node_rel_id'])) {
+						continue;
+					}
+					$pages[$pageId]['content'][$contentId] = $isNew
+						? ['id' => $contentId, 'nodeRelId' => $content['node_rel_id'], 'order' => $content['order']]
+						: ['id' => $contentId, 'pageId' => $pageId, 'nodeRelId' => $content['node_rel_id'], 'order' => $content['order']];
+				}
+			}
+			$context->setPages($pages);
+		}
+	}
+
+	/**
+	 * The "Dashboard" item opening the start page, the menu of a new application created
+	 * without one.
+	 */
+	private function dashboardItem(int $startPageId): MenuItemInput {
+		return new MenuItemInput(
+			label: $this->l10n->t('Dashboard'),
+			icon: null,
+			description: null,
+			targetType: MenuItem::TARGET_PAGE,
+			targetId: $startPageId,
+			url: null,
+			technicalName: Page::START_PAGE_NAME,
+		);
+	}
+
+	/**
+	 * @param array<array-key, mixed> $pages
+	 */
+	private static function startPageId(array $pages): ?int {
+		foreach ($pages as $pageId => $page) {
+			if (is_array($page) && ($page['page_type'] ?? $page['pageType'] ?? null) === Page::TYPE_STARTPAGE) {
+				return (int)$pageId;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Replaces the menu of an application and adds the views and tables it opens as nodes,
+	 * so everyone the application is shared with can open them. Removing an item leaves
+	 * its view or table in the application. A page item must open a page of this
+	 * application; a stored one whose page is gone is kept and read as broken.
+	 *
+	 * @param list<MenuItemInput> $menuItems
+	 * @throws Exception|PermissionError|InvalidArgumentException
+	 */
+	protected function replaceMenu(Context $context, array $menuItems, ?string $userId): void {
+		if (count($menuItems) > MenuItem::MAX_ITEMS_PER_APPLICATION) {
+			throw new InvalidArgumentException('An application menu holds at most ' . MenuItem::MAX_ITEMS_PER_APPLICATION . ' items.');
+		}
+		$storedMenu = array_values(array_filter($context->getMenuItems() ?? [], is_array(...)));
+		$pageIds = array_map(intval(...), array_keys($context->getPages() ?? []));
+		foreach ($storedMenu as $storedItem) {
+			if (($storedItem['targetType'] ?? null) === MenuItem::TARGET_PAGE && is_int($storedItem['targetId'] ?? null)) {
+				$pageIds[] = $storedItem['targetId'];
+			}
+		}
+		foreach ($menuItems as $item) {
+			if ($item->getTargetType() === MenuItem::TARGET_PAGE && !in_array($item->getTargetId(), $pageIds, true)) {
+				throw new InvalidArgumentException('A menu item can only open a page of its own application.');
+			}
+		}
+
+		$keptNames = $this->keptTechnicalNames($menuItems, $storedMenu);
+		$this->addMenuTargetsAsNodes($context, $menuItems, $storedMenu, $userId);
+
+		$this->menuItemMapper->deleteAllByContextId($context->getId());
+		$this->insertMenuItems($context->getId(), $menuItems, $keptNames);
+
+		$context->setMenuItems(array_map(
+			static fn (MenuItem $menuItem): array => $menuItem->jsonSerialize(),
+			$this->menuItemMapper->findByContextId($context->getId()),
+		));
+	}
+
+	/**
+	 * Inserts the items of a menu, top-level items first so a child can point at the id
+	 * of its parent; the order keeps the sequence of the menu. An item with a kept
+	 * technical name is saved under it and refused when another save took it; every
+	 * other item is named `item_<id>`.
+	 *
+	 * @param list<MenuItemInput> $menuItems
+	 * @param array<int, string> $keptNames technical names by position
+	 * @throws Exception|InvalidArgumentException
+	 */
+	private function insertMenuItems(int $contextId, array $menuItems, array $keptNames): void {
+		$topLevelIds = [];
+		foreach ([false, true] as $childPass) {
+			foreach ($menuItems as $position => $item) {
+				$parentIndex = $item->getParentIndex();
+				if (($parentIndex !== null) !== $childPass) {
+					continue;
+				}
+				if ($parentIndex !== null && !isset($topLevelIds[$parentIndex])) {
+					throw new InvalidArgumentException('A menu item can only sit under a top-level item of the same menu.');
+				}
+				$menuItem = new MenuItem();
+				$menuItem->setContextId($contextId);
+				$menuItem->setLabel($item->getLabel());
+				$menuItem->setIcon($item->getIcon());
+				$menuItem->setDescription($item->getDescription());
+				$menuItem->setTargetType($item->getTargetType());
+				$menuItem->setTargetId($item->getTargetId());
+				$menuItem->setUrl($item->getUrl());
+				$menuItem->setOrder(($position + 1) * 10);
+				$menuItem->setParentId($parentIndex === null ? null : $topLevelIds[$parentIndex]);
+
+				if (isset($keptNames[$position])) {
+					$menuItem->setTechnicalName($keptNames[$position]);
+					try {
+						$this->menuItemMapper->insert($menuItem);
+					} catch (Exception $e) {
+						if ($e->getReason() !== Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION) {
+							throw $e;
+						}
+						throw new InvalidArgumentException('The technical name ' . $keptNames[$position] . ' is already used by a menu item of this application.');
+					}
+				} else {
+					$this->menuItemMapper->insertWithDefaultName($menuItem);
+				}
+				if ($parentIndex === null) {
+					$topLevelIds[$position] = $menuItem->getId();
+				}
+			}
+		}
+	}
+
+	/**
+	 * The technical names items keep, by position: the one given, else the stored name
+	 * of an item with the same target, so renaming or moving an item keeps it.
+	 *
+	 * @param list<MenuItemInput> $menuItems
+	 * @param list<array<array-key, mixed>> $storedMenu
+	 * @return array<int, string>
+	 * @throws InvalidArgumentException when two items are given the same name or a given
+	 *                                  name has the automatic form and is not the item's stored one
+	 */
+	private function keptTechnicalNames(array $menuItems, array $storedMenu): array {
+		$storedNames = [];
+		foreach ($storedMenu as $storedItem) {
+			$targetType = $storedItem['targetType'] ?? null;
+			$technicalName = $storedItem['technicalName'] ?? null;
+			if (!is_string($targetType) || !is_string($technicalName) || $technicalName === '') {
+				continue;
+			}
+			$targetId = is_int($storedItem['targetId'] ?? null) ? $storedItem['targetId'] : null;
+			$url = is_string($storedItem['url'] ?? null) ? $storedItem['url'] : null;
+			$storedNames[self::menuTargetIdentity($targetType, $targetId, $url)][] = $technicalName;
+		}
+
+		$names = [];
+		$taken = [];
+		foreach ($menuItems as $position => $item) {
+			$technicalName = $item->getTechnicalName();
+			if ($technicalName === null) {
+				continue;
+			}
+			if (isset($taken[$technicalName])) {
+				throw new InvalidArgumentException('Two menu items share the technical name "' . $technicalName . '".');
+			}
+			$identity = self::menuTargetIdentity($item->getTargetType(), $item->getTargetId(), $item->getUrl());
+			if (MenuItem::isDefaultName($technicalName) && !in_array($technicalName, $storedNames[$identity] ?? [], true)) {
+				throw new InvalidArgumentException('The technical name ' . $technicalName . ' is reserved for automatic names.');
+			}
+			$names[$position] = $technicalName;
+			$taken[$technicalName] = true;
+		}
+
+		foreach ($menuItems as $position => $item) {
+			if (isset($names[$position])) {
+				continue;
+			}
+			foreach ($storedNames[self::menuTargetIdentity($item->getTargetType(), $item->getTargetId(), $item->getUrl())] ?? [] as $storedName) {
+				if (!isset($taken[$storedName])) {
+					$names[$position] = $storedName;
+					$taken[$storedName] = true;
+					break;
+				}
+			}
+		}
+		return $names;
+	}
+
+	private static function menuTargetIdentity(string $targetType, ?int $targetId, ?string $url): string {
+		return $targetType . ':' . ($targetType === MenuItem::TARGET_URL ? (string)$url : (string)$targetId);
+	}
+
+	/**
+	 * The node a menu target is stored as, keyed so nodes and targets can be compared.
+	 *
+	 * @return array{string, array{int, int}}|null
+	 */
+	private static function menuTargetNode(mixed $targetType, mixed $targetId): ?array {
+		$nodeType = match ($targetType) {
+			MenuItem::TARGET_VIEW => Application::NODE_TYPE_VIEW,
+			MenuItem::TARGET_TABLE => Application::NODE_TYPE_TABLE,
+			default => null,
+		};
+		if ($nodeType === null || !is_int($targetId)) {
+			return null;
+		}
+		return [sprintf('t%di%d', $nodeType, $targetId), [$nodeType, $targetId]];
+	}
+
+	/**
+	 * Adds the views and tables a menu opens to the application and its start page. A
+	 * new target must exist and be manageable by the user, and every unusable one gets
+	 * the same answer, so a save reveals nothing about the views and tables of others. A
+	 * target that was in the stored menu before and is gone is kept.
+	 *
+	 * @param list<MenuItemInput> $menuItems
+	 * @param list<array<array-key, mixed>> $storedMenu
+	 * @throws Exception|PermissionError
+	 */
+	private function addMenuTargetsAsNodes(Context $context, array $menuItems, array $storedMenu, ?string $userId): void {
+		$missing = [];
+		foreach ($menuItems as $item) {
+			$target = self::menuTargetNode($item->getTargetType(), $item->getTargetId());
+			if ($target !== null) {
+				$missing[$target[0]] = $target[1];
+			}
+		}
+		$storedTargets = [];
+		foreach ($storedMenu as $storedItem) {
+			$target = self::menuTargetNode($storedItem['targetType'] ?? null, $storedItem['targetId'] ?? null);
+			if ($target !== null) {
+				$storedTargets[$target[0]] = true;
+			}
+		}
+		$nodes = $context->getNodes() ?? [];
+		foreach ($nodes as $node) {
+			unset($missing[sprintf('t%di%d', $node['node_type'], $node['node_id'])]);
+		}
+		if ($missing === []) {
+			return;
+		}
+
+		$targetIds = [Application::NODE_TYPE_VIEW => [], Application::NODE_TYPE_TABLE => []];
+		foreach ($missing as [$nodeType, $nodeId]) {
+			$targetIds[$nodeType][] = $nodeId;
+		}
+		$existing = [
+			Application::NODE_TYPE_VIEW => $this->viewMapper->findMany($targetIds[Application::NODE_TYPE_VIEW]),
+			Application::NODE_TYPE_TABLE => $this->tableMapper->findMany($targetIds[Application::NODE_TYPE_TABLE]),
+		];
+
+		$pages = $context->getPages() ?? [];
+		$startPageId = self::startPageId($pages);
+		foreach ($missing as $key => [$nodeType, $nodeId]) {
+			$exists = isset($existing[$nodeType][$nodeId]);
+			if (!$exists && isset($storedTargets[$key])) {
+				continue;
+			}
+			if (!$exists || !$this->permissionsService->canManageNodeById($nodeType, $nodeId, $userId)) {
+				throw new PermissionError(sprintf('Owner cannot manage node %d (type %d)', $nodeId, $nodeType));
+			}
+			$relation = $this->addNodeToContext($context, $nodeId, $nodeType, Application::PERMISSION_READ);
+			$nodes[$relation->getId()] = $relation->toContextNode();
+			if ($startPageId !== null) {
+				$content = $this->addNodeRelToPage($relation, null, $startPageId);
+				$pages[$startPageId]['content'][$content->getId()] = $content->toPageContent();
+			}
+		}
+		$context->setNodes($nodes);
+		$context->setPages($pages);
+	}
+
+	/**
+	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int}> $nodes
+	 * @throws Exception
+	 * @throws DoesNotExistException
+	 * @throws PermissionError|MultipleObjectsReturnedException
+	 * @param list<MenuItemInput>|null $menuItems replaces the menu when given
+	 * @throws InvalidArgumentException
+	 */
+	public function update(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?array $menuItems = null): Context {
+		// A transaction that reads before it writes can lose its write lock to a concurrent
+		// request (SQLite answers "database is locked" at once); running it again succeeds.
+		$changes = [];
+		$context = $this->atomicRetry(
+			function () use ($contextId, $userId, $name, $iconName, $description, $nodes, $menuItems, &$changes): Context {
+				return $this->applyUpdate($contextId, $userId, $name, $iconName, $description, $nodes, $menuItems, $changes);
+			},
+			$this->dbc,
+		);
+		$this->auditLogService->log(Operation::ContextUpdated, 'Tables application with ID %s was updated', ['contextId' => $contextId] + $changes);
 		return $context;
 	}
 
@@ -169,9 +553,16 @@ class ContextService {
 	 * @throws Exception
 	 * @throws DoesNotExistException
 	 * @throws PermissionError|MultipleObjectsReturnedException
+	 * @param list<MenuItemInput>|null $menuItems
+	 * @param array<string, list<array<string, int>>> $changes set to the nodes added, removed and updated
 	 */
-	public function update(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes): Context {
+	private function applyUpdate(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?array $menuItems, array &$changes): Context {
 		$context = $this->contextMapper->findById($contextId, $userId);
+		$knownNodeIds = array_fill_keys(array_keys($context->getNodes() ?? []), true);
+		$knownContentIds = [];
+		foreach ($context->getPages() ?? [] as $page) {
+			$knownContentIds += array_fill_keys(array_keys($page['content'] ?? []), true);
+		}
 
 		if ($name !== null) {
 			$context->setName(trim($name));
@@ -264,8 +655,8 @@ class ContextService {
 					$node['order'] ?? 100,
 					$userId
 				);
-				$currentNodes[$addedNode->getId()] = $addedNode->jsonSerialize();
-				$currentPages[$updatedContent->getPageId()]['content'][$updatedContent->getId()] = $updatedContent->jsonSerialize();
+				$currentNodes[$addedNode->getId()] = $addedNode->toContextNode();
+				$currentPages[$updatedContent->getPageId()]['content'][$updatedContent->getId()] = $updatedContent->toPageContent();
 			}
 			unset($nodesBeingAdded);
 
@@ -325,13 +716,16 @@ class ContextService {
 			$context->setNodes($currentNodes);
 			$context->setPages($currentPages);
 		}
-		$this->auditLogService->log(Operation::ContextUpdated, 'Tables application with ID %s was updated', [
-			'contextId' => $contextId,
+		if ($menuItems !== null) {
+			$this->replaceMenu($context, $menuItems, $userId);
+		}
+		$changes = [
 			'addedNodes' => $addedNodes,
 			'removedNodes' => $removedNodes,
 			'updatedNodes' => $updatedNodes,
-		]);
+		];
 
+		$this->shapeAddedForResponse($context, $knownNodeIds, $knownContentIds, false);
 		return $context;
 	}
 
@@ -342,8 +736,12 @@ class ContextService {
 	public function delete(int $contextId, string $userId): Context {
 		$context = $this->contextMapper->findById($contextId, $userId);
 
-		$this->atomic(function () use ($context): void {
+		// Deleting the application first takes the write lock before anything is read, so on
+		// SQLite a concurrent write fails this transaction at once and the retry runs it again.
+		$this->atomicRetry(function () use ($context): void {
+			$this->contextMapper->delete($context);
 			$this->shareService->deleteAllForContext($context);
+			$this->menuItemMapper->deleteAllByContextId($context->getId());
 			$this->contextNodeRelMapper->deleteAllByContextId($context->getId());
 			$pageIds = $this->pageMapper->getPageIdsForContext($context->getId());
 			$this->widgetService->deleteByPageIds($pageIds);
@@ -351,7 +749,6 @@ class ContextService {
 				$this->pageContentMapper->deleteByPageId($pageId);
 				$this->pageMapper->deleteByPageId($pageId);
 			}
-			$this->contextMapper->delete($context);
 		}, $this->dbc);
 		$this->auditLogService->log(Operation::ContextDeleted, 'Tables application with ID %s was deleted', [
 			'contextId' => $context->getId(),
@@ -574,9 +971,7 @@ class ContextService {
 
 				$this->pageContentMapper->insert($pageContent);
 
-				$addedPage['content'][$pageContent->getId()] = $pageContent->jsonSerialize();
-				// the content is already embedded in the page
-				unset($addedPage['content'][$pageContent->getId()]['pageId']);
+				$addedPage['content'][$pageContent->getId()] = $pageContent->toPageContent();
 				$nodeRelIds[] = (int)$node['id'];
 			}
 		}
@@ -605,7 +1000,7 @@ class ContextService {
 					throw new PermissionError(sprintf('Owner cannot manage node %d (type %d)', $nodeId, $nodeType));
 				}
 				$contextNodeRel = $this->addNodeToContext($context, $nodeId, $nodeType, $node['permissions'] ?? Application::PERMISSION_READ);
-				$addedNodes[] = $contextNodeRel->jsonSerialize();
+				$addedNodes[$contextNodeRel->getId()] = $contextNodeRel->toContextNode();
 			} catch (Exception $e) {
 				$this->logger->warning('Could not add node {ntype}/{nid} to context {cid}, skipping.', [
 					'app' => Application::APP_ID,
@@ -722,7 +1117,10 @@ class ContextService {
 					$page->setTechnicalName($technicalNames[$pageKey]);
 					$page = $this->pageMapper->insert($page);
 				}
-				$pageMap[$pageArr['id'] ?? null] = $page;
+				$oldPageId = self::importedKey($pageArr['id'] ?? null);
+				if ($oldPageId !== null) {
+					$pageMap[$oldPageId] = $page;
+				}
 
 				// insert page conten
 				$contentRelIds = [];
@@ -757,7 +1155,139 @@ class ContextService {
 			}
 		}
 
+		if (is_array($context['menuItems'] ?? null)) {
+			$this->importContextMenu($newContext->getId(), $context['menuItems'], $pageMap, $tableOldId, $table->getId());
+		}
+
 		return $newContext;
+	}
+
+	/**
+	 * Inserts the exported menu of an imported application. An item opening the imported
+	 * table or one of the imported pages points at its new id and a link is kept; an item
+	 * opening anything else, or that is not valid, is skipped with a warning. A parent is
+	 * found by its exported id and the menu is nested by {@see self::nestImportedMenu()}.
+	 * At most {@see MenuItem::MAX_ITEMS_PER_APPLICATION} items are kept.
+	 *
+	 * @param array<array-key, mixed> $menuItems exported menu items
+	 * @param array<array-key, Page> $pageMap imported pages by their exported id
+	 * @throws Exception|InvalidArgumentException
+	 */
+	private function importContextMenu(int $contextId, array $menuItems, array $pageMap, int $tableOldId, int $tableId): void {
+		$kept = [];
+		foreach (array_values($menuItems) as $index => $item) {
+			if (!is_array($item)) {
+				$this->skipImportedMenuItem($index, 'it is not an object');
+				continue;
+			}
+			$id = $item['id'] ?? null;
+			$parentId = $item['parentId'] ?? null;
+			$exportedTargetId = $item['targetId'] ?? null;
+			if (!self::isIdOrNull($id) || !self::isIdOrNull($parentId) || !self::isIdOrNull($exportedTargetId)) {
+				$this->skipImportedMenuItem($index, 'its id, parentId or targetId is not a number');
+				continue;
+			}
+			$targetType = $item['targetType'] ?? null;
+			$targetId = match ($targetType) {
+				MenuItem::TARGET_TABLE => $exportedTargetId === $tableOldId ? $tableId : null,
+				MenuItem::TARGET_PAGE => $exportedTargetId !== null && isset($pageMap[$exportedTargetId]) ? $pageMap[$exportedTargetId]->getId() : null,
+				default => null,
+			};
+			if (in_array($targetType, [MenuItem::TARGET_TABLE, MenuItem::TARGET_PAGE, MenuItem::TARGET_VIEW], true) && $targetId === null) {
+				$this->skipImportedMenuItem($index, 'its ' . $targetType . ' is not part of this import');
+				continue;
+			}
+			if (count($kept) >= MenuItem::MAX_ITEMS_PER_APPLICATION) {
+				$this->skipImportedMenuItem($index, 'a menu holds at most ' . MenuItem::MAX_ITEMS_PER_APPLICATION . ' items');
+				continue;
+			}
+			try {
+				$input = self::importedMenuInput($item, $targetType, $targetId);
+			} catch (InvalidArgumentException $e) {
+				$this->skipImportedMenuItem($index, $e->getMessage());
+				continue;
+			}
+			$kept[] = ['input' => $input, 'ref' => $id === null ? null : (string)$id, 'parent' => $parentId === null ? null : (string)$parentId];
+		}
+
+		$menu = $this->nestImportedMenu($kept, 'imported menu item');
+		$this->insertMenuItems($contextId, $menu, array_filter(array_map(static fn (MenuItemInput $item): ?string => $item->getTechnicalName(), $menu)));
+	}
+
+	private static function isIdOrNull(mixed $id): bool {
+		return $id === null || is_int($id);
+	}
+
+	private function skipImportedMenuItem(int|string $index, string $reason): void {
+		$this->logger->warning('Skipping imported menu item ' . $index . ': ' . $reason);
+	}
+
+	/**
+	 * The menu item of an imported entry. A technical name that is not valid or has the
+	 * automatic form `item_<id>` is dropped, so the item gets a name of its own.
+	 *
+	 * @param array<array-key, mixed> $entry
+	 * @throws InvalidArgumentException when the item is not valid
+	 */
+	private static function importedMenuInput(array $entry, mixed $targetType, ?int $targetId): MenuItemInput {
+		$name = $entry['technicalName'] ?? null;
+		$keepName = is_string($name) && TechnicalNameValidator::isValid($name) && !MenuItem::isDefaultName($name);
+		return MenuItemInput::createFromInputArray([
+			'label' => $entry['label'] ?? null,
+			'icon' => $entry['icon'] ?? null,
+			'description' => $entry['description'] ?? null,
+			'targetType' => $targetType,
+			'targetId' => $targetId,
+			'url' => $entry['url'] ?? null,
+			'technicalName' => $keepName ? $name : null,
+		]);
+	}
+
+	/**
+	 * Nests the items of an imported menu one level deep. An item sits under its parent
+	 * when that is a top-level item of the import; a child whose parent was skipped or is
+	 * a child itself moves to the top. A technical name taken by an earlier item is
+	 * dropped.
+	 *
+	 * @param list<array{input: MenuItemInput, ref: ?string, parent: ?string, entry?: array<array-key, mixed>}> $items in menu order, with the keys the item and its parent are exported under
+	 * @return list<MenuItemInput>
+	 */
+	private function nestImportedMenu(array $items, string $what): array {
+		$keptRefs = [];
+		foreach ($items as $item) {
+			if ($item['ref'] !== null) {
+				$keptRefs[$item['ref']] = true;
+			}
+		}
+		$topLevelPositions = [];
+		foreach ($items as $position => $item) {
+			$isTopLevel = $item['parent'] === null || !isset($keptRefs[$item['parent']]);
+			if ($isTopLevel && $item['ref'] !== null && !isset($topLevelPositions[$item['ref']])) {
+				$topLevelPositions[$item['ref']] = $position;
+			}
+		}
+
+		$menu = [];
+		$usedNames = [];
+		foreach ($items as $position => $item) {
+			$input = $item['input'];
+			$parentIndex = $item['parent'] !== null ? ($topLevelPositions[$item['parent']] ?? null) : null;
+			if ($item['parent'] !== null && $parentIndex === null) {
+				$this->logger->warning('Moving ' . $what . ' ' . $position . ' to the top of the menu: its parent was skipped or is a child itself.');
+			}
+			$technicalName = $input->getTechnicalName();
+			if ($technicalName !== null && isset($usedNames[$technicalName])) {
+				$technicalName = null;
+			}
+			if ($technicalName !== null) {
+				$usedNames[$technicalName] = true;
+			}
+			$menu[] = new MenuItemInput(
+				$input->getLabel(), $input->getIcon(), $input->getDescription(), $input->getTargetType(),
+				$input->getTargetId(), $input->getUrl(), $technicalName, $parentIndex,
+			);
+		}
+		return $menu;
 	}
 
 	/**
@@ -966,7 +1496,155 @@ class ContextService {
 			array_values($nodes),
 			$this->getPagesWithWidgets($context),
 			array_values($tables),
+			$this->exportMenu($context, $nodes),
 		);
+	}
+
+	/**
+	 * The menu of an application as a scheme carries it: a table or view by its uuid, a
+	 * page and a parent by their technical name. A broken item is left out.
+	 *
+	 * @param array<array-key, array<string, mixed>> $nodes the nodes of the scheme, with their uuid
+	 * @return list<array{label: string, icon: ?string, description: ?string, targetType: string, technicalName: string, url: ?string, targetUuid: ?string, targetPage: ?string, parent: ?string}>
+	 */
+	private function exportMenu(Context $context, array $nodes): array {
+		$uuids = [];
+		foreach ($nodes as $node) {
+			if (isset($node['node_uuid'])) {
+				$uuids[sprintf('t%di%d', $node['node_type'], $node['node_id'])] = $node['node_uuid'];
+			}
+		}
+		$pageNames = [];
+		foreach ($context->getPages() ?? [] as $pageId => $page) {
+			$pageNames[(int)$pageId] = $page['technical_name'] ?? null;
+		}
+		$names = [];
+		foreach ($context->getMenuItems() ?? [] as $item) {
+			$names[$item['id']] = $item['technicalName'];
+		}
+
+		$menu = [];
+		foreach ($context->getMenuItems() ?? [] as $item) {
+			if ($item['broken']) {
+				continue;
+			}
+			$target = self::menuTargetNode($item['targetType'], $item['targetId']);
+			$targetUuid = $target !== null ? ($uuids[$target[0]] ?? null) : null;
+			$targetPage = $item['targetType'] === MenuItem::TARGET_PAGE ? ($pageNames[$item['targetId']] ?? null) : null;
+			if (($target !== null && $targetUuid === null) || ($item['targetType'] === MenuItem::TARGET_PAGE && $targetPage === null)) {
+				continue;
+			}
+			$menu[] = [
+				'label' => $item['label'],
+				'icon' => $item['icon'],
+				'description' => $item['description'],
+				'targetType' => $item['targetType'],
+				'technicalName' => $item['technicalName'],
+				'url' => $item['url'],
+				'targetUuid' => $targetUuid,
+				'targetPage' => $targetPage,
+				'parent' => $item['parentId'] !== null ? ($names[$item['parentId']] ?? null) : null,
+			];
+		}
+		return $menu;
+	}
+
+	/**
+	 * Checks every item of the menu of a scheme against this instance. Tables and views
+	 * are found by uuid and must be manageable by the user, unless the import adds them;
+	 * pages are found by technical name. An item that is invalid or whose target is not
+	 * here is skipped, with the reason, and so is every item past
+	 * {@see MenuItem::MAX_ITEMS_PER_APPLICATION}.
+	 *
+	 * @param list<mixed> $schemeMenu
+	 * @param array<string, true> $addedUuids uuids of the tables and views the import adds
+	 * @return array{kept: list<array{input: MenuItemInput, ref: ?string, parent: ?string, entry: array<array-key, mixed>}>, skipped: list<array{index: int, label: mixed, reason: string}>}
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException
+	 */
+	private function resolveSchemeMenu(Context $context, array $schemeMenu, string $userId, array $addedUuids = []): array {
+		$pageIds = [];
+		foreach ($context->getPages() ?? [] as $pageId => $page) {
+			if (is_string($page['technical_name'] ?? null)) {
+				$pageIds[$page['technical_name']] = (int)$pageId;
+			}
+		}
+
+		$kept = [];
+		$skipped = [];
+		foreach (array_values($schemeMenu) as $index => $entry) {
+			$skip = static function (string $reason) use (&$skipped, $index, $entry): void {
+				$skipped[] = ['index' => $index, 'label' => is_array($entry) ? ($entry['label'] ?? null) : null, 'reason' => $reason];
+			};
+			if (!is_array($entry) || !is_string($entry['targetType'] ?? null)) {
+				$skip('it is not an object with a targetType');
+				continue;
+			}
+			$targetId = null;
+			if ($entry['targetType'] === MenuItem::TARGET_TABLE || $entry['targetType'] === MenuItem::TARGET_VIEW) {
+				$uuid = $entry['targetUuid'] ?? null;
+				if (!is_string($uuid)) {
+					$skip('its ' . $entry['targetType'] . ' has no uuid');
+					continue;
+				}
+				if (isset($addedUuids[$uuid])) {
+					// added by the import, so not here yet; any id passes the check
+					$targetId = PHP_INT_MAX;
+				} else {
+					$node = $entry['targetType'] === MenuItem::TARGET_TABLE ? $this->tableMapper->findByUuid($uuid) : $this->viewMapper->findByUuid($uuid);
+					$nodeType = $entry['targetType'] === MenuItem::TARGET_TABLE ? Application::NODE_TYPE_TABLE : Application::NODE_TYPE_VIEW;
+					if ($node === null || !$this->permissionsService->canManageNodeById($nodeType, $node->getId(), $userId)) {
+						$skip('its ' . $entry['targetType'] . ' is not here or cannot be managed by the user');
+						continue;
+					}
+					$targetId = $node->getId();
+				}
+			} elseif ($entry['targetType'] === MenuItem::TARGET_PAGE) {
+				$targetPage = $entry['targetPage'] ?? null;
+				$targetId = is_string($targetPage) ? ($pageIds[$targetPage] ?? null) : null;
+				if ($targetId === null) {
+					$skip('the application has no page with its technical name');
+					continue;
+				}
+			}
+			if (count($kept) >= MenuItem::MAX_ITEMS_PER_APPLICATION) {
+				$skip('a menu holds at most ' . MenuItem::MAX_ITEMS_PER_APPLICATION . ' items');
+				continue;
+			}
+			try {
+				$input = self::importedMenuInput($entry, $entry['targetType'], $targetId);
+			} catch (InvalidArgumentException $e) {
+				$skip($e->getMessage());
+				continue;
+			}
+			$kept[] = [
+				'input' => $input,
+				'ref' => is_string($entry['technicalName'] ?? null) ? $entry['technicalName'] : null,
+				'parent' => is_string($entry['parent'] ?? null) ? $entry['parent'] : null,
+				'entry' => $entry,
+			];
+		}
+		return ['kept' => $kept, 'skipped' => $skipped];
+	}
+
+	/**
+	 * The menu of a scheme for an application of this instance, see
+	 * {@see self::resolveSchemeMenu()}; every skipped item is logged. A parent is found by
+	 * the technical name it was exported under, an automatic `item_<id>` included, and the
+	 * menu is nested by {@see self::nestImportedMenu()}.
+	 *
+	 * @param list<mixed> $schemeMenu
+	 * @return list<MenuItemInput>
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException
+	 */
+	private function importMenu(Context $context, array $schemeMenu, string $userId): array {
+		['kept' => $items, 'skipped' => $skipped] = $this->resolveSchemeMenu($context, $schemeMenu, $userId);
+		foreach ($skipped as $skip) {
+			$this->logger->warning('Skipping menu item ' . $skip['index'] . ' of an imported scheme: ' . $skip['reason']);
+		}
+
+		return $this->nestImportedMenu($items, 'scheme menu item');
 	}
 
 	/**
@@ -1035,7 +1713,46 @@ class ContextService {
 			}
 		}
 
+		if (is_array($updateScheme['menuItems'] ?? null)) {
+			$changes['menuItems'] = $this->previewMenu($context, $currentScheme, $updateScheme['menuItems'], $updateSchemeTables, array_keys($tablesMap), $userId);
+		}
+
 		return $changes;
+	}
+
+	/**
+	 * The menu an import would save, as the menu of the scheme without the items it would
+	 * skip, and the skipped items with the reason.
+	 *
+	 * @param list<mixed> $schemeMenu
+	 * @param array<array-key, mixed> $schemeTables
+	 * @param list<string> $localTableUuids
+	 * @return array{from: list<array<string, mixed>>, to: list<array<array-key, mixed>>, skipped: list<array{index: int, label: mixed, reason: string}>}
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException
+	 */
+	private function previewMenu(Context $context, ContextScheme $currentScheme, array $schemeMenu, array $schemeTables, array $localTableUuids, string $userId): array {
+		$localTableUuids = array_flip($localTableUuids);
+		$addedUuids = [];
+		foreach ($schemeTables as $table) {
+			if (!is_array($table)) {
+				continue;
+			}
+			if (is_string($table['uuid'] ?? null) && !isset($localTableUuids[$table['uuid']])) {
+				$addedUuids[$table['uuid']] = true;
+			}
+			foreach (is_array($table['views'] ?? null) ? $table['views'] : [] as $view) {
+				if (is_array($view) && is_string($view['uuid'] ?? null) && $this->viewMapper->findByUuid($view['uuid']) === null) {
+					$addedUuids[$view['uuid']] = true;
+				}
+			}
+		}
+		['kept' => $kept, 'skipped' => $skipped] = $this->resolveSchemeMenu($context, array_values($schemeMenu), $userId, $addedUuids);
+		return [
+			'from' => $currentScheme->getMenuItems() ?? [],
+			'to' => array_column($kept, 'entry'),
+			'skipped' => $skipped,
+		];
 	}
 
 	/**
@@ -1046,6 +1763,7 @@ class ContextService {
 	 * @param array $nodes
 	 * @param array $tables
 	 * @param string $userId
+	 * @param list<mixed>|null $menuItems the menu of the scheme; null leaves the menu alone
 	 *
 	 * @return Context
 	 *
@@ -1059,7 +1777,7 @@ class ContextService {
 	 * @throws NotFoundExceptionInterface
 	 * @throws PermissionError
 	 */
-	public function importScheme(int $contextId, string $name, string $iconName, string $description, array $nodes, array $tables, string $userId): Context {
+	public function importScheme(int $contextId, string $name, string $iconName, string $description, array $nodes, array $tables, string $userId, ?array $menuItems = null): Context {
 		// Validate the structure of the columns and views arrays
 		if (!isset($tables['addTables']) || !is_array($tables['addTables'])
 			|| !isset($tables['modifyTables']) || !is_array($tables['modifyTables'])) {
@@ -1096,6 +1814,9 @@ class ContextService {
 			}
 			$tableService->validateTableScheme($tableScheme);
 			$table = $this->tableMapper->findByUuid($tableScheme['uuid']);
+			if ($table === null) {
+				throw new BadRequestError('The table ' . $tableScheme['uuid'] . ' to modify does not exist.');
+			}
 			$tableService->updateTableStructure($table->getId(), $tableScheme['columns'], $tableScheme['views'], $tableScheme['columnOrder'], $tableScheme['sort'], $userId);
 		}
 
@@ -1104,6 +1825,10 @@ class ContextService {
 		foreach ($nodes as $node) {
 			if ($node['node_type'] === Application::NODE_TYPE_TABLE) {
 				$table = $this->tableMapper->findByUuid($node['node_uuid']);
+				if ($table === null) {
+					$this->logger->warning('Skipping a node of an imported scheme: no table has the uuid ' . $node['node_uuid'] . '.');
+					continue;
+				}
 				$resolvedNodes[] = [
 					'id' => $table->getId(),
 					'type' => $node['node_type'],
@@ -1111,6 +1836,10 @@ class ContextService {
 				];
 			} elseif ($node['node_type'] === Application::NODE_TYPE_VIEW) {
 				$view = $this->viewMapper->findByUuid($node['node_uuid']);
+				if ($view === null) {
+					$this->logger->warning('Skipping a node of an imported scheme: no view has the uuid ' . $node['node_uuid'] . '.');
+					continue;
+				}
 				$resolvedNodes[] = [
 					'id' => $view->getId(),
 					'type' => $node['node_type'],
@@ -1119,8 +1848,8 @@ class ContextService {
 			}
 		}
 
-		$context = $this->update($contextId, $userId, $name, $iconName, $description, $resolvedNodes);
+		$menu = $menuItems !== null ? $this->importMenu($this->contextMapper->findById($contextId, $userId), $menuItems, $userId) : null;
 
-		return $context;
+		return $this->update($contextId, $userId, $name, $iconName, $description, $resolvedNodes, $menu);
 	}
 }
