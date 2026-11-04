@@ -9,6 +9,7 @@ import { generateUrl, generateOcsUrl } from '@nextcloud/router'
 import { showError } from '@nextcloud/dialogs'
 import displayError from '../shared/utils/displayError.js'
 import { NODE_TYPE_TABLE, NODE_TYPE_VIEW } from '../shared/constants.ts'
+import { menuChanges } from '../shared/utils/menuItems.js'
 import { getCurrentUser } from '@nextcloud/auth'
 
 // The one request for the widget types while it runs, so widgets that mount together share it
@@ -25,6 +26,8 @@ export const useTablesStore = defineStore('store', {
 		views: [],
 		templates: [],
 		contexts: [],
+		// The menu of each application, by id, as GET /api/2/menu returns it
+		menus: {},
 		activeViewId: null,
 		activeTableId: null,
 		activeRowId: null,
@@ -474,6 +477,57 @@ export const useTablesStore = defineStore('store', {
 			this.contexts[index] = context
 
 			return true
+		},
+
+		/**
+		 * Loads the menu of an application into `menus`.
+		 *
+		 * @param {number} contextId the application
+		 * @return {Promise<Array|null>} the menu, or null when it could not be loaded
+		 */
+		async loadMenu(contextId) {
+			try {
+				const menu = (await axios.get(generateOcsUrl('/apps/tables/api/2/menu'), { params: { context: contextId } })).data.ocs.data
+				this.menus[contextId] = menu
+				return menu
+			} catch (e) {
+				displayError(e, t('tables', 'Could not load the menu of the application.'))
+				return null
+			}
+		},
+
+		/**
+		 * Saves an edited menu: deletes, changes and adds items one by one, then saves the order
+		 * of the whole menu. Reads the application and its menu first, so items the server
+		 * removed in the meantime are left out.
+		 *
+		 * @param {object} payload the payload
+		 * @param {number} payload.contextId the application
+		 * @param {Array} payload.items the edited list, as utils/menuItems.js holds it
+		 * @return {Promise<boolean>} whether the menu was saved
+		 */
+		async saveMenu({ contextId, items }) {
+			try {
+				const context = (await axios.get(generateOcsUrl('/apps/tables/api/2/contexts/' + contextId))).data.ocs.data
+				const stored = (await axios.get(generateOcsUrl('/apps/tables/api/2/menu'), { params: { context: contextId } })).data.ocs.data
+				const changes = menuChanges(stored, items, context.nodes)
+				for (const id of changes.deletes) {
+					await axios.delete(generateOcsUrl('/apps/tables/api/2/menu/{id}', { id }))
+				}
+				for (const { id, data } of changes.updates) {
+					await axios.patch(generateOcsUrl('/apps/tables/api/2/menu/{id}', { id }), data)
+				}
+				const idsByKey = {}
+				for (const { key, data } of changes.creates) {
+					idsByKey[key] = (await axios.post(generateOcsUrl('/apps/tables/api/2/menu'), { context: contextId, ...data })).data.ocs.data.id
+				}
+				this.menus[contextId] = (await axios.put(generateOcsUrl('/apps/tables/api/2/menu/order'), { context: contextId, items: changes.order(idsByKey) })).data.ocs.data
+				return true
+			} catch (e) {
+				displayError(e, t('tables', 'Could not save the menu of the application.'))
+				await this.loadMenu(contextId)
+				return false
+			}
 		},
 
 		async transferTable({ id, data }) {

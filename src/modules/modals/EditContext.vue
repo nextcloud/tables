@@ -36,6 +36,12 @@
 				</div>
 				<NcContextResource v-model:resources="resources" v-model:receivers="receivers" />
 			</div>
+			<div v-if="menuItems !== null" class="col-4 row space-T">
+				<div class="col-4">
+					{{ t('tables', 'Menu') }}
+				</div>
+				<MenuItemsEditor ref="menuItemsEditor" v-model:items="menuItems" :context="localContext" :resources="resources" />
+			</div>
 			<div class="row space-T">
 				<NcActionCheckbox :model-value="showInNavigationDefault" @change="changeDisplayMode">
 					{{ t('tables', 'Show in app list') }}
@@ -74,6 +80,8 @@ import { getCurrentUser } from '@nextcloud/auth'
 import '@nextcloud/dialogs/style.css'
 import { mapState, mapActions } from 'pinia'
 import NcContextResource from '../../shared/components/ncContextResource/NcContextResource.vue'
+import MenuItemsEditor from '../../shared/components/ncContextResource/MenuItemsEditor.vue'
+import { areMenuItemsValid, fromMenu } from '../../shared/utils/menuItems.js'
 import NcIconPicker from '../../shared/components/ncIconPicker/NcIconPicker.vue'
 import { NODE_TYPE_TABLE, NODE_TYPE_VIEW, PERMISSION_READ, PERMISSION_CREATE, PERMISSION_UPDATE, PERMISSION_DELETE, NAV_ENTRY_MODE } from '../../shared/constants.ts'
 import svgHelper from '../../shared/components/ncIconPicker/mixins/svgHelper.js'
@@ -90,6 +98,7 @@ export default {
 		NcIconPicker,
 		NcIconSvgWrapper,
 		NcContextResource,
+		MenuItemsEditor,
 		NcActionCheckbox,
 	},
 	mixins: [svgHelper, permissionBitmask, permissionsMixin],
@@ -117,6 +126,8 @@ export default {
 			errorTitle: false,
 			resources: [],
 			receivers: [],
+			// null while the menu of the application is not loaded, so saving leaves it as it is
+			menuItems: null,
 			PERMISSION_READ,
 			PERMISSION_CREATE,
 			PERMISSION_UPDATE,
@@ -147,11 +158,23 @@ export default {
 				this.resources = context ? this.getContextResources(context) : []
 				this.receivers = context ? this.getContextReceivers(context) : []
 				this.showInNavigationDefault = this.getNavDisplay(context)
+				this.fillMenuEditor()
 			}
 		},
 	},
 	methods: {
-		...mapActions(useTablesStore, ['updateContext', 'removeContext']),
+		...mapActions(useTablesStore, ['updateContext', 'removeContext', 'loadMenu', 'saveMenu']),
+		/**
+		 * Fills the menu editor. When the menu cannot be loaded, saving leaves it as it is.
+		 */
+		async fillMenuEditor() {
+			const contextId = this.contextId
+			this.menuItems = null
+			const menu = await this.loadMenu(contextId)
+			if (menu !== null && contextId === this.contextId) {
+				this.menuItems = fromMenu(menu, this.localContext)
+			}
+		},
 		async setIcon(iconName) {
 			this.icon.name = iconName
 			this.icon.svg = await this.getContextIcon(iconName)
@@ -161,6 +184,11 @@ export default {
 			this.$emit('close')
 		},
 		async submit() {
+			// Show every menu error now, and never send a menu the server would refuse
+			this.$refs.menuItemsEditor?.touchAll()
+			if (this.menuItems !== null && !areMenuItemsValid(this.menuItems)) {
+				return
+			}
 			if (this.title === '') {
 				showError(t('tables', 'Cannot update application. Title is missing.'))
 				this.errorTitle = true
@@ -190,7 +218,7 @@ export default {
 					})
 				const displayMode = this.showInNavigationDefault ? 'NAV_ENTRY_MODE_ALL' : 'NAV_ENTRY_MODE_HIDDEN'
 				const res = await this.updateContext({ id: this.contextId, data, previousReceivers: Object.values(context.sharing), receivers: this.receivers, displayMode: NAV_ENTRY_MODE[displayMode] })
-				if (res) {
+				if (res && (this.menuItems === null || await this.saveMenu({ contextId: this.contextId, items: this.menuItems }))) {
 					showSuccess(t('tables', 'Updated application "{contextTitle}".', { contextTitle: this.title }))
 					this.actionCancel()
 				}
@@ -206,6 +234,7 @@ export default {
 			this.receivers = context ? this.getContextReceivers(context) : []
 			this.prepareDeleteContext = false
 			this.showInNavigationDefault = this.getNavDisplay(context)
+			this.menuItems = null
 		},
 		getNavDisplay(context) {
 			const shares = Object.keys(context.sharing || {})
