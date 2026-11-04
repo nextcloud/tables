@@ -6,8 +6,30 @@
 	<div class="row main-context-view">
 		<div v-if="loading" class="icon-loading" />
 
-		<div v-else-if="activeContext">
-			<div class="content context">
+		<div v-else-if="activeContext" :class="{ 'context--standalone': isStandalone }">
+			<div v-if="isMenuRoute && !isStandalone" class="context__breadcrumb" data-cy="context-breadcrumb">
+				<NcButton variant="tertiary" data-cy="context-menu-overview" @click="$router.push('/application/' + activeContext.id)">
+					<template #icon>
+						<ChevronLeft :size="20" />
+					</template>
+					{{ activeContext.name }}
+				</NcButton>
+				<span class="context__breadcrumb-separator" aria-hidden="true">/</span>
+				<span class="context__breadcrumb-current">{{ selectedMenuItem ? selectedMenuItem.displayTitle : '' }}</span>
+				<NcButton variant="secondary"
+					:href="applicationUrl"
+					target="_blank"
+					rel="noopener"
+					class="context__breadcrumb-open"
+					data-cy="context-open-application">
+					<template #icon>
+						<OpenInNew :size="20" />
+					</template>
+					{{ t('tables', 'Open application') }}
+				</NcButton>
+			</div>
+
+			<div v-if="!isMenuRoute && !isStandalone" class="content context">
 				<div class="row first-row">
 					<h1 class="context__title" data-cy="context-title">
 						<NcIconSvgWrapper :svg="icon" :size="32" style="display: inline-block;" />&nbsp; {{
@@ -25,14 +47,22 @@
 					@add-page="openPageForm(null)" />
 			</div>
 
-			<div :id="pagePanelId"
-				role="tabpanel"
-				:aria-labelledby="selectedPageId !== null ? 'context-page-tab-' + selectedPageId : undefined">
+			<NcEmptyContent v-if="isMenuRoute && !menuTarget"
+				:name="t('tables', 'This menu item points at nothing')"
+				:description="t('tables', 'The page, view or table it opened no longer exists, or you have no access to it.')"
+				data-cy="context-menu-target-missing" />
+			<div v-else-if="menuTarget && menuTarget.data" class="context__menu-target" data-cy="context-menu-target">
+				<DataWidget :key="menuTarget.data.type + '-' + menuTarget.data.id" :target="menuTarget.data" />
+			</div>
+			<div v-else
+				:id="pagePanelId"
+				:role="showsPageBar ? 'tabpanel' : undefined"
+				:aria-labelledby="showsPageBar && selectedPageId !== null ? 'context-page-tab-' + selectedPageId : undefined">
 				<GridPage v-if="activePage"
 					:key="activePage.id"
 					:context="activeContext"
 					:page="activePage"
-					:can-edit="canManage"
+					:can-edit="canManage && !isStandalone"
 					@saved="page => activePage = page"
 					@edit-details="openPageForm"
 					@delete="deletePage" />
@@ -54,7 +84,11 @@
 <script>
 import MainModals from '../modules/modals/Modals.vue'
 import { mapState, mapActions } from 'pinia'
-import { NcIconSvgWrapper } from '@nextcloud/vue'
+import { NcButton, NcEmptyContent, NcIconSvgWrapper } from '@nextcloud/vue'
+import { loadState } from '@nextcloud/initial-state'
+import { generateUrl } from '@nextcloud/router'
+import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
+import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import { emit } from '@nextcloud/event-bus'
 import { NODE_TYPE_TABLE, NODE_TYPE_VIEW } from '../shared/constants.ts'
 import svgHelper from '../shared/components/ncIconPicker/mixins/svgHelper.js'
@@ -62,6 +96,8 @@ import { useTablesStore } from '../store/store.js'
 import ErrorMessage from '../modules/main/partials/ErrorMessage.vue'
 import ContextPageBar from '../modules/grid/ContextPageBar.vue'
 import GridPage from '../modules/grid/GridPage.vue'
+import DataWidget from '../modules/grid/widgets/DataWidget.vue'
+import { menuItemRoute } from '../shared/utils/menuItems.js'
 import ContextPageForm from '../modules/modals/ContextPageForm.vue'
 import { contextPages, isStartPage } from '../modules/grid/gridLayout.js'
 import permissionsMixin from '../shared/components/ncTable/mixins/permissionsMixin.js'
@@ -71,7 +107,12 @@ import { showConfirmation } from '@nextcloud/dialogs'
 export default {
 	components: {
 		MainModals,
+		NcButton,
+		NcEmptyContent,
 		NcIconSvgWrapper,
+		ChevronLeft,
+		OpenInNew,
+		DataWidget,
 		ErrorMessage,
 		ContextPageBar,
 		GridPage,
@@ -92,17 +133,61 @@ export default {
 			pageLoading: false,
 			pageFormOpen: false,
 			pageBeingEdited: null,
+			standaloneContextId: loadState('tables', 'contextId', null),
+			openedFirstMenuItem: false,
 		}
 	},
 
 	computed: {
-		...mapState(useTablesStore, ['contexts', 'activeContextId', 'activeContext']),
-		// The page shown: the grid page in the route, else the start page
+		...mapState(useTablesStore, ['contexts', 'activeContextId', 'activeContext', 'menus']),
+		activeMenu() {
+			return this.menus[this.activeContext?.id] ?? null
+		},
+		/**
+		 * The page shown: the grid page in the route, the page the menu item in the route opens,
+		 * else the start page. Null for a menu item that opens no page.
+		 *
+		 * @return {number|null}
+		 */
 		selectedPageId() {
 			if (this.$route.params.pageId) {
 				return parseInt(this.$route.params.pageId)
 			}
+			if (this.isMenuRoute) {
+				return this.menuTarget?.pageId ?? null
+			}
 			return contextPages(this.activeContext).find(isStartPage)?.id ?? null
+		},
+		// Opened on its own, at /apps/tables/app/{id}, the application's menu is the navigation
+		isStandalone() {
+			return this.standaloneContextId !== null
+		},
+		showsPageBar() {
+			return !this.isMenuRoute && !this.isStandalone
+		},
+		applicationUrl() {
+			return window.location.origin + generateUrl('/apps/tables/app/' + this.activeContext?.id)
+		},
+		isMenuRoute() {
+			return !!this.$route.params.itemId
+		},
+		selectedMenuItem() {
+			const itemId = parseInt(this.$route.params.itemId)
+			return itemId ? (this.activeMenu ?? []).find(item => item.id === itemId) ?? null : null
+		},
+		/**
+		 * What the menu item in the route opens: a page of the application, or a table or view.
+		 * Null when the item is unknown, a group or a link.
+		 *
+		 * @return {{pageId: number}|{data: {type: string, id: number}}|null}
+		 */
+		menuTarget() {
+			const item = this.selectedMenuItem
+			if (item?.target?.pageId) {
+				return this.activeContext?.pages?.[item.target.pageId] ? { pageId: item.target.pageId } : null
+			}
+			const node = item?.target?.nodeRelId ? this.activeContext?.nodes?.[item.target.nodeRelId] : null
+			return node ? { data: { type: node.node_type === NODE_TYPE_VIEW ? 'view' : 'table', id: node.node_id } } : null
 		},
 		pagePanelId() {
 			return 'context-page-panel'
@@ -128,8 +213,13 @@ export default {
 				this.reload()
 			},
 		},
-		'$route.params.pageId'() {
-			this.loadActivePage()
+		selectedPageId(pageId, previousPageId) {
+			if (pageId !== previousPageId) {
+				this.loadActivePage()
+			}
+		},
+		activeMenu() {
+			this.openFirstMenuItem()
 		},
 		'context.iconName': {
 			async handler(value) {
@@ -140,14 +230,32 @@ export default {
 	},
 
 	async mounted() {
-		emit('toggle-navigation', {
-			open: false,
-		})
+		// An application opened on its own shows its menu in the navigation, which stays open
+		if (!this.isStandalone) {
+			emit('toggle-navigation', {
+				open: false,
+			})
+		}
 		await this.reload()
+		this.openFirstMenuItem()
 	},
 
 	methods: {
-		...mapActions(useTablesStore, ['loadContext', 'loadContextTable', 'loadContextView', 'loadContextPage', 'createContextPage', 'updateContextPage', 'deleteContextPage']),
+		...mapActions(useTablesStore, ['loadContext', 'loadMenu', 'loadContextTable', 'loadContextView', 'loadContextPage', 'createContextPage', 'updateContextPage', 'deleteContextPage']),
+		/**
+		 * An application opened on its own starts on its first menu item that is not a link. Only
+		 * once, so its start page stays reachable afterwards.
+		 */
+		openFirstMenuItem() {
+			if (!this.isStandalone || this.openedFirstMenuItem || this.$route.params.itemId || this.$route.params.pageId || !this.activeContext) {
+				return
+			}
+			const first = (this.activeMenu ?? []).find(item => menuItemRoute(item, this.activeContext.id) !== null)
+			if (first) {
+				this.openedFirstMenuItem = true
+				this.$router.replace(menuItemRoute(first, this.activeContext.id)).catch(() => {})
+			}
+		},
 		contextSignature() {
 			const ctx = this.activeContext
 			return ctx ? `${ctx.id}:${Object.keys(ctx.nodes || {}).sort().join(',')}` : null
@@ -165,6 +273,7 @@ export default {
 
 			try {
 				await this.loadContext({ id: this.activeContextId })
+				await this.loadMenu(this.activeContextId)
 				const index = this.contexts.findIndex(c => parseInt(c.id) === parseInt(this.activeContextId))
 				this.context = this.contexts[index]
 
@@ -327,6 +436,42 @@ export default {
 		min-width: 32px;
 		min-height: 32px;
 	}
+
+	&__breadcrumb {
+		position: sticky;
+		top: 0;
+		z-index: 15;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: calc(2 * var(--default-grid-baseline));
+		padding-block: calc(2 * var(--default-grid-baseline));
+		padding-inline: calc(var(--default-clickable-area) + 4 * var(--default-grid-baseline)) calc(4 * var(--default-grid-baseline));
+		border-bottom: 1px solid var(--color-border);
+		background-color: var(--color-main-background);
+	}
+
+	&__breadcrumb-separator {
+		color: var(--color-text-maxcontrast);
+	}
+
+	&__breadcrumb-current {
+		font-weight: bold;
+	}
+
+	&__breadcrumb-open {
+		margin-inline-start: auto;
+	}
+
+	&__menu-target {
+		width: var(--app-content-width, 100%);
+		padding-block: calc(2 * var(--default-grid-baseline));
+	}
+}
+
+.context--standalone {
+	// Leaves room for the navigation toggle over the top start corner of the content
+	padding-inline-start: var(--default-clickable-area);
 }
 
 .main-context-view {
