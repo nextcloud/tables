@@ -460,3 +460,17 @@ export function retarget(items, index, target) {
 		return target.kind !== 'group' && candidate.parentKey === item.key ? { ...candidate, parentKey: null } : candidate
 	})
 }
+
+/**
+ * Where a menu item leads inside the app, or null for a link or a group.
+ *
+ * @param {object} item a stored menu item
+ * @param {number|string} contextId the application the item belongs to
+ * @return {string|null} the route
+ */
+export function menuItemRoute(item, contextId) {
+	if (!item.target || item.target.url) {
+		return null
+	}
+	return '/application/' + contextId + '/menu/' + item.id
+}
