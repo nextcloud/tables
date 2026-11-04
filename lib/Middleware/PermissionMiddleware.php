@@ -68,7 +68,9 @@ class PermissionMiddleware extends Middleware {
 		}
 		$nodeId = (int)$nodeId;
 
-		$nodeType = $attribute->getType() ?? $this->request->getParam($attribute->getTypeParam()) ?? $attribute->getTypeParam();
+		// a context type is never read from the request, which may name its id `context`
+		$typeParam = $attribute->getTypeParam();
+		$nodeType = $typeParam === 'context' ? $typeParam : ($attribute->getType() ?? $this->request->getParam($typeParam) ?? $typeParam);
 		$isContext = false;
 		if (!is_numeric($nodeType)) {
 			if ($nodeType === 'context') {
