@@ -497,6 +497,25 @@ export const useTablesStore = defineStore('store', {
 		},
 
 		/**
+		 * Adds an item to the end of the menu of an application.
+		 *
+		 * @param {object} payload the payload
+		 * @param {number} payload.contextId the application
+		 * @param {object} payload.data the fields of the item
+		 * @return {Promise<object|null>} the new item, or null when it could not be added
+		 */
+		async addMenuItem({ contextId, data }) {
+			try {
+				const item = (await axios.post(generateOcsUrl('/apps/tables/api/2/menu'), { contextId, ...data })).data.ocs.data
+				this.menus[contextId] = [...(this.menus[contextId] ?? []), item]
+				return item
+			} catch (e) {
+				displayError(e, t('tables', 'Could not save the menu of the application.'))
+				return null
+			}
+		},
+
+		/**
 		 * Saves an edited menu: deletes, changes and adds items one by one, then saves the order
 		 * of the whole menu. Reads the application and its menu first, so items the server
 		 * removed in the meantime are left out.
