@@ -99,6 +99,7 @@ final class ContextServiceTest extends TestCase {
 			$this->widgetService,
 			new GridWidgetTypes($l10n, $this->createMock(ISecureRandom::class)),
 			$this->menuItemMapper,
+			$this->createMock(MenuService::class),
 		);
 	}
 
