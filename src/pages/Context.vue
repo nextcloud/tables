@@ -29,7 +29,12 @@
 				</NcButton>
 			</div>
 
-			<div v-if="!isMenuRoute && !isStandalone" class="content context">
+			<ApplicationOverview v-if="isOverview"
+				:context="activeContext"
+				:icon="icon"
+				:can-manage="canManage" />
+
+			<div v-else-if="!isMenuRoute && !isStandalone" class="content context">
 				<div class="row first-row">
 					<h1 class="context__title" data-cy="context-title">
 						<NcIconSvgWrapper :svg="icon" :size="32" style="display: inline-block;" />&nbsp; {{
@@ -54,7 +59,7 @@
 			<div v-else-if="menuTarget && menuTarget.data" class="context__menu-target" data-cy="context-menu-target">
 				<DataWidget :key="menuTarget.data.type + '-' + menuTarget.data.id" :target="menuTarget.data" />
 			</div>
-			<div v-else
+			<div v-else-if="!isOverview"
 				:id="pagePanelId"
 				:role="showsPageBar ? 'tabpanel' : undefined"
 				:aria-labelledby="showsPageBar && selectedPageId !== null ? 'context-page-tab-' + selectedPageId : undefined">
@@ -63,9 +68,21 @@
 					:context="activeContext"
 					:page="activePage"
 					:can-edit="canManage && !isStandalone"
+					:start-in-edit-mode="$route.query.edit === '1'"
 					@saved="page => activePage = page"
 					@edit-details="openPageForm"
-					@delete="deletePage" />
+					@delete="deletePage">
+					<template #actions>
+						<NcActionButton :close-after-click="true"
+							data-cy="context-overview-link"
+							@click="$router.push('/application/' + activeContext.id + '/overview')">
+							<template #icon>
+								<CogOutline :size="20" />
+							</template>
+							{{ t('tables', 'Manage application') }}
+						</NcActionButton>
+					</template>
+				</GridPage>
 				<div v-else-if="pageLoading" class="icon-loading" />
 				<ErrorMessage v-else :message="t('tables', 'This page could not be found')" />
 			</div>
@@ -84,10 +101,11 @@
 <script>
 import MainModals from '../modules/modals/Modals.vue'
 import { mapState, mapActions } from 'pinia'
-import { NcButton, NcEmptyContent, NcIconSvgWrapper } from '@nextcloud/vue'
+import { NcActionButton, NcButton, NcEmptyContent, NcIconSvgWrapper } from '@nextcloud/vue'
 import { loadState } from '@nextcloud/initial-state'
 import { generateUrl } from '@nextcloud/router'
 import ChevronLeft from 'vue-material-design-icons/ChevronLeft.vue'
+import CogOutline from 'vue-material-design-icons/CogOutline.vue'
 import OpenInNew from 'vue-material-design-icons/OpenInNew.vue'
 import { emit } from '@nextcloud/event-bus'
 import { NODE_TYPE_TABLE, NODE_TYPE_VIEW } from '../shared/constants.ts'
@@ -97,6 +115,7 @@ import ErrorMessage from '../modules/main/partials/ErrorMessage.vue'
 import ContextPageBar from '../modules/grid/ContextPageBar.vue'
 import GridPage from '../modules/grid/GridPage.vue'
 import DataWidget from '../modules/grid/widgets/DataWidget.vue'
+import ApplicationOverview from '../modules/main/sections/ApplicationOverview.vue'
 import { menuItemRoute } from '../shared/utils/menuItems.js'
 import ContextPageForm from '../modules/modals/ContextPageForm.vue'
 import { contextPages, isStartPage } from '../modules/grid/gridLayout.js'
@@ -108,11 +127,14 @@ export default {
 	components: {
 		MainModals,
 		NcButton,
+		NcActionButton,
 		NcEmptyContent,
 		NcIconSvgWrapper,
 		ChevronLeft,
+		CogOutline,
 		OpenInNew,
 		DataWidget,
+		ApplicationOverview,
 		ErrorMessage,
 		ContextPageBar,
 		GridPage,
@@ -156,6 +178,9 @@ export default {
 			if (this.isMenuRoute) {
 				return this.menuTarget?.pageId ?? null
 			}
+			if (this.isOverview) {
+				return null
+			}
 			return contextPages(this.activeContext).find(isStartPage)?.id ?? null
 		},
 		// Opened on its own, at /apps/tables/app/{id}, the application's menu is the navigation
@@ -167,6 +192,10 @@ export default {
 		},
 		applicationUrl() {
 			return window.location.origin + generateUrl('/apps/tables/app/' + this.activeContext?.id)
+		},
+		// The overview, where the application is managed inside Tables
+		isOverview() {
+			return this.$route.name === 'contextOverview' && !this.isStandalone
 		},
 		isMenuRoute() {
 			return !!this.$route.params.itemId
@@ -413,6 +442,8 @@ export default {
 <style scoped lang="scss">
 .context {
 	.row.first-row {
+		display: flex;
+		align-items: center;
 		position: sticky;
 		inset-inline-start: 0;
 		top: 0;
@@ -423,6 +454,10 @@ export default {
 
 	&__title {
 		display: inline-flex;
+	}
+
+	&__overview-link {
+		margin-inline: auto calc(4 * var(--default-grid-baseline));
 	}
 
 	&__description {

@@ -46,6 +46,7 @@
 							</template>
 							{{ t('tables', 'Edit page details') }}
 						</NcActionButton>
+						<slot name="actions" />
 						<NcActionButton v-if="!isStartPage"
 							:close-after-click="true"
 							data-cy="gridPageDelete"
@@ -169,6 +170,11 @@ export default {
 			type: Boolean,
 			default: false,
 		},
+		// Opens the page in edit mode, for a "Design" link
+		startInEditMode: {
+			type: Boolean,
+			default: false,
+		},
 	},
 	emits: ['saved', 'edit-details', 'delete'],
 	setup(props) {
@@ -253,6 +259,9 @@ export default {
 	},
 	mounted() {
 		window.addEventListener('beforeunload', this.warnBeforeUnload)
+		if (this.startInEditMode && this.canEdit) {
+			this.startEditing()
+		}
 	},
 	beforeUnmount() {
 		window.removeEventListener('beforeunload', this.warnBeforeUnload)

@@ -85,9 +85,11 @@ test.describe('Grid pages of an application', () => {
 
 		await page.reload()
 		await expect(page.getByText('Read this first')).toBeVisible({ timeout: 30000 })
-		// With only one action left the menu shows it as a button of its own
-		await expect(page.getByRole('button', { name: 'Edit page details' })).toBeVisible()
-		await expect(page.getByRole('button', { name: 'Page actions' })).toHaveCount(0)
+		// The start page cannot be deleted, so its menu holds its details and the application
+		await page.getByRole('button', { name: 'Page actions' }).click()
+		await expect(page.getByRole('menuitem', { name: 'Edit page details' })).toBeVisible()
+		await expect(page.getByRole('menuitem', { name: 'Manage application' })).toBeVisible()
+		await expect(page.getByRole('menuitem', { name: 'Delete page' })).toHaveCount(0)
 	})
 
 	test('A new page holds a header and a table of the application after a reload', async ({ userPage: { page, user } }) => {
