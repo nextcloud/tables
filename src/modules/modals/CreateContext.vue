@@ -42,6 +42,12 @@
 				</div>
 				<NcContextResource v-model:resources="resources" v-model:receivers="receivers" />
 			</div>
+			<div class="col-4 row space-T">
+				<div class="col-4">
+					{{ t('tables', 'Menu') }}
+				</div>
+				<MenuItemsEditor ref="menuItemsEditor" v-model:items="menuItems" :resources="resources" />
+			</div>
 			<div class="row space-T">
 				<div data-cy="createContextShowInNavSwitch">
 					<NcActionCheckbox :model-value="showInNavigationDefault" @change="changeDisplayMode">
@@ -68,6 +74,8 @@ import { NcDialog, NcButton, NcIconSvgWrapper, NcActionCheckbox } from '@nextclo
 import { showError } from '@nextcloud/dialogs'
 import '@nextcloud/dialogs/style.css'
 import NcContextResource from '../../shared/components/ncContextResource/NcContextResource.vue'
+import MenuItemsEditor from '../../shared/components/ncContextResource/MenuItemsEditor.vue'
+import { areMenuItemsValid, newStartPageItem } from '../../shared/utils/menuItems.js'
 import NcIconPicker from '../../shared/components/ncIconPicker/NcIconPicker.vue'
 import svgHelper from '../../shared/components/ncIconPicker/mixins/svgHelper.js'
 import permissionBitmask from '../../shared/components/ncContextResource/mixins/permissionBitmask.js'
@@ -84,6 +92,7 @@ export default {
 		NcButton,
 		NcIconSvgWrapper,
 		NcContextResource,
+		MenuItemsEditor,
 		NcActionCheckbox,
 	},
 	mixins: [svgHelper, permissionBitmask],
@@ -106,10 +115,21 @@ export default {
 			customTitleChosen: false,
 			errorTitle: false,
 			description: '',
+			menuItems: [newStartPageItem()],
 			resources: [],
 			receivers: [],
 			showInNavigationDefault: false,
 		}
+	},
+	computed: {
+		/**
+		 * Whether every menu item can be saved, so a half-filled item does not fail the whole application.
+		 *
+		 * @return {boolean} true when no menu item has an error
+		 */
+		menuItemsValid() {
+			return areMenuItemsValid(this.menuItems)
+		},
 	},
 	watch: {
 		title() {
@@ -128,7 +148,7 @@ export default {
 		await this.setIcon(this.randomIcon())
 	},
 	methods: {
-		...mapActions(useTablesStore, ['insertNewContext']),
+		...mapActions(useTablesStore, ['insertNewContext', 'saveMenu']),
 		titleChangedManually() {
 			this.customTitleChosen = true
 		},
@@ -141,6 +161,11 @@ export default {
 			this.$emit('close')
 		},
 		async submit() {
+			// Show every menu error now, and never send a menu the server would refuse
+			this.$refs.menuItemsEditor?.touchAll()
+			if (!this.menuItemsValid) {
+				return
+			}
 			if (this.title === '') {
 				showError(t('tables', 'Cannot create new application. Title is missing.'))
 				this.errorTitle = true
@@ -182,6 +207,7 @@ export default {
 			const displayMode = this.showInNavigation ? 'NAV_ENTRY_MODE_ALL' : 'NAV_ENTRY_MODE_HIDDEN'
 			const res = await this.insertNewContext({ data, previousReceivers: [], receivers: this.receivers, displayMode: NAV_ENTRY_MODE[displayMode] })
 			if (res) {
+				await this.saveMenu({ contextId: res.id, items: this.menuItems })
 				return res.id
 			} else {
 				showError(t('tables', 'Could not create new application'))
@@ -192,6 +218,7 @@ export default {
 		},
 		reset() {
 			this.title = ''
+			this.menuItems = [newStartPageItem()]
 			this.errorTitle = false
 			this.setIcon(this.randomIcon())
 			this.customTitleChosen = false
