@@ -506,7 +506,7 @@ export const useTablesStore = defineStore('store', {
 		 */
 		async addMenuItem({ contextId, data }) {
 			try {
-				const item = (await axios.post(generateOcsUrl('/apps/tables/api/2/menu'), { contextId, ...data })).data.ocs.data
+				const item = (await axios.post(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu', { contextId }), data)).data.ocs.data
 				this.menus[contextId] = [...(this.menus[contextId] ?? []), item]
 				return item
 			} catch (e) {
