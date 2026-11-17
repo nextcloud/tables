@@ -26,7 +26,7 @@ export const useTablesStore = defineStore('store', {
 		views: [],
 		templates: [],
 		contexts: [],
-		// The menu of each application, by id, as GET /api/2/menu returns it
+		// The menu of each application, by id, as GET /api/2/contexts/{contextId}/menu returns it
 		menus: {},
 		activeViewId: null,
 		activeTableId: null,
@@ -487,7 +487,7 @@ export const useTablesStore = defineStore('store', {
 		 */
 		async loadMenu(contextId) {
 			try {
-				const menu = (await axios.get(generateOcsUrl('/apps/tables/api/2/menu'), { params: { contextId } })).data.ocs.data
+				const menu = (await axios.get(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu', { contextId }))).data.ocs.data
 				this.menus[contextId] = menu
 				return menu
 			} catch (e) {
@@ -509,19 +509,19 @@ export const useTablesStore = defineStore('store', {
 		async saveMenu({ contextId, items }) {
 			try {
 				const context = (await axios.get(generateOcsUrl('/apps/tables/api/2/contexts/' + contextId))).data.ocs.data
-				const stored = (await axios.get(generateOcsUrl('/apps/tables/api/2/menu'), { params: { contextId } })).data.ocs.data
+				const stored = (await axios.get(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu', { contextId }))).data.ocs.data
 				const changes = menuChanges(stored, items, context.nodes)
 				for (const id of changes.deletes) {
-					await axios.delete(generateOcsUrl('/apps/tables/api/2/menu/{id}', { id }))
+					await axios.delete(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu/{id}', { contextId, id }))
 				}
 				for (const { id, data } of changes.updates) {
-					await axios.patch(generateOcsUrl('/apps/tables/api/2/menu/{id}', { id }), data)
+					await axios.patch(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu/{id}', { contextId, id }), data)
 				}
 				const idsByKey = {}
 				for (const { key, data } of changes.creates) {
-					idsByKey[key] = (await axios.post(generateOcsUrl('/apps/tables/api/2/menu'), { contextId, ...data })).data.ocs.data.id
+					idsByKey[key] = (await axios.post(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu', { contextId }), data)).data.ocs.data.id
 				}
-				this.menus[contextId] = (await axios.put(generateOcsUrl('/apps/tables/api/2/menu/order'), { contextId, items: changes.order(idsByKey) })).data.ocs.data
+				this.menus[contextId] = (await axios.put(generateOcsUrl('/apps/tables/api/2/contexts/{contextId}/menu/order', { contextId }), { items: changes.order(idsByKey) })).data.ocs.data
 				return true
 			} catch (e) {
 				displayError(e, t('tables', 'Could not save the menu of the application.'))

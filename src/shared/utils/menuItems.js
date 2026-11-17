@@ -36,7 +36,7 @@ export function newStartPageItem() {
 /**
  * The stored menu of an application as the editor holds it, in menu order.
  *
- * @param {Array} menu the items as GET /api/2/menu returns them
+ * @param {Array} menu the items as GET /api/2/contexts/{contextId}/menu returns them
  * @param {object} context the application, for the tables and views behind its node relations
  * @return {Array} the editable list
  */
