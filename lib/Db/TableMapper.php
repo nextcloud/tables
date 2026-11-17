@@ -7,6 +7,7 @@
 
 namespace OCA\Tables\Db;
 
+use OCA\Tables\AppInfo\Application;
 use OCA\Tables\Helper\UserHelper;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
@@ -65,6 +66,81 @@ class TableMapper extends QBMapper {
 			->from($this->table)
 			->where($qb->expr()->eq('uuid', $qb->createNamedParameter($uuid, IQueryBuilder::PARAM_STR)));
 		return $this->findEntity($qb);
+	}
+
+	/**
+	 * @throws DoesNotExistException
+	 * @throws Exception
+	 * @throws MultipleObjectsReturnedException
+	 */
+	public function findForUpdate(int $id): Table {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->table)
+			->where($qb->expr()->eq('id', $qb->createNamedParameter($id, IQueryBuilder::PARAM_INT)));
+		if ($this->db->getDatabaseProvider() !== IDBConnection::PLATFORM_SQLITE) {
+			$qb->forUpdate();
+		}
+		$table = $this->findEntity($qb);
+		$this->cache[(string)$id] = $table;
+		return $table;
+	}
+
+	/**
+	 * @return Table[]
+	 * @throws Exception
+	 */
+	public function findAllByTeamId(string $teamId, ?string $ownerUserId = null): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('*')
+			->from($this->table)
+			->where($qb->expr()->eq('team_id', $qb->createNamedParameter($teamId, IQueryBuilder::PARAM_STR)));
+		if ($ownerUserId !== null) {
+			$qb->andWhere($qb->expr()->eq('ownership', $qb->createNamedParameter($ownerUserId, IQueryBuilder::PARAM_STR)));
+		}
+		return $this->findEntities($qb);
+	}
+
+	/**
+	 * @return string[]
+	 * @throws Exception
+	 */
+	public function findTeamIdsByOwner(string $ownerUserId): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('team_id')
+			->from($this->table)
+			->where($qb->expr()->eq('ownership', $qb->createNamedParameter($ownerUserId, IQueryBuilder::PARAM_STR)))
+			->andWhere($qb->expr()->isNotNull('team_id'));
+		$result = $qb->executeQuery();
+		$teamIds = $result->fetchFirstColumn();
+		$result->closeCursor();
+		return $teamIds;
+	}
+
+	/**
+	 * @param string[] $userIds
+	 * @return string[]
+	 * @throws Exception
+	 */
+	public function findTeamTableOwners(array $userIds): array {
+		if ($userIds === []) {
+			return [];
+		}
+
+		$qb = $this->db->getQueryBuilder();
+		$qb->selectDistinct('ownership')
+			->from($this->table)
+			->where($qb->expr()->in('ownership', $qb->createParameter('owners')))
+			->andWhere($qb->expr()->isNotNull('team_id'));
+
+		$owners = [];
+		foreach (array_chunk(array_unique($userIds), Application::MAX_IN_PARAMETERS) as $chunk) {
+			$qb->setParameter('owners', $chunk, IQueryBuilder::PARAM_STR_ARRAY);
+			$result = $qb->executeQuery();
+			$owners[] = $result->fetchFirstColumn();
+			$result->closeCursor();
+		}
+		return array_merge(...$owners);
 	}
 
 	/**
