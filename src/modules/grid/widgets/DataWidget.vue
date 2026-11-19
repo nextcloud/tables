@@ -272,6 +272,12 @@ export default {
 		font-size: revert;
 	}
 
+	// The title bar of the table lines up with the widget instead of the page
+	:deep(.row.first-row) {
+		margin-inline-start: 0;
+		padding-inline-start: 20px;
+	}
+
 	// The sticky parts of the table leave room for the title of the table or view
 	&--untitled {
 		:deep(.options.row) {
