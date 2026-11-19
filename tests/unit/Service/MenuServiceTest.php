@@ -501,12 +501,34 @@ class MenuServiceTest extends DatabaseTestCase {
 	 */
 	public function testAnImportSkipsTheItemsItCannotUseWithTheReason(array $exported, string $reason): void {
 		[$contextId] = $this->createApplication();
+		$before = $this->menuService->findAll($contextId, self::OWNER);
 
 		$skipped = $this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => null);
 
 		$this->assertCount(1, $skipped);
 		$this->assertStringContainsString($reason, $skipped[0]['reason']);
-		$this->assertCount(count($exported) - 1, $this->menuService->findAll($contextId, self::OWNER));
+		$this->assertCount(count($exported) === 1 ? count($before) : count($exported) - 1, $this->menuService->findAll($contextId, self::OWNER));
+	}
+
+	public static function menusWithoutAUsableItem(): array {
+		return [
+			'an empty menu' => [[], 0],
+			'only unusable items' => [[['target' => ['url' => 'ftp://nextcloud.com']], ['title' => 'Elsewhere', 'target' => ['table' => self::OTHER_TABLE_UUID]]], 2],
+		];
+	}
+
+	/**
+	 * @dataProvider menusWithoutAUsableItem
+	 */
+	public function testAnImportThatKeepsNoItemLeavesTheMenuAsItIs(array $exported, int $skippedCount): void {
+		[$contextId, , $pageId] = $this->createApplication();
+		$this->menuService->create($contextId, null, null, null, ['pageId' => $pageId], self::OWNER);
+		$before = $this->menuService->findAll($contextId, self::OWNER);
+
+		$skipped = $this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => null);
+
+		$this->assertCount($skippedCount, $skipped);
+		$this->assertSame($before, $this->menuService->findAll($contextId, self::OWNER));
 	}
 
 	public function testAnImportedItemMovesToTheTopWhenItsGroupDidNotComeFirst(): void {
