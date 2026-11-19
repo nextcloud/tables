@@ -368,7 +368,6 @@ class ContextService {
 				throw new NotFoundError('Application ' . $context->getId() . ' does not exist');
 			}
 			$this->shareService->deleteAllForContext($context);
-			$this->menuItemMapper->deleteByContextId($context->getId());
 			$this->contextNodeRelMapper->deleteAllByContextId($context->getId());
 			$pageIds = $this->pageMapper->getPageIdsForContext($context->getId());
 			$this->widgetService->deleteByPageIds($pageIds);
@@ -376,6 +375,7 @@ class ContextService {
 				$this->pageContentMapper->deleteByPageId($pageId);
 				$this->pageMapper->deleteByPageId($pageId);
 			}
+			$this->menuItemMapper->deleteByContextId($context->getId());
 			$this->contextMapper->delete($context);
 		}, $this->dbc);
 		$this->auditLogService->log(Operation::ContextDeleted, 'Tables application with ID %s was deleted', [
@@ -390,8 +390,8 @@ class ContextService {
 			$nodeRelIds = $this->contextNodeRelMapper->getRelIdsForNode($nodeId, $nodeType);
 			$this->atomic(function () use ($nodeRelIds): void {
 				$this->widgetService->deleteSourcesByNodeRelIds($nodeRelIds);
-				$this->menuItemMapper->deleteByNodeRelIds($nodeRelIds);
 				$this->pageContentMapper->deleteByNodeRelIds($nodeRelIds);
+				$this->menuItemMapper->deleteByNodeRelIds($nodeRelIds);
 				$this->contextNodeRelMapper->deleteByNodeRelIds($nodeRelIds);
 			}, $this->dbc);
 		} catch (Exception $e) {
@@ -487,7 +487,7 @@ class ContextService {
 	 */
 	public function removeNodeFromContextAndPages(int $nodeRelationId): array {
 		return $this->atomic(function () use ($nodeRelationId): array {
-			// the order of deleteNodeRel(): sources, contents, relation
+			// the order of deleteNodeRel(): widget sources, page contents, menu items, relation
 			$this->widgetService->deleteSourcesByNodeRelIds([$nodeRelationId]);
 			$contents = $this->pageContentMapper->findByNodeRelation($nodeRelationId);
 			$this->pageContentMapper->deleteByNodeRelIds([$nodeRelationId]);
