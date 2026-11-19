@@ -74,4 +74,13 @@ describe('ContextPageForm', () => {
 			expect(wrapper.emitted('submit')).to.equal(undefined)
 		})
 	})
+
+	it('marks a wrong technical name as invalid', () => {
+		mountForm()
+
+		cy.get('[data-cy="contextPageTechnicalName"]').type('Bad Name')
+		cy.get('[data-cy="contextPageTechnicalName"]').should('have.attr', 'aria-invalid', 'true')
+		cy.get('[data-cy="contextPageTechnicalName"]').clear().type('good_name')
+		cy.get('[data-cy="contextPageTechnicalName"]').should('not.have.attr', 'aria-invalid')
+	})
 })
