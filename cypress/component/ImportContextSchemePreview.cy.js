@@ -8,6 +8,7 @@ const MENU_SWITCH = '[data-cy="importSchemeMenu"]'
 const SKIPPED = '[data-cy="importSchemeMenuSkipped"]'
 const PAGES_SWITCH = '[data-cy="importSchemePages"]'
 const PAGES_SKIPPED = '[data-cy="importSchemePagesSkipped"]'
+const PAGES_LIST = '[data-cy="importSchemePagesList"]'
 
 const schemeMenu = [
 	{ parent: null, title: 'Reports', displayTitle: 'Reports', icon: null, description: null, target: null },
@@ -43,11 +44,12 @@ describe('Import application scheme preview', () => {
 	})
 
 	it('sends the pages of the scheme with the import', () => {
-		mountPreview(undefined, { from: [{ technicalName: 'dashboard', title: 'Old start' }], to: schemePages, skipped: [] })
+		mountPreview(undefined, { to: schemePages, summary: pageSummary, skipped: [] })
 			.then(({ wrapper }) => {
 				cy.get(PAGES_SWITCH).should('exist')
-				cy.contains('Old start').should('exist')
-				cy.contains('Overview').should('exist')
+				cy.get(PAGES_LIST).should('contain', 'Updates the start page, 0 widgets')
+					.and('contain', 'Updates Overview, 1 widget')
+					.and('contain', 'New page Reports, 3 widgets, 1 without their table or view')
 				cy.wrap(null).then(() => {
 					expect(lastPayload(wrapper).pages).to.deep.equal(schemePages)
 				})
@@ -55,7 +57,7 @@ describe('Import application scheme preview', () => {
 	})
 
 	it('leaves the pages out when the switch is turned off', () => {
-		mountPreview(undefined, { from: [], to: schemePages, skipped: [] })
+		mountPreview(undefined, { to: schemePages, summary: pageSummary, skipped: [] })
 			.then(({ wrapper }) => {
 				cy.get(PAGES_SWITCH).click({ force: true })
 				cy.wrap(null).then(() => {
@@ -64,17 +66,47 @@ describe('Import application scheme preview', () => {
 			})
 	})
 
-	it('lists the pages and widgets the import would skip', () => {
+	it('leaves out the menu items for new pages when the pages are not imported', () => {
+		const menu = [
+			{ parent: null, title: 'New report', displayTitle: 'New report', target: { page: 12 } },
+			{ parent: null, title: 'Reports', displayTitle: 'Reports', target: null },
+			{ parent: 1, title: 'Overview', displayTitle: 'Overview', target: { pageId: 302 } },
+		]
+		mountPreview({ from: [], to: menu, skipped: [] }, { to: schemePages, summary: pageSummary, skipped: [] })
+			.then(({ wrapper }) => {
+				cy.get(PAGES_SWITCH).click({ force: true })
+				cy.get(SKIPPED).should('contain', 'New report: its page is not imported')
+				cy.wrap(null).then(() => {
+					expect(lastPayload(wrapper).menu).to.deep.equal([
+						{ parent: null, title: 'Reports', displayTitle: 'Reports', target: null },
+						{ parent: 0, title: 'Overview', displayTitle: 'Overview', target: { pageId: 302 } },
+					])
+				})
+			})
+	})
+
+	it('lists the pages and widgets the import would skip, with the reason', () => {
 		mountPreview(undefined, {
-			from: [],
 			to: [],
+			summary: [],
 			skipped: [
-				{ pageIndex: 0, page: 'Overview', widgetIndex: 2, widget: 'Elsewhere', reason: 'its table is not here or cannot be managed by the user' },
+				{ pageIndex: 0, page: 'Overview', widgetIndex: 2, widget: 'Elsewhere', reason: 'Unknown widget type "chart"' },
 				{ pageIndex: 1, page: 'Second start', widgetIndex: null, widget: null, reason: 'an application has one start page' },
 			],
 		})
 
-		cy.get(PAGES_SKIPPED).should('contain', 'Overview: Elsewhere').and('contain', 'Second start')
+		cy.get(PAGES_SKIPPED).should('contain', 'Overview: Elsewhere: Unknown widget type "chart"').and('contain', 'Second start: an application has one start page')
+	})
+
+	it('shows titles with an ampersand or angle brackets as typed', () => {
+		mountPreview(undefined, {
+			to: [],
+			summary: [{ action: 'add', pageType: 'grid', title: 'R&D overview', currentTitle: null, technicalName: 'rd', widgetCount: 0, unlinkedWidgetCount: 0 }],
+			skipped: [{ pageIndex: 1, page: 'Sales & Marketing <Q1>', widgetIndex: 0, widget: 'A & B', reason: 'its type is not startpage or grid' }],
+		})
+
+		cy.get(PAGES_LIST).should('contain', 'New page R&D overview')
+		cy.get(PAGES_SKIPPED).should('contain', 'Sales & Marketing <Q1>: A & B')
 	})
 
 	it('has no menu section for a preview without a menu', () => {
@@ -92,6 +124,12 @@ describe('Import application scheme preview', () => {
 
 const schemePages = [
 	{ page_type: 'grid', technical_name: 'overview', title: 'Overview', widgets: [{ type: 'data', title: 'Tasks', source: { targetType: 'table', targetUuid: 'table-uuid' } }] },
+]
+
+const pageSummary = [
+	{ action: 'update', pageType: 'startpage', title: null, currentTitle: null, technicalName: 'dashboard', widgetCount: 0, unlinkedWidgetCount: 0 },
+	{ action: 'update', pageType: 'grid', title: 'Overview', currentTitle: 'Overview', technicalName: 'overview', widgetCount: 1, unlinkedWidgetCount: 0 },
+	{ action: 'add', pageType: 'grid', title: 'Reports', currentTitle: null, technicalName: 'reports', widgetCount: 3, unlinkedWidgetCount: 1 },
 ]
 
 /**

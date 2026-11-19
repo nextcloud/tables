@@ -199,17 +199,17 @@
 						<li class="preview-card__meta-title">
 							{{ t('tables', 'To') }}:
 						</li>
-						<li v-for="(item, index) in previewData.menu.to" :key="index">
+						<li v-for="(item, index) in menuToImport" :key="index">
 							{{ item.displayTitle ?? item.title }}
 						</li>
 					</ul>
 				</div>
-				<ul v-if="importMenu && previewData.menu.skipped.length > 0" class="preview-card__meta" data-cy="importSchemeMenuSkipped">
+				<ul v-if="importMenu && menuSkipped.length > 0" class="preview-card__meta" data-cy="importSchemeMenuSkipped">
 					<li class="preview-card__meta-title">
 						{{ t('tables', 'Skipped, not available here') }}:
 					</li>
-					<li v-for="item in previewData.menu.skipped" :key="item.index">
-						{{ item.title }}
+					<li v-for="(item, index) in menuSkipped" :key="index">
+						{{ item.label }}
 					</li>
 				</ul>
 			</div>
@@ -221,24 +221,11 @@
 				<NcCheckboxRadioSwitch v-model="importPages" class="preview-option__label" type="switch" data-cy="importSchemePages">
 					{{ t('tables', 'Pages') }}
 				</NcCheckboxRadioSwitch>
-				<div v-if="importPages" class="preview-card__meta preview-card__meta--compare">
-					<ul class="preview-card__meta--before">
-						<li class="preview-card__meta-title">
-							{{ t('tables', 'From') }}:
-						</li>
-						<li v-for="(page, index) in previewData.pages.from" :key="index">
-							{{ page.title || page.technicalName }}
-						</li>
-					</ul>
-					<ul class="preview-card__meta--after">
-						<li class="preview-card__meta-title">
-							{{ t('tables', 'To') }}:
-						</li>
-						<li v-for="(page, index) in previewData.pages.to" :key="index">
-							{{ page.title || page.technical_name || page.technicalName }}
-						</li>
-					</ul>
-				</div>
+				<ul v-if="importPages" class="preview-card__meta" data-cy="importSchemePagesList">
+					<li v-for="(page, index) in previewData.pages.summary" :key="index">
+						{{ pageLabel(page) }}
+					</li>
+				</ul>
 				<ul v-if="importPages && previewData.pages.skipped.length > 0" class="preview-card__meta" data-cy="importSchemePagesSkipped">
 					<li class="preview-card__meta-title">
 						{{ t('tables', 'Skipped, not available here') }}:
@@ -253,7 +240,7 @@
 </template>
 
 <script>
-import { translate as t } from '@nextcloud/l10n'
+import { translate as t, translatePlural as n } from '@nextcloud/l10n'
 import { NcCheckboxRadioSwitch } from '@nextcloud/vue'
 import ImportTableSchemePreview from './ImportTableSchemePreview.vue'
 import svgHelper from '../../shared/components/ncIconPicker/mixins/svgHelper.js';
@@ -315,6 +302,49 @@ export default {
 			removeViewsConfig: [],
 			modifyViewsConfig: [],
 		}
+	},
+
+	computed: {
+		/**
+		 * The menu the import saves. An item for a page the import adds points at it by
+		 * `{ page }`, so without the pages it is left out, and the groups of the other
+		 * items are named by their new position.
+		 *
+		 * @return {Array<object>}
+		 */
+		menuToImport() {
+			const items = this.previewData.menu?.to ?? []
+			if (this.importPages || !this.previewData.pages) {
+				return items
+			}
+			const positions = new Map()
+			const kept = []
+			items.forEach((item, index) => {
+				if (item.target?.page === undefined) {
+					positions.set(index, kept.length)
+					kept.push(item)
+				}
+			})
+			return kept.map(item => (item.parent === null || item.parent === undefined ? item : { ...item, parent: positions.get(item.parent) ?? null }))
+		},
+
+		/**
+		 * @return {Array<{label: string}>} the menu items the import skips, with the reason
+		 */
+		menuSkipped() {
+			const raw = { escape: false, sanitize: false }
+			const skipped = (this.previewData.menu?.skipped ?? []).map(item => ({
+				label: t('tables', '{item}: {reason}', { item: item.title || t('tables', 'Untitled item'), reason: item.reason }, undefined, raw),
+			}))
+			if (this.importPages || !this.previewData.pages) {
+				return skipped
+			}
+			return skipped.concat((this.previewData.menu?.to ?? [])
+				.filter(item => item.target?.page !== undefined)
+				.map(item => ({
+					label: t('tables', '{item}: its page is not imported', { item: item.displayTitle ?? item.title ?? t('tables', 'Untitled item') }, undefined, raw),
+				})))
+		},
 	},
 
 	watch: {
@@ -393,15 +423,38 @@ export default {
 		},
 
 		/**
+		 * @param {object} page a page of the import as the preview sums it up
+		 * @return {string} whether the page is new or which page it updates, with its widgets
+		 */
+		pageLabel(page) {
+			// Vue escapes the text, so the titles are interpolated as they are
+			const raw = { escape: false, sanitize: false }
+			let label
+			if (page.pageType === 'startpage') {
+				label = t('tables', 'Updates the start page')
+			} else if (page.action === 'update') {
+				label = t('tables', 'Updates {page}', { page: page.currentTitle || page.technicalName }, undefined, raw)
+			} else {
+				label = t('tables', 'New page {page}', { page: page.title || page.technicalName || t('tables', 'Untitled page') }, undefined, raw)
+			}
+			const widgets = n('tables', '%n widget', '%n widgets', page.widgetCount)
+			if (page.unlinkedWidgetCount > 0) {
+				return t('tables', '{page}, {widgets}, {unlinked} without their table or view', { page: label, widgets, unlinked: page.unlinkedWidgetCount }, undefined, raw)
+			}
+			return t('tables', '{page}, {widgets}', { page: label, widgets }, undefined, raw)
+		},
+
+		/**
 		 * @param {object} item a skipped page, or a skipped widget of a page
-		 * @return {string} the page, and the widget when it is one
+		 * @return {string} the page, the widget when it is one, and why it is skipped
 		 */
 		skippedPageLabel(item) {
+			const raw = { escape: false, sanitize: false }
 			const page = item.page || t('tables', 'Untitled page')
 			if (item.widgetIndex === null) {
-				return page
+				return t('tables', '{page}: {reason}', { page, reason: item.reason }, undefined, raw)
 			}
-			return t('tables', '{page}: {widget}', { page, widget: item.widget || t('tables', 'Untitled widget') }, undefined, { escape: false })
+			return t('tables', '{page}: {widget}: {reason}', { page, widget: item.widget || t('tables', 'Untitled widget'), reason: item.reason }, undefined, raw)
 		},
 
 		getShortDescription(description) {
@@ -429,7 +482,7 @@ export default {
 			}
 			// without a menu the import leaves the menu of the application as it is
 			if (this.importMenu && this.previewData.menu) {
-				payload.menu = this.previewData.menu.to
+				payload.menu = this.menuToImport
 			}
 			// without pages the import leaves the pages of the application as they are
 			if (this.importPages && this.previewData.pages) {
