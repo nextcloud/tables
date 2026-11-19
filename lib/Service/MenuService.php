@@ -91,16 +91,8 @@ class MenuService {
 				throw new BadRequestError('A menu holds at most ' . MenuItem::MAX_ITEMS_PER_APPLICATION . ' items.');
 			}
 
-			$item = new MenuItem();
-			$item->setContextId($contextId);
+			$item = $this->newItem($context, $this->validateTitle($title), $this->validateIcon($icon), $this->validateDescription($description), $target === null ? null : $this->validateTarget($target, $context));
 			$item->setOrder($items === [] ? 0 : max(array_map(static fn (MenuItem $item): int => $item->getOrder(), $items)) + 1);
-			$item->setTitle($this->validateTitle($title));
-			$item->setIcon($this->validateIcon($icon));
-			$item->setDescription($this->validateDescription($description));
-			if ($target !== null) {
-				$item->setTarget($this->validateTarget($target, $context));
-			}
-			$this->assertValid($item);
 
 			return $this->serializeOne($context, $this->menuItemMapper->insert($item));
 		}, $this->dbc);
@@ -337,15 +329,8 @@ class MenuService {
 				if (!is_array($entry)) {
 					throw new BadRequestError('It is not an object.');
 				}
-				$item = new MenuItem();
-				$item->setContextId($context->getId());
-				$item->setTitle($this->validateTitle(self::importedText($entry, 'title')));
-				$item->setIcon($this->validateIcon(self::importedText($entry, 'icon')));
-				$item->setDescription($this->validateDescription(self::importedText($entry, 'description')));
-				if (($entry['target'] ?? null) !== null) {
-					$item->setTarget($this->importedTarget($entry['target'], $context, $pageIdOf, $nodeRelIdOf));
-				}
-				$this->assertValid($item);
+				$target = ($entry['target'] ?? null) === null ? null : $this->importedTarget($entry['target'], $context, $pageIdOf, $nodeRelIdOf);
+				$item = $this->newItem($context, $this->validateTitle(self::importedText($entry, 'title')), $this->validateIcon(self::importedText($entry, 'icon')), $this->validateDescription(self::importedText($entry, 'description')), $target);
 			} catch (BadRequestError $e) {
 				$skipped[] = ['index' => $index, 'title' => is_array($entry) ? self::importedTitle($entry) : null, 'reason' => $e->getMessage()];
 				continue;
@@ -444,6 +429,10 @@ class MenuService {
 	}
 
 	/**
+	 * The target of an exported item as the API takes it. `{page}`, `{table}` and `{view}`
+	 * are translated by the resolvers, which give pages and node relations of the
+	 * application; `{url}` and `{pageId}` are checked like the API checks a target.
+	 *
 	 * @param \Closure(int): ?int $pageIdOf
 	 * @param \Closure(string, string): ?int $nodeRelIdOf
 	 * @return array{pageId: int}|array{nodeRelId: int}|array{url: string}
@@ -453,17 +442,14 @@ class MenuService {
 		if (is_array($target) && count($target) === 1) {
 			$kind = (string)array_key_first($target);
 			$value = $target[$kind];
-			if ($kind === 'url' && is_string($value)) {
-				return ['url' => $this->validateUrl($value)];
-			}
 			if ($kind === 'page' && is_int($value)) {
 				return ['pageId' => $pageIdOf($value) ?? throw new BadRequestError('The application has no page ' . $value . '.')];
 			}
-			if ($kind === 'pageId' && is_int($value)) {
-				return isset($context->getPages()[$value]) ? ['pageId' => $value] : throw new BadRequestError('The application has no page ' . $value . '.');
-			}
 			if (($kind === 'table' || $kind === 'view') && is_string($value)) {
 				return ['nodeRelId' => $nodeRelIdOf($kind, $value) ?? throw new BadRequestError('Its ' . $kind . ' ' . $value . ' is not part of the application.')];
+			}
+			if ($kind === 'url' || $kind === 'pageId') {
+				return $this->validateTarget($target, $context);
 			}
 		}
 		throw new BadRequestError('Its target is not {page}, {table}, {view} or {url}.');
@@ -656,6 +642,25 @@ class MenuService {
 			throw new BadRequestError('A link is an http or https address of at most ' . MenuItem::URL_MAX_LENGTH . ' characters.');
 		}
 		return $url;
+	}
+
+	/**
+	 * A new item of the application, checked like every item.
+	 *
+	 * @param array{pageId: int}|array{nodeRelId: int}|array{url: string}|null $target
+	 * @throws BadRequestError
+	 */
+	private function newItem(Context $context, ?string $title, ?string $icon, ?string $description, ?array $target): MenuItem {
+		$item = new MenuItem();
+		$item->setContextId($context->getId());
+		$item->setTitle($title);
+		$item->setIcon($icon);
+		$item->setDescription($description);
+		if ($target !== null) {
+			$item->setTarget($target);
+		}
+		$this->assertValid($item);
+		return $item;
 	}
 
 	/**
