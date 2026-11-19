@@ -75,6 +75,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->menuItemMapper = new MenuItemMapper($this->connectionAdapter);
 		$this->permissionsService = $this->createMock(PermissionsService::class);
 		$this->permissionsService->method('canManageNodeById')->willReturn(true);
+		$this->permissionsService->method('canManageTable')->willReturn(true);
 		$this->permissionsService->method('canManageContext')->willReturnCallback(fn (): bool => $this->canManage);
 		$tableMapper = $this->createMock(TableMapper::class);
 		$tableMapper->method('findIdToTitleMap')->willReturnCallback(static fn (array $ids): array => in_array(self::TABLE, $ids, true) ? [self::TABLE => 'Projects'] : []);
@@ -86,6 +87,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$otherTable->id = self::OTHER_TABLE;
 		$otherTable->setUuid(self::OTHER_TABLE_UUID);
 		$tableMapper->method('findByUuid')->willReturnCallback(static fn (string $uuid): Table => [self::TABLE_UUID => $table, self::OTHER_TABLE_UUID => $otherTable][$uuid] ?? throw new DoesNotExistException('No table'));
+		$tableMapper->method('findAllByUuids')->willReturnCallback(static fn (array $uuids): array => array_values(array_intersect_key([self::TABLE_UUID => $table, self::OTHER_TABLE_UUID => $otherTable], array_flip($uuids))));
 		$this->menuService = new MenuService($contextMapper, $this->menuItemMapper, $this->permissionsService, $tableMapper, $this->createMock(ViewMapper::class), $this->connectionAdapter);
 
 		$this->contextService = new ContextService(
