@@ -531,6 +531,7 @@ class MenuServiceTest extends DatabaseTestCase {
 			['id' => 11, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'home'],
 			['id' => 12, 'page_type' => Page::TYPE_GRID, 'technical_name' => $name],
 			['id' => 13, 'page_type' => Page::TYPE_GRID, 'technical_name' => 'somewhere_else'],
+			['id' => 14, 'page_type' => Page::TYPE_GRID, 'technical_name' => $context->getPages()[$startPageId]['technical_name']],
 			['page_type' => Page::TYPE_GRID, 'technical_name' => $name],
 			'not a page',
 		]));
