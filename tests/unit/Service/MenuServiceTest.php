@@ -350,15 +350,15 @@ class MenuServiceTest extends DatabaseTestCase {
 		$imported = $this->contextService->create('Imported', 'tables', '', [['id' => self::TABLE, 'type' => Application::NODE_TYPE_TABLE]], self::OWNER, Application::OWNER_TYPE_USER);
 		$this->contextIds[] = $imported->getId();
 		$importedContext = $this->contextService->findById($imported->getId(), self::OWNER);
-		$pageIds = $this->menuService->schemePageIds($importedContext, $this->contextService->findById($contextId, self::OWNER)->getPages());
-		$menu = $this->menuService->withLocalPages($exported, $pageIds);
+		$importedStartPageId = (int)array_key_first(array_filter($importedContext->getPages(), static fn (array $page): bool => $page['page_type'] === Page::TYPE_STARTPAGE));
+		$menu = $this->menuService->withLocalPages($exported, [$startPageId => $importedStartPageId]);
 		$this->contextService->importScheme($imported->getId(), 'Imported', 'tables', '', [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]], ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu);
 
 		$shape = static fn (array $items): array => array_map(static fn (array $item): array => [$item['displayTitle'], $item['parent'], $item['target'], $item['icon']], $items);
 		$expected = $shape($exported);
 		unset($expected[4]);
 		$expected[0][0] = 'Imported';
-		$expected[0][2] = ['page' => $pageIds[$startPageId]];
+		$expected[0][2] = ['page' => $importedStartPageId];
 		$this->assertSame(array_values($expected), $shape($this->menuService->export($this->contextService->findById($imported->getId(), self::OWNER))));
 		$this->assertSame([$startPageId, 1], [$exported[0]['target']['page'], $exported[2]['parent']]);
 	}
@@ -413,12 +413,12 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->menuService->create($contextId, null, null, null, ['pageId' => $pageId], self::OWNER);
 		$context = $this->contextService->findById($contextId, self::OWNER);
 		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
-		$scheme = ['pages' => $this->contextService->getPagesWithWidgets($context), 'menu' => $this->menuService->export($context)];
+		$scheme = ['menu' => $this->menuService->export($context)];
 		foreach ($this->menuService->findAll($contextId, self::OWNER) as $item) {
 			$this->menuService->delete($contextId, $item['id'], self::OWNER);
 		}
 
-		$preview = $this->menuService->previewSchemeImport($this->contextService->findById($contextId, self::OWNER), $scheme['menu'], $scheme['pages'], $nodes);
+		$preview = $this->menuService->previewSchemeImport($this->contextService->findById($contextId, self::OWNER), $scheme['menu'], [$startPageId => $startPageId, $pageId => $pageId], [Application::NODE_TYPE_TABLE . ':' . self::TABLE_UUID => self::TABLE]);
 		$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $preview['to']);
 
 		$this->assertSame([[], ['pageId' => $startPageId], ['nodeRelId' => $nodeRelId], ['pageId' => $pageId]], [$preview['skipped'], ...array_column($this->menuService->findAll($contextId, self::OWNER), 'target')]);
@@ -441,20 +441,6 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->assertCount(1, $gridPages);
 		$this->assertNotSame($context->getPages()[$pageId]['technical_name'], reset($gridPages)['technical_name']);
 		$this->assertSame(['pageId' => (int)array_key_first($gridPages)], $this->menuService->findAll($moved->getId(), self::OWNER)[1]['target']);
-	}
-
-	public function testSchemePagesAreMatchedByStartPageAndTechnicalName(): void {
-		[$contextId, $startPageId, $pageId] = $this->createApplication();
-		$context = $this->contextService->findById($contextId, self::OWNER);
-		$name = $context->getPages()[$pageId]['technical_name'];
-
-		$this->assertSame([11 => $startPageId, 12 => $pageId], $this->menuService->schemePageIds($context, [
-			['id' => 11, 'page_type' => Page::TYPE_STARTPAGE, 'technical_name' => 'home'],
-			['id' => 12, 'page_type' => Page::TYPE_GRID, 'technical_name' => $name],
-			['id' => 13, 'page_type' => Page::TYPE_GRID, 'technical_name' => 'somewhere_else'],
-			['page_type' => Page::TYPE_GRID, 'technical_name' => $name],
-			'not a page',
-		]));
 	}
 
 	public static function unusableItems(): array {
