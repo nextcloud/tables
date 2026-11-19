@@ -215,6 +215,11 @@ export default {
 		},
 	},
 
+	created() {
+		// Counts the page loads, so a load that a newer one overtook leaves the page alone
+		this.pageRequest = 0
+	},
+
 	async mounted() {
 		emit('toggle-navigation', {
 			open: false,
@@ -234,6 +239,7 @@ export default {
 				return
 			}
 
+			// A reload asked for while one runs follows it, so it sees the latest application
 			if (this.isReloading) {
 				this.reloadPending = true
 				return
@@ -361,21 +367,29 @@ export default {
 			if (this.activePage?.id !== pageId) {
 				this.activePage = null
 			}
+			const request = ++this.pageRequest
 			try {
 				const page = await this.loadContextPage({ contextId: this.activeContextId, pageId })
-				if (pageId === this.activePageId) {
+				if (request === this.pageRequest && pageId === this.activePageId) {
 					this.activePage = page
 				}
 			} catch (e) {
+				if (request !== this.pageRequest) {
+					return
+				}
 				if (e?.response?.status !== 404) {
 					displayError(e, t('tables', 'Could not load the page.'))
-				} else if (pageId === this.activePageId) {
+				} else {
 					this.activePage = null
 				}
 			} finally {
-				this.pageLoading = false
+				if (request === this.pageRequest) {
+					this.pageLoading = false
+				}
 			}
-			await this.loadApplicationNodes()
+			if (request === this.pageRequest) {
+				await this.loadApplicationNodes()
+			}
 		},
 		/**
 		 * Puts the tables and views of the application in the store, without their rows.
