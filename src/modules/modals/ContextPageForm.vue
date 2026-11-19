@@ -20,6 +20,7 @@
 				:label="t('tables', 'Technical name')"
 				:maxlength="200"
 				:error="technicalNameError !== null"
+				:aria-invalid="technicalNameError !== null ? 'true' : undefined"
 				:helper-text="technicalNameError ?? t('tables', 'Used by imports and links to this page. Leave empty to get one automatically.')"
 				data-cy="contextPageTechnicalName" />
 			<NcTextArea v-model="description"
