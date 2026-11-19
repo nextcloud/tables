@@ -426,6 +426,41 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$this->assertSame(5, $this->mapper->countRowsForView($view, 'test_user'), 'View without filters should count all table rows');
 	}
 
+	/**
+	 * @dataProvider filterDataProvider
+	 */
+	public function testIsRowInViewPresentMatchesFilteredRows($filter, array $expectedNameOrder, string $description): void {
+		$this->setupRealColumnMapper(self::$testTableId);
+
+		$convertedFilter = $this->buildConvertedFilter($filter);
+
+		$view = new View();
+		$view->setTableId(self::$testTableId);
+		$view->setFilterArray($convertedFilter);
+
+		$allRowIds = array_map(fn ($row) => $row->getId(), $this->mapper->findAll(self::$testColumnIds, self::$testTableId, null, null, null, null, 'test_user'));
+		$filteredRowIds = array_map(fn ($row) => $row->getId(), $this->mapper->findAll(self::$testColumnIds, self::$testTableId, null, null, $convertedFilter, null, 'test_user'));
+
+		foreach ($allRowIds as $rowId) {
+			$this->assertSame(
+				in_array($rowId, $filteredRowIds, true),
+				$this->mapper->isRowInViewPresent($rowId, $view, 'test_user'),
+				"Row $rowId presence should match findAll for: $description"
+			);
+		}
+	}
+
+	public function testIsRowInViewPresentIsFalseForARowOfAnotherTable(): void {
+		$this->setupRealColumnMapper(self::$testTableId);
+
+		$rows = $this->mapper->findAll(self::$testColumnIds, self::$testTableId, null, null, null, null, 'test_user');
+		$view = new View();
+		$view->setTableId(self::$testTableId + 1000);
+		$view->setFilterArray([]);
+
+		$this->assertFalse($this->mapper->isRowInViewPresent($rows[0]->getId(), $view, 'test_user'));
+	}
+
 	public function testCountRowsForTables(): void {
 		$this->assertSame([], $this->mapper->countRowsForTables([]), 'Empty input should return an empty map');
 

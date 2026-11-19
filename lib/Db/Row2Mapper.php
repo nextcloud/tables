@@ -768,7 +768,28 @@ class Row2Mapper {
 	 * @throws InternalError
 	 */
 	public function isRowInViewPresent(int $rowId, View $view, string $userId): bool {
-		return in_array($rowId, $this->getWantedRowIds($userId, $view->getTableId(), $view->getFilterArray()));
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('sleeves.id')
+			->from('tables_row_sleeves', 'sleeves')
+			->where($qb->expr()->eq('sleeves.id', $qb->createNamedParameter($rowId, IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->eq('table_id', $qb->createNamedParameter($view->getTableId(), IQueryBuilder::PARAM_INT)))
+			->setMaxResults(1);
+
+		$filter = $view->getFilterArray();
+		if ($filter) {
+			$this->addFilterToQuery($qb, $filter, $userId);
+		}
+
+		try {
+			$result = $this->db->executeQuery($qb->getSQL(), $qb->getParameters(), $qb->getParameterTypes());
+			$found = $result->fetchOne() !== false;
+			$result->closeCursor();
+		} catch (Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+
+		return $found;
 	}
 
 	/**
