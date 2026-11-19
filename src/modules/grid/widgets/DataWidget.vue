@@ -58,6 +58,7 @@ import CustomView from '../../main/sections/View.vue'
 import { useTablesStore } from '../../../store/store.js'
 import { useDataStore } from '../../../store/data.js'
 import exportTableMixin from '../../../shared/components/ncTable/mixins/exportTableMixin.js'
+import { presetViewSetting } from '../../../shared/utils/viewSetting.js'
 
 /**
  * Shows the rows of one table or view of the application on a grid page, with the
@@ -101,6 +102,8 @@ export default {
 			loading: false,
 			loadFailed: false,
 			viewSetting: {},
+			// The table or view the view setting was started for
+			seededFor: null,
 		}
 	},
 	computed: {
@@ -110,6 +113,9 @@ export default {
 		},
 		targetId() {
 			return this.target?.id ?? null
+		},
+		targetKey() {
+			return this.targetId ? this.target.type + '-' + this.targetId : null
 		},
 		element() {
 			if (!this.targetId || this.loadFailed) {
@@ -133,12 +139,26 @@ export default {
 				this.load()
 			},
 		},
+		// A loaded table or view starts in the sorting it is saved with. Loading it again keeps
+		// what the viewer searched, filtered and sorted; only a change of its saved sorting
+		// is taken over.
+		element() {
+			this.seedViewSetting()
+		},
+		'element.sort'(sort, previous) {
+			if (this.seededFor !== this.targetKey || JSON.stringify(sort ?? []) === JSON.stringify(previous ?? [])) {
+				return
+			}
+			const { presetSorting, ...viewSetting } = this.viewSetting
+			this.viewSetting = { ...viewSetting, ...presetViewSetting(this.element) }
+		},
 	},
 	created() {
 		// Counts the loads, so a load that a newer one overtook leaves the state alone
 		this.loadRequest = 0
 	},
 	mounted() {
+		this.seedViewSetting()
 		this.load()
 	},
 	methods: {
@@ -170,10 +190,6 @@ export default {
 					await this.loadRowsFromBE({ viewId: null, tableId: this.targetId })
 					await this.loadRelationsFromBE({ tableId: this.targetId })
 				}
-				if (request === this.loadRequest) {
-					// The rows start in the sorting the table or view was saved with
-					this.viewSetting = this.element?.sort?.length ? { presetSorting: [...this.element.sort] } : {}
-				}
 			} catch {
 				// The store already reported the error
 				if (request === this.loadRequest) {
@@ -184,6 +200,16 @@ export default {
 					this.loading = false
 				}
 			}
+		},
+		/**
+		 * Starts the view setting of the shown table or view, once for each.
+		 */
+		seedViewSetting() {
+			if (!this.element || this.seededFor === this.targetKey) {
+				return
+			}
+			this.seededFor = this.targetKey
+			this.viewSetting = presetViewSetting(this.element)
 		},
 		/**
 		 * Asks the app to open the create column dialog for the shown table or view.
