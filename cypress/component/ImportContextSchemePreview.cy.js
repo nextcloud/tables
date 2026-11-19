@@ -6,6 +6,7 @@ import ImportContextSchemePreview from '../../src/modules/modals/ImportContextSc
 
 const MENU_SWITCH = '[data-cy="importSchemeMenu"]'
 const SKIPPED = '[data-cy="importSchemeMenuSkipped"]'
+const REFUSED = '[data-cy="importSchemeNodesRefused"]'
 
 const schemeMenu = [
 	{ parent: null, title: 'Reports', displayTitle: 'Reports', icon: null, description: null, target: null },
@@ -40,6 +41,32 @@ describe('Import application scheme preview', () => {
 		cy.get(SKIPPED).should('contain', 'Missing table')
 	})
 
+	it('leaves out the nodes of a new table that is switched off', () => {
+		const newTable = { uuid: 'new-table', title: 'Requests', emoji: null, description: '', columns: [], views: [{ uuid: 'new-view', title: 'Open' }] }
+		const nodes = [
+			{ node_type: 0, node_uuid: 'here', node_title: 'Projects', permissions: 1 },
+			{ node_type: 0, node_uuid: 'new-table', node_title: 'Requests', permissions: 1 },
+			{ node_type: 1, node_uuid: 'new-view', node_title: 'Open', permissions: 1 },
+		]
+		mountPreview(undefined, { nodes: { from: [], to: nodes, unresolved: [] }, addTables: [newTable] })
+			.then(({ wrapper }) => {
+				cy.wrap(null).then(() => {
+					expect(lastPayload(wrapper).nodes).to.deep.equal(nodes)
+				})
+				cy.contains('.preview-card', 'Requests').find('input').click({ force: true })
+				cy.contains('.preview-card', 'Requests').find('.preview-card__meta').should('not.exist')
+				cy.wrap(null).then(() => {
+					expect(lastPayload(wrapper).nodes).to.deep.equal([nodes[0]])
+				})
+			})
+	})
+
+	it('lists the nodes the import would refuse', () => {
+		mountPreview(undefined, { nodes: { from: [], to: [], unresolved: [{ index: 0, uuid: 'elsewhere', title: 'Somebody else\'s table', reason: 'is not a table or view that is here and can be managed by the user' }] } })
+
+		cy.get(REFUSED).should('contain', 'Somebody else\'s table')
+	})
+
 	it('has no menu section for a preview without a menu', () => {
 		mountPreview(undefined)
 			.then(({ wrapper }) => {
@@ -53,9 +80,10 @@ describe('Import application scheme preview', () => {
 
 /**
  * @param {object|undefined} menu the menu part of the preview response
+ * @param {object} preview other parts of the preview response
  * @return {Cypress.Chainable} the mount result
  */
-function mountPreview(menu) {
+function mountPreview(menu, preview = {}) {
 	return cy.mount(ImportContextSchemePreview, {
 		props: {
 			previewData: {
@@ -66,6 +94,7 @@ function mountPreview(menu) {
 				addTables: {},
 				modifyTables: {},
 				...(menu === undefined ? {} : { menu }),
+				...preview,
 			},
 		},
 	})
