@@ -190,14 +190,14 @@ export default {
 			const atStart = item?.gridX <= 0
 			const atEnd = item?.gridX + item?.gridWidth >= GRID_COLUMNS
 			return [
-				{ key: 'MoveLeft', icon: 'ArrowLeft', label: t('tables', 'Move left'), change: { gridX: left }, disabled: left < 0 ? atStart : atEnd },
-				{ key: 'MoveRight', icon: 'ArrowRight', label: t('tables', 'Move right'), change: { gridX: -left }, disabled: left < 0 ? atEnd : atStart },
-				{ key: 'MoveUp', icon: 'ArrowUp', label: t('tables', 'Move up'), change: { gridY: -1 }, disabled: item?.gridY <= 0 },
-				{ key: 'MoveDown', icon: 'ArrowDown', label: t('tables', 'Move down'), change: { gridY: 1 }, disabled: false },
-				{ key: 'Wider', icon: 'ArrowExpandHorizontal', label: t('tables', 'Make wider'), change: { gridWidth: 1 }, disabled: item?.gridWidth >= GRID_COLUMNS },
-				{ key: 'Narrower', icon: 'ArrowCollapseHorizontal', label: t('tables', 'Make narrower'), change: { gridWidth: -1 }, disabled: item?.gridWidth <= GRID_MIN_WIDTH },
-				{ key: 'Taller', icon: 'ArrowExpandVertical', label: t('tables', 'Make taller'), change: { gridHeight: 1 }, disabled: false },
-				{ key: 'Shorter', icon: 'ArrowCollapseVertical', label: t('tables', 'Make shorter'), change: { gridHeight: -1 }, disabled: item?.gridHeight <= 1 },
+				{ key: 'MoveLeft', reverse: 'MoveRight', icon: 'ArrowLeft', label: t('tables', 'Move left'), change: { gridX: left }, disabled: left < 0 ? atStart : atEnd },
+				{ key: 'MoveRight', reverse: 'MoveLeft', icon: 'ArrowRight', label: t('tables', 'Move right'), change: { gridX: -left }, disabled: left < 0 ? atEnd : atStart },
+				{ key: 'MoveUp', reverse: 'MoveDown', icon: 'ArrowUp', label: t('tables', 'Move up'), change: { gridY: -1 }, disabled: item?.gridY <= 0 },
+				{ key: 'MoveDown', reverse: 'MoveUp', icon: 'ArrowDown', label: t('tables', 'Move down'), change: { gridY: 1 }, disabled: false },
+				{ key: 'Wider', reverse: 'Narrower', icon: 'ArrowExpandHorizontal', label: t('tables', 'Make wider'), change: { gridWidth: 1 }, disabled: item?.gridWidth >= GRID_COLUMNS },
+				{ key: 'Narrower', reverse: 'Wider', icon: 'ArrowCollapseHorizontal', label: t('tables', 'Make narrower'), change: { gridWidth: -1 }, disabled: item?.gridWidth <= GRID_MIN_WIDTH },
+				{ key: 'Taller', reverse: 'Shorter', icon: 'ArrowExpandVertical', label: t('tables', 'Make taller'), change: { gridHeight: 1 }, disabled: false },
+				{ key: 'Shorter', reverse: 'Taller', icon: 'ArrowCollapseVertical', label: t('tables', 'Make shorter'), change: { gridHeight: -1 }, disabled: item?.gridHeight <= 1 },
 			]
 		},
 	},
@@ -226,21 +226,24 @@ export default {
 		/**
 		 * Asks the page to move or resize the widget by one step of the menu.
 		 *
-		 * @param {{key: string, change: object}} step the step
+		 * @param {{key: string, reverse: string, change: object}} step the step
 		 */
 		move(step) {
-			this.movedStep = step.key
+			this.movedStep = step
 			this.$emit('move', this.widget, step.change)
 		},
 		/**
-		 * Keeps focus on a step of the open menu, so pressing Enter again repeats it. The menu
-		 * focuses its first action after it renders unless an action is marked active, as its own
-		 * keyboard navigation does, so the step is marked and becomes the start of that navigation.
+		 * Keeps focus on a step of the open menu, so pressing Enter again repeats it. A step that
+		 * reached the edge of the grid is disabled and cannot hold focus, so its reverse step takes
+		 * it. The menu focuses its first action after it renders unless an action is marked active,
+		 * as its own keyboard navigation does, so the step is marked and becomes the start of that
+		 * navigation.
 		 *
-		 * @param {string} key the key of the step
+		 * @param {{key: string, reverse: string}} step the step
 		 */
-		focusStep(key) {
-			const button = this.$refs['step' + key]?.[0]?.$el?.querySelector('button')
+		focusStep(step) {
+			const stepButton = key => this.$refs['step' + key]?.[0]?.$el?.querySelector('button:not([disabled])')
+			const button = stepButton(step.key) ?? stepButton(step.reverse)
 			const actions = this.$refs.actions
 			if (!button || !actions?.$refs.menu) {
 				return
