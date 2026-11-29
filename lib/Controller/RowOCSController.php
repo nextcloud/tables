@@ -111,7 +111,7 @@ class RowOCSController extends AOCSController {
 	 * @param 'tables'|'views' $nodeCollection Indicates whether to update a row on a table or view
 	 * @param int $nodeId The identifier of the targeted table or view
 	 * @param int $rowId The identifier of the row to update
-	 * @param string|array<string, mixed> $data An array containing the column identifiers and their values
+	 * @param string|array<array-key, mixed> $data An array containing the column identifiers and their values
 	 * @return DataResponse<Http::STATUS_OK, TablesRow, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Row updated
@@ -128,6 +128,11 @@ class RowOCSController extends AOCSController {
 			$data = json_decode($data, true);
 		}
 		if (!is_array($data)) {
+			return $this->handleBadRequestError(new BadRequestError('Cannot update row: data input is invalid.'));
+		}
+		try {
+			$data = ConversionHelper::normalizeRowDataInput($data);
+		} catch (\InvalidArgumentException $e) {
 			return $this->handleBadRequestError(new BadRequestError('Cannot update row: data input is invalid.'));
 		}
 		$iNodeType = ConversionHelper::stringNodeType2Const($nodeCollection);
