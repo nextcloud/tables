@@ -658,6 +658,9 @@ class ImportService extends SuperService {
 				}
 
 				$value = $cell->getValue();
+				if ($value instanceof \Stringable) {
+					$value = (string)$value;
+				}
 				$hasData = $hasData || !empty($value);
 
 				if ($column->getType() === Column::TYPE_DATETIME) {
@@ -773,7 +776,7 @@ class ImportService extends SuperService {
 
 		foreach ($cellIterator as $cell) {
 			if ($cell && $cell->getValue() !== null && $cell->getValue() !== '') {
-				$title = $cell->getValue();
+				$title = (string)$cell->getValue();
 				$titleRaw = $title;
 				$dataType = $this->parseColumnDataType($secondRowCellIterator->current());
 				$shouldImport = true;
