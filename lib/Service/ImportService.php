@@ -681,7 +681,7 @@ class ImportService extends SuperService {
 
 				$data[] = [
 					'columnId' => $column->getId(),
-					'value' => json_decode($this->parseValueByColumnType($value, $column, $columnBusinesses[$column->getId()])),
+					'value' => json_decode($this->parseValueByColumnType($value, $column, $columnBusinesses[$column->getId()]), true),
 				];
 			}
 
