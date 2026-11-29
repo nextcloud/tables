@@ -159,10 +159,12 @@ test.describe('Manage a table', () => {
 		await openCreateRowModal(page)
 		await fillInValueTextLine(page, 'name', 'alpha')
 		await page.locator('[data-cy="createRowSaveButton"]').click()
+		await expect(page.locator('[data-cy="createRowModal"]')).toBeHidden()
 
 		await openCreateRowModal(page)
 		await fillInValueTextLine(page, 'name', 'bravo')
 		await page.locator('[data-cy="createRowSaveButton"]').click()
+		await expect(page.locator('[data-cy="createRowModal"]')).toBeHidden()
 
 		await expect(page.locator('[data-cy="customTableRow"]').first()).toContainText('alpha')
 
