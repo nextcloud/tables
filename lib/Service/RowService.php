@@ -547,21 +547,23 @@ class RowService extends SuperService {
 	}
 
 	/**
+	 * @param Column[]|null $columns
 	 * @throws NotFoundError
 	 * @throws InternalError
 	 */
-	private function getRowById(int $rowId): Row2 {
+	private function getRowById(int $rowId, ?int $tableId = null, ?array $columns = null): Row2 {
 		if (isset($this->tmpRows[$rowId])) {
 			return $this->tmpRows[$rowId];
 		}
 
 		try {
-			if ($this->row2Mapper->getTableIdForRow($rowId) === null) {
+			$tableId ??= $this->row2Mapper->getTableIdForRow($rowId);
+			if ($tableId === null) {
 				$e = new \Exception('No table id in row, but needed.');
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
-			$row = $this->row2Mapper->find($rowId, $this->columnMapper->findAllByTable($this->row2Mapper->getTableIdForRow($rowId)));
+			$row = $this->row2Mapper->find($rowId, $columns ?? $this->columnMapper->findAllByTable($tableId));
 			$row->markAsLoaded();
 		} catch (InternalError|DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
@@ -606,15 +608,16 @@ class RowService extends SuperService {
 		}
 
 		try {
-			$item = $this->getRowById($id);
-		} catch (InternalError $e) {
+			$rowTableId = $this->row2Mapper->getTableIdForRow($id);
+			if ($rowTableId === null) {
+				throw new InternalError('No table id in row, but needed.');
+			}
+		} catch (InternalError|DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-		} catch (NotFoundError $e) {
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
 
+		$rowColumns = null;
 		if ($viewId) {
 			// security
 			if (!$this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)) {
@@ -647,21 +650,26 @@ class RowService extends SuperService {
 
 			// fetch all needed columns
 			try {
-				$columns = $this->columnMapper->findAll($view->getColumnIds());
+				$rowColumns = $this->columnMapper->findAllByTable($view->getTableId());
+				$viewColumnIds = array_flip($view->getColumnIds());
+				$columns = array_values(array_filter(
+					$rowColumns,
+					static fn (Column $column) => isset($viewColumnIds[$column->getId()]),
+				));
 			} catch (Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 		} else {
-			$tableId ??= $item->getTableId();
-			if ($tableId !== $item->getTableId()) {
+			$tableId ??= $rowTableId;
+			if ($tableId !== $rowTableId) {
 				$e = new \Exception('Row does not belong to table with id ' . $tableId);
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 
 			// security
-			if (!$this->permissionsService->canReadRowsByElementId($item->getTableId(), 'table', $userId)) {
+			if (!$this->permissionsService->canReadRowsByElementId($rowTableId, 'table', $userId)) {
 				$e = new \Exception('Row not found.');
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
@@ -677,6 +685,16 @@ class RowService extends SuperService {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
+		}
+
+		try {
+			$item = $this->getRowById($id, $rowTableId, $rowColumns ?? $columns);
+		} catch (InternalError $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		} catch (NotFoundError $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
 
 		$previousData = $item->getData();
@@ -741,13 +759,13 @@ class RowService extends SuperService {
 	 */
 	public function delete(int $id, ?int $viewId, string $userId, ?int $tableId = null): Row2 {
 		try {
-			$item = $this->getRowById($id);
-		} catch (InternalError $e) {
+			$rowTableId = $this->row2Mapper->getTableIdForRow($id);
+			if ($rowTableId === null) {
+				throw new InternalError('No table id in row, but needed.');
+			}
+		} catch (InternalError|DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-		} catch (NotFoundError $e) {
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
 
 		if ($viewId) {
@@ -774,23 +792,33 @@ class RowService extends SuperService {
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 		} else {
-			if ($tableId !== null && $tableId !== $item->getTableId()) {
+			if ($tableId !== null && $tableId !== $rowTableId) {
 				$e = new \Exception('Row does not belong to table with id ' . $tableId);
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 
 			// security
-			if (!$this->permissionsService->canReadRowsByElementId($item->getTableId(), 'table', $userId)) {
+			if (!$this->permissionsService->canReadRowsByElementId($rowTableId, 'table', $userId)) {
 				$e = new \Exception('Row not found.');
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
-			if (!$this->permissionsService->canDeleteRowsByTableId($item->getTableId(), $userId)) {
+			if (!$this->permissionsService->canDeleteRowsByTableId($rowTableId, $userId)) {
 				$e = new \Exception('Update row is not allowed.');
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new PermissionError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
+		}
+
+		try {
+			$item = $this->getRowById($id, $rowTableId);
+		} catch (InternalError $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		} catch (NotFoundError $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
 
 		try {
