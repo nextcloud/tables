@@ -26,11 +26,12 @@ class RowCellNumberMapper extends RowCellMapperSuper {
 			return null;
 		}
 		$decimals = $column->getNumberDecimals() ?? 0;
-		if ($decimals === 0) {
-			return (int)$value;
+		$rounded = round(floatval($value), $decimals);
+		if ($decimals === 0 && $rounded <= PHP_INT_MAX && $rounded >= PHP_INT_MIN) {
+			return (int)$rounded;
 		}
 
-		return round(floatval($value), $decimals);
+		return $rounded;
 	}
 
 	public function applyDataToEntity(Column $column, RowCellSuper $cell, $data): void {
