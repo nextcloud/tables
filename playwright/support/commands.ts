@@ -221,6 +221,10 @@ export async function ensureNavigationOpen(page: Page) {
 export async function openCreateRowModal(page: Page) {
 	await waitForAppToFinishLoading(page)
 
+	// A previous create-row modal may still be closing after its save click.
+	// If we don't wait, the visibility check below matches the closing modal.
+	await expect(page.locator('[data-cy="createRowModal"]')).toBeHidden({ timeout: 10000 })
+
 	const createRowButton = page.locator('[data-cy="createRowBtn"]').filter({ hasText: 'Create row' }).first()
 	for (let attempt = 1; attempt <= 2; attempt++) {
 		await page.locator('[class*="toast_"]').first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {})
