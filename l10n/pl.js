@@ -210,6 +210,7 @@ OC.L10N.register(
     "Unarchive table" : "Wyciągnij tabelę z archiwum",
     "Delete table" : "Usuń tabelę",
     "Copy" : "Skopiuj",
+    "Loading …" : "Wczytywanie…",
     "Favorites" : "Ulubione",
     "Applications" : "Aplikacje",
     "Clear filter" : "Wyczyść filtr",

@@ -78,6 +78,7 @@ OC.L10N.register(
     "Saving..." : "Konservado...",
     "Add to favorites" : "Aldoni al pliŝatataĵoj",
     "Remove from favorites" : "Malpliŝatigi",
+    "Loading …" : "Ŝargado...",
     "Favorites" : "Plej ŝatataj",
     "Internal link" : "Interna ligilo",
     "group" : "grupo",

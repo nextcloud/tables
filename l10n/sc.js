@@ -94,6 +94,7 @@ OC.L10N.register(
     "Add to favorites" : "Agiunghe a preferidos",
     "Remove from favorites" : "Boga·nche dae preferidos",
     "Copy" : "Còpia",
+    "Loading …" : "Carrigamentu …",
     "Favorites" : "Preferidos",
     "Clear filter" : "Lìmpia filtru",
     "Copy internal link to clipboard" : "Còpia su ligòngiu internu in punta de billete",

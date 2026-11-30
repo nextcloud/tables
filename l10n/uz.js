@@ -92,6 +92,7 @@ OC.L10N.register(
     "Unarchive table" : "Jadvalni arxivdan chiqarish",
     "Delete table" : "Jadvalni o'chirish",
     "Copy" : "Nusxalash",
+    "Loading …" : "Yuklanmoqda…",
     "Favorites" : "Favorites",
     "Applications" : "Ilovalar",
     "Internal link" : "Ichki havola",

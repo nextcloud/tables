@@ -265,6 +265,7 @@ OC.L10N.register(
     "Remove from favorites" : "Rimuovi dai preferiti",
     "Delete table" : "Elimina tabella",
     "Copy" : "Copia",
+    "Loading …" : "Caricamento…",
     "Favorites" : "Preferiti",
     "Archived tables" : "Tabelle archiviate",
     "Applications" : "Applicazioni",

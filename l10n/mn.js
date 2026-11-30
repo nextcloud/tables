@@ -102,6 +102,7 @@ OC.L10N.register(
     "Add to favorites" : "Дуртайд нэмэх",
     "Remove from favorites" : "Дуртайнуудаас хасах",
     "Copy" : "—Ö—É—É–ª–∞—Ö",
+    "Loading …" : "Ачаалж байна …",
     "Favorites" : "–û–Ω—Ü–æ–ª—Å–æ–Ω",
     "Applications" : "Аппликейшнүүд",
     "Clear filter" : "Шүүлтүүр арилгах",

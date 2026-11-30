@@ -599,6 +599,7 @@ OC.L10N.register(
     "Could not create new view" : "Yeni görünüm oluşturulamadı",
     "Duplicate view" : "Görünümü çoğalt",
     "Filter items" : "Ögeleri süz",
+    "Loading …" : "Yükleniyor…",
     "Favorites" : "Sık kullanılanlar",
     "Archived tables" : "Arşivlenmiş tablolar",
     "Applications" : "Uygulamalar",

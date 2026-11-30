@@ -406,6 +406,7 @@ OC.L10N.register(
     "Could not create new view" : "يېڭى قاراش قۇرالمىدى",
     "Duplicate view" : "تەكرار كۆرۈنۈش",
     "Filter items" : "تۈرلەرنى سۈزۈڭ",
+    "Loading …" : "يۈكلەۋاتىدۇ…",
     "Favorites" : "يىغقۇچ",
     "Archived tables" : "ئارخىپ جەدۋىلى",
     "Applications" : "قوللىنىشچان پروگراممىلار",

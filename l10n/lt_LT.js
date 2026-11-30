@@ -547,6 +547,7 @@ OC.L10N.register(
     "Could not create new view" : "Nepavyko sukurti naujo rodinio",
     "Duplicate view" : "Dubliuoti rodinį",
     "Filter items" : "Filtruoti elementus",
+    "Loading …" : "Įkeliama…",
     "Favorites" : "Mėgstami",
     "Archived tables" : "Archyvuotos lentelės",
     "Applications" : "Paraiškos",

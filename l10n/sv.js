@@ -588,6 +588,7 @@ OC.L10N.register(
     "Could not create new view" : "Det gick inte att skapa ny vy",
     "Duplicate view" : "Duplicera vy",
     "Filter items" : "Filtrera objekt",
+    "Loading …" : "Läser in …",
     "Favorites" : "Favoriter",
     "Archived tables" : "Arkiverade tabeller",
     "Applications" : "Appar",

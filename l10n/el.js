@@ -539,6 +539,7 @@ OC.L10N.register(
     "Could not create new view" : "Δεν ήταν δυνατή η δημιουργία νέας προβολής",
     "Duplicate view" : "Διπλότυπο προβολής",
     "Filter items" : "Φιλτράρισμα στοιχείων",
+    "Loading …" : "Γίνεται φόρτωση…",
     "Favorites" : "Αγαπημένα",
     "Archived tables" : "Αρχειοθετημένοι πίνακες",
     "Applications" : "Εφαρμογές",

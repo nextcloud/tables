@@ -599,6 +599,7 @@ OC.L10N.register(
     "Could not create new view" : "Nepodarilo sa vytvoriť nové zobrazenie",
     "Duplicate view" : "Kopírovať zobrazenie",
     "Filter items" : "Filtrovať položky",
+    "Loading …" : "Načítava sa …",
     "Favorites" : "Obľúbené",
     "Archived tables" : "Archivované tabuľky",
     "Applications" : "Aplikácie",

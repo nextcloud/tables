@@ -589,6 +589,7 @@ OC.L10N.register(
     "Could not create new view" : "Uue vaate koostamine ei õnnestu.",
     "Duplicate view" : "Tee vaatest koopia",
     "Filter items" : "Filtreeri kirjeid",
+    "Loading …" : "Laadin...",
     "Favorites" : "Lemmikud",
     "Archived tables" : "Arhiveeritud tabelid",
     "Applications" : "Rakendused",

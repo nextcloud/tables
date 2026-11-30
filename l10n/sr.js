@@ -408,6 +408,7 @@ OC.L10N.register(
     "Could not create new view" : "Није могао да се креира нови поглед",
     "Duplicate view" : "Дуплирани поглед",
     "Filter items" : "Филтрирај ставке",
+    "Loading …" : "Учитавање…",
     "Favorites" : "Омиљене",
     "Archived tables" : "Архивиране табеле",
     "Applications" : "Апликације",

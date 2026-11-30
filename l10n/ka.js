@@ -85,6 +85,7 @@ OC.L10N.register(
     "Add to favorites" : "Add to favorites",
     "Remove from favorites" : "Remove from favorites",
     "Copy" : "Copy",
+    "Loading …" : "Loading …",
     "Favorites" : "Favorites",
     "Clear filter" : "Clear filter",
     "Copy internal link to clipboard" : "Copy internal link to clipboard",

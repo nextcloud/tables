@@ -105,6 +105,7 @@ OC.L10N.register(
     "Add to favorites" : "Додади во фаворити",
     "Remove from favorites" : "Избриши од фаворити",
     "Copy" : "Копирај",
+    "Loading …" : "Се вчитува…",
     "Favorites" : "Омилени",
     "Applications" : "Апликации",
     "Clear filter" : "Исчисти филтри",

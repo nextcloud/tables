@@ -74,6 +74,7 @@ OC.L10N.register(
     "Saving..." : "Enregistrament...",
     "Add to favorites" : "Apondre als favorits",
     "Remove from favorites" : "Tirar dels favorits",
+    "Loading …" : "Cargament…",
     "Favorites" : "Favorits",
     "Internal link" : "Ligam intèrn",
     "group" : "grop",

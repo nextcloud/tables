@@ -588,6 +588,7 @@ OC.L10N.register(
     "Could not create new view" : "Vizualizarea nouă nu a putut fi creată",
     "Duplicate view" : "Duplică vizualizarea",
     "Filter items" : "Filtrează elementele",
+    "Loading …" : "Se încarcă …",
     "Favorites" : "Favorite",
     "Archived tables" : "Tabele arhivate",
     "Applications" : "Aplicații",

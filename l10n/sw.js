@@ -120,6 +120,7 @@ OC.L10N.register(
     "Unarchive table" : "Jedwali lisilo na kumbukumbu",
     "Delete table" : "Futa jedwali",
     "Copy" : "Nakili",
+    "Loading …" : "Inapakia",
     "Favorites" : "Vipendwa",
     "Applications" : "Maombi",
     "Clear filter" : "Futa kichujio",

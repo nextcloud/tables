@@ -375,6 +375,7 @@ OC.L10N.register(
     "Could not create new view" : "Kunne ikke opprette ny visning",
     "Duplicate view" : "Dupliser visning",
     "Filter items" : "Filtrer elementer",
+    "Loading …" : "Laster ...",
     "Favorites" : "Favoritter",
     "Archived tables" : "Arkiverte tabeller",
     "Applications" : "Applikasjoner",

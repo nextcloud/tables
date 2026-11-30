@@ -100,6 +100,7 @@ OC.L10N.register(
     "Add to favorites" : "Pievienot izlasei",
     "Remove from favorites" : "Noņemt no izlases",
     "Copy" : "Kopēt",
+    "Loading …" : "Ielādē…",
     "Favorites" : "Izlases vienumi",
     "Applications" : "Lietotnes",
     "Clear filter" : "Notīrīt atlasi",

@@ -312,6 +312,7 @@ OC.L10N.register(
     "Could not configure new view" : "Nem lehetséges az új nézet konfigurálása",
     "Could not create new view" : "Nem hozható létre új nézet",
     "Duplicate view" : "Nézet duplikálása",
+    "Loading …" : "Betöltés…",
     "Favorites" : "Kedvencek",
     "Applications" : "Alkalmazások",
     "Your results are filtered." : "A találatok szűrtek.",

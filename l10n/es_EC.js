@@ -243,6 +243,7 @@ OC.L10N.register(
     "Add to favorites" : "Agregar a favoritos",
     "Delete table" : "Eliminar tabla",
     "Copy" : "Copiar",
+    "Loading …" : "Cargando …",
     "Favorites" : "Favoritos",
     "Your results are filtered." : "Tus resultados están filtrados.",
     "Clear filter" : "Borrar filtro",

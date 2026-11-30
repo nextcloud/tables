@@ -265,6 +265,7 @@ OC.L10N.register(
     "Copy" : "Kopiatu",
     "Duplicate view" : "Bikoiztu ikuspegia",
     "Filter items" : "Iragazi elementuak",
+    "Loading …" : "Kargatzen ...",
     "Favorites" : "Gogokoak",
     "Archived tables" : "Artxibatutako taulak",
     "Applications" : "Aplikazioak",

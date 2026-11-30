@@ -137,6 +137,7 @@ OC.L10N.register(
     "Advanced settings" : "הגדרות מתקדמות",
     "Saving..." : "מתבצעת שמירה…",
     "Copy" : "העתקה",
+    "Loading …" : "בטעינה…",
     "Favorites" : "מועדפים",
     "Clear filter" : "מחיקת מסנן",
     "Internal link" : "קישור פנימי",

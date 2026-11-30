@@ -431,6 +431,7 @@ OC.L10N.register(
     "Could not create new view" : "نمای جدید ایجاد نشد",
     "Duplicate view" : "تکراری‌سازی نما",
     "Filter items" : "فیلتر کردن آیتم‌ها",
+    "Loading …" : "در حال بارگذاری …",
     "Favorites" : "موارد دلخواه",
     "Archived tables" : "جداول بایگانی‌شده",
     "Applications" : "برنامه‌ها",

@@ -599,6 +599,7 @@ OC.L10N.register(
     "Could not create new view" : "Ошибка при создании представления",
     "Duplicate view" : "Создать копию представления",
     "Filter items" : "Фильтровать элементы",
+    "Loading …" : "Загрузка…",
     "Favorites" : "Избранное",
     "Archived tables" : "Архивные таблицы",
     "Applications" : "Приложения",

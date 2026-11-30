@@ -511,6 +511,7 @@ OC.L10N.register(
     "Could not create new view" : "Не вдалося створити нове подання",
     "Duplicate view" : "Зробити копію подання",
     "Filter items" : "Швидкий фільтр ...",
+    "Loading …" : "Завантаження …",
     "Favorites" : "Із зірочкою",
     "Archived tables" : "Архівовані таблиці",
     "Applications" : "Застосунки",

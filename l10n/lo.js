@@ -405,6 +405,7 @@ OC.L10N.register(
     "Could not create new view" : "ບໍ່ສາມາດສ້າງມຸມມອງໃໝ່ໄດ້",
     "Duplicate view" : "ສຳເນົາມຸມມອງ",
     "Filter items" : "ກອງລາຍການ",
+    "Loading …" : "ກຳລັງໂຫຼດ...",
     "Favorites" : "ລາຍການທີ່ມັກ",
     "Archived tables" : "ຕາຕະລາງທີ່ຈັດເກັບແລ້ວ",
     "Applications" : "ແອັບພລິເຄຊັນ",

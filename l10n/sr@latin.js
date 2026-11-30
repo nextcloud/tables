@@ -62,6 +62,7 @@ OC.L10N.register(
     "Automatic" : "Automatski",
     "Saving..." : "Upisujem...",
     "Copy" : "Kopiraj",
+    "Loading …" : "Učitavanje...",
     "Favorites" : "Omiljene",
     "group" : "grupa",
     "Delete data" : "Brisanje podataka",

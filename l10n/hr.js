@@ -123,6 +123,7 @@ OC.L10N.register(
     "Add to favorites" : "Dodaj u favorite",
     "Remove from favorites" : "Ukloni iz omiljenih",
     "Copy" : "Kopirajte",
+    "Loading …" : "Učitavanje…",
     "Favorites" : "Favoriti",
     "Clear filter" : "Ukloni filtar",
     "Copy internal link to clipboard" : "Kopiraj unutarnju poveznicu u međuspremnik",

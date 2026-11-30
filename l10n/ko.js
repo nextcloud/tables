@@ -300,6 +300,7 @@ OC.L10N.register(
     "Could not configure new view" : "새 보기를 설정할 수 없음",
     "Could not create new view" : "새 보기를 만들 수 없음",
     "Duplicate view" : "보기 복제",
+    "Loading …" : "불러오는 중 ...",
     "Favorites" : "즐겨찾기",
     "Applications" : "애플리케이션",
     "Your results are filtered." : "결과가 필터링 되었습니다",

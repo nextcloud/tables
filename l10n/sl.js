@@ -287,6 +287,7 @@ OC.L10N.register(
     "Copy" : "Kopiraj",
     "Could not create new view" : "Ni mogoče ustvariti novega pogleda",
     "Duplicate view" : "Podvoji pogled",
+    "Loading …" : "Poteka nalaganje …",
     "Favorites" : "Priljubljeno",
     "Applications" : "Programi",
     "Your results are filtered." : "Rezultati so filtrirani.",

@@ -387,6 +387,7 @@ OC.L10N.register(
     "Could not create new view" : "Uutta näkymää ei voitu luoda",
     "Duplicate view" : "Kopioi näkymä",
     "Filter items" : "Suodata kohteita",
+    "Loading …" : "Ladataan…",
     "Favorites" : "Suosikit",
     "Archived tables" : "Arkistoidut taulukot",
     "Applications" : "Sovellukset",

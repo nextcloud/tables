@@ -599,6 +599,7 @@ OC.L10N.register(
     "Could not create new view" : "Não foi possível criar nova visualização",
     "Duplicate view" : "Duplicar visualização",
     "Filter items" : "Filtrar itens",
+    "Loading …" : "Carregando …",
     "Favorites" : "Favoritos",
     "Archived tables" : "Tabelas arquivadas",
     "Applications" : "Aplicativos",

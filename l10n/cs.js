@@ -420,6 +420,7 @@ OC.L10N.register(
     "Could not create new view" : "Nepodařilo se vytvořit nový pohled",
     "Duplicate view" : "Zduplikovat pohled",
     "Filter items" : "Filtrovat položky",
+    "Loading …" : "Načítání …",
     "Favorites" : "Oblíbené",
     "Archived tables" : "Tabulky v archivu",
     "Applications" : "Aplikace",

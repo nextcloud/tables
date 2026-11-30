@@ -584,6 +584,7 @@ OC.L10N.register(
     "Could not create new view" : "Tidak dapat membuat tampilan baru",
     "Duplicate view" : "Duplikat tampilan",
     "Filter items" : "Filter item",
+    "Loading …" : "Memuat …",
     "Favorites" : "Disukai",
     "Archived tables" : "Tabel yang diarsipkan",
     "Applications" : "Aplikasi",

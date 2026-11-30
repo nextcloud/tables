@@ -114,6 +114,7 @@ OC.L10N.register(
     "Add to favorites" : "Bæta í eftirlæti",
     "Remove from favorites" : "Fjarlægja úr eftirlætum",
     "Copy" : "Afrita",
+    "Loading …" : "Hleð inn …",
     "Favorites" : "Eftirlæti",
     "Applications" : "Forrit",
     "Clear filter" : "Hreinsa síu",

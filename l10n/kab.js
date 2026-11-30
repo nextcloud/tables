@@ -111,6 +111,7 @@ OC.L10N.register(
     "Remove from favorites" : "Kkes-it seg ismal",
     "Delete table" : "Kkes tafelwit",
     "Copy" : "Nɣel",
+    "Loading …" : "Asali ...",
     "Favorites" : "Imenyafen",
     "Applications" : "Isnasen",
     "group" : "agraw",

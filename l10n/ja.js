@@ -323,6 +323,7 @@ OC.L10N.register(
     "Could not create new view" : "新しいビューを作成できませんでした",
     "Duplicate view" : "ビューの複製",
     "Filter items" : "項目を絞り込む",
+    "Loading …" : "読み込み中…",
     "Favorites" : "お気に入り",
     "Archived tables" : "アーカイブされたテーブル",
     "Applications" : "アプリケーション",

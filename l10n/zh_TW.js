@@ -589,6 +589,7 @@ OC.L10N.register(
     "Could not create new view" : "無法建立新檢視",
     "Duplicate view" : "再製檢視",
     "Filter items" : "篩選項目",
+    "Loading …" : "正在載入……",
     "Favorites" : "最愛",
     "Archived tables" : "已封存的表格",
     "Applications" : "應用程式",

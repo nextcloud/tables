@@ -194,6 +194,7 @@ OC.L10N.register(
     "Unarchive table" : "Haal tabel uit archief",
     "Delete table" : "Verwijder tabel",
     "Copy" : "Kopiëren",
+    "Loading …" : "Laden …",
     "Favorites" : "Favorieten",
     "Applications" : "Toepassingen",
     "Clear filter" : "Filter leegmaken",

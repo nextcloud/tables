@@ -599,6 +599,7 @@ OC.L10N.register(
     "Could not create new view" : "Níorbh fhéidir radharc nua a chruthú",
     "Duplicate view" : "Amharc dúblach",
     "Filter items" : "Scag míreanna",
+    "Loading …" : "Á lódáil…",
     "Favorites" : "Ceanáin",
     "Archived tables" : "Táblaí cartlainne",
     "Applications" : "Feidhmchláir",
