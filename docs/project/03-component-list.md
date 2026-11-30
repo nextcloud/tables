@@ -122,7 +122,7 @@ Every adapt and rewrite verdict above resolves to one of these methods. With pro
 | `saveSchema`, `deleteSchema`, `createSource`, `updateSource` | Tables table and column endpoints | the data model editor (designer only) |
 | `subscribe`, `unsubscribe` | optional, later | detail, index, sidebar |
 
-The sidebar tabs would also want notes, tasks, tags and shares per row. Tags map to Nextcloud system tags and shares to Tables shares. Notes and tasks are not planned before 16 February.
+The sidebar tabs would also want notes, tasks, tags and shares per row. Tags map to Nextcloud system tags and shares to Tables shares. Notes and tasks are not planned before Tables 3.0.
 
 ## What the list means for the plan
 

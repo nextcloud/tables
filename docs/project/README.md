@@ -6,7 +6,7 @@
 
 We want to build applications in Nextcloud Tables the way buildiq builds them on OpenRegister today, without OpenRegister. This is the plan. It is written for Conduction and Nextcloud GmbH together.
 
-Ship date 16 February 2027, code freeze 15 January 2027.
+The work ships with upstream Tables 3.0. There is no release of our own on 16 February (decided 30 November). Code freeze 15 January 2027.
 
 ## Status on 30 November 2026
 
@@ -27,7 +27,7 @@ This is week 49, the second week of sprint 4 in the [project plan](06-project-pl
 | M4 manifest exchange | none | scheme export and import carry pages and widgets (#3201) and the menu (#3138) | manifest routes, ZIP with data, buildiq v2 import | not yet: planned for sprint 6 |
 | M5 packaging | none | none | everything | yes: first to defer, and the generated app now needs Nextcloud 34 |
 
-Open questions for Ruben are at the end of the [project plan](06-project-plan.md#open-questions-on-30-november-2026).
+Ruben's answers of 30 November, and what is still open, are at the end of the [project plan status](06-project-plan.md#answers-of-30-november-2026).
 
 | Document | What it answers |
 |---|---|
@@ -58,7 +58,7 @@ Tables already has the bones of an application builder. Tables, columns, views, 
 - Row identity: a uuid per row and routes by uuid.
 - Column formats: a `format` field, a server-side validator registry, pattern enforcement.
 - Six column types: json, file, array, tag, calendar item and contact. Relation extended with filter, sort, inverse lookup and inline resolve.
-- Technical names on tables and applications and a default CRUD API per application and table.
+- Slugs on applications, tables and views, snake case and immutable, and a default CRUD API per application and table.
 - A frontend store with a cache.
 - The rename of context to application in code and API.
 - One API: the frontend on `api/2`, the 48 internal routes retired.

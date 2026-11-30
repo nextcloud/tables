@@ -10,7 +10,7 @@ Part of the [buildiq parity project](README.md).
 
 Build applications in Nextcloud Tables the way buildiq builds them today, without OpenRegister. An application is a menu of pages over tables. Its owner designs it in place and opens it at its own address. When wanted, it becomes a Nextcloud app of its own.
 
-We ship on 16 February 2027 and freeze the code on 15 January 2027. Work that is not ready by the freeze moves to a later release. Nothing ships half done.
+We ship with upstream Tables 3.0 and freeze the code on 15 January 2027. Until 30 November the plan had a release of its own on 16 February; that was dropped. Work that is not ready by the freeze moves to a later release. Nothing ships half done.
 
 ## Why
 
@@ -62,7 +62,7 @@ Nextcloud GmbH reviews the pull requests on the fork that are meant for upstream
 
 ## Definition of done for the project
 
-On 16 February 2027 a Tables user can:
+When Tables 3.0 ships, a Tables user can:
 
 1. create an application, give it a technical name, and open it at `/apps/tables/app/{technicalName}` with its menu as the navigation;
 

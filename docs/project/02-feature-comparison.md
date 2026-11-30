@@ -25,7 +25,7 @@ buildiq describes an application in a manifest, validated against a JSON Schema 
 | `support`, `personalisation`, `nav` | support dialog, per-user defaults, navigation chrome | none | lacks |
 | `runtime.user` | server-injected permissions and owner flag, drives `visibleIf` | context ownership and share bitmask only | partial |
 | `adminSettings`, settings pages | settings forms backed by a generic settings endpoint | Tables has its own settings; applications have none | lacks |
-| `schedules`, `observability`, `store`, `deepLinks`, `mcp` | scheduled actions, health and metrics, store plane, search deep links, tool hints | none | out of scope for 16 February |
+| `schedules`, `observability`, `store`, `deepLinks`, `mcp` | scheduled actions, health and metrics, store plane, search deep links, tool hints | none | out of scope for Tables 3.0 |
 | `pageTemplates`, `pageInstances`, `sets` | declare an index and detail page once and stamp them per entity | none | lacks |
 
 We keep Tables entities as the source of truth and add a manifest export and import on top. That keeps every piece editable in the Tables UI and gives buildiq apps a file format. See [architecture](05-architecture.md).
@@ -94,7 +94,7 @@ On the fork a widget already carries a `configuration` and a `content` object, e
 | Three-pane page designer | page list, per-type editor, validator, live preview, undo, block library | none | lacks, partly replaced by in-place editing |
 | App creation wizard | application, versions, register and schemas from presets | create application dialog; templates for tables | partial |
 | Versioning and promotion | draft, published, archived versions with diff and rollback | none | lacks |
-| Layered customisation of installed apps | base, admin delta, user delta | none | out of scope for 16 February |
+| Layered customisation of installed apps | base, admin delta, user delta | none | out of scope for Tables 3.0 |
 | Templates and shop | application templates, GitHub shop | table templates (six, hardcoded) | partial |
 | Icon upload | light and dark SVG per application | material icon name | partial |
 
@@ -126,7 +126,7 @@ The buildiq inventory lists every OpenRegister endpoint the three layers call. G
 | Notes | `/notes` | none | not needed for parity of the runtime core; comments later |
 | Audit trail and versions | `/audit-trails`, revert | activity stream | audit trail per row; versions later |
 | Locks | `/lock`, `/unlock` | none | advisory locking |
-| Lifecycle transitions | `available-actions`, `transition` | none | out of scope for 16 February |
+| Lifecycle transitions | `available-actions`, `transition` | none | out of scope for Tables 3.0 |
 | Aggregations | value, grouped, timeseries | row counts | aggregations |
 | Import and export of data | register import, object export | CSV, XLSX and ODS import, CSV export | has |
 | Saved views | `/api/views` | Tables views | has |

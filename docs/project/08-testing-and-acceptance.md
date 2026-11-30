@@ -45,7 +45,7 @@ A number above target fires risk 1, see [risks](07-risks.md).
 
 Thijn runs the application paths with the three personas that fit application building: the functional administrator who builds, the colleague who uses, and the screen reader user. Findings go into the sprint as bugs, not into the backlog.
 
-## Release checklist for 16 February
+## Release checklist for Tables 3.0
 
 1. Every acceptance spec green on the release candidate.
 2. The benchmark table within target.

@@ -37,6 +37,17 @@ New risks:
 | 14 | Two slug conventions. Upstream page slugs are snake case (`page_<id>`), the fork slugs for applications, tables and views are kebab case (`table-{id}`), and the fork locks a slug while shared where #3094 decided immutable | medium | medium | fork #61 goes upstream as it is | align pattern and rule before #61 opens upstream |
 | 15 | Parallel upstream work on the same capability. #3229 adds row uuids next to fork #60; #2855 is a proof of concept for filters and sorting in the backend next to fork #63 | medium | medium | two open pull requests for one capability | talk to the authors on the issue before opening ours; build on the one that merges |
 
+### Decisions of 30 November
+
+| # | What changed |
+|---|---|
+| 4 | The response "the fork ships on 16 February regardless" no longer holds. There is no release of our own: the work ships with upstream Tables 3.0, so what is not merged upstream does not ship. That makes risk 11 the one to manage. |
+| 8 | The minimum in the packaging template is the Nextcloud version Tables 3.0 declares. |
+| 12 | Decided: no release of our own on 16 February; the work ships with Tables 3.0. What remains is that the 3.0 date is set by Nextcloud GmbH and not known to us. Response: ask Nextcloud GmbH for the 3.0 date and its feature freeze, and plan the upstream merges against it. |
+| 13 | Answered: Schleswig-Holstein and the first municipalities run Nextcloud 34 or later. Dropping Nextcloud 33 does not block them. |
+| 14 | Decided: slugs are snake case and immutable everywhere (`table_<id>`, `view_<id>`, `page_<id>`), set on create and never changed. Fork #61 and #62 adapt to this before they go upstream. |
+| 15 | Decided for row uuids: #3229 goes forward, fork #60 closes, and our uuid routes build on #3229. #2855 next to fork #63 is still open. |
+
 Two of these already have evidence. Risk 1 is the concern the research note raised. The Tables UI today loads every row into the browser, which hides the cost. Risk 3 is why the frontend paging switch sits in sprint 2, before the API gains filters. The suite then proves the rendering path first.
 
 When you see a trigger fire, say so at the next stand-up and name the risk number. Thijn adds the measurement to the benchmark table. The response column is the plan until the review decides otherwise.

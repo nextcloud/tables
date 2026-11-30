@@ -4,7 +4,7 @@
 -->
 # Kick-off agenda
 
-Part of the [buildiq parity project](README.md). This is the agenda for the first meeting between Conduction and Nextcloud GmbH about the plan. Ninety minutes. We want three things out of it: answers to the open questions marked here, agreement on the integration direction, and a date for the first sprint review.
+Part of the [buildiq parity project](README.md). This is the agenda for the first meeting between Conduction and Nextcloud GmbH about the plan. The meeting took place; what was answered is in the [project plan status](06-project-plan.md#answers-of-30-november-2026). The agenda below is updated to the decisions of 30 November. Ninety minutes. We want three things out of it: answers to the open questions marked here, agreement on the integration direction, and a date for the first sprint review.
 
 ## 1. The integration direction, 30 minutes
 
@@ -60,8 +60,8 @@ We leave this point with a yes or no on the registries, and the answer to questi
 
 ## 2. The rows API and identifiers, 15 minutes
 
-- The second rows API: search, filter, sort, paging with total, fields, `format=object`. Parameter names follow Tables conventions. Is `api/2` the right home?
-- One identifier. Columns and views already have `technicalName`. We spread it to tables and applications, so a default CRUD API exists per application and table: `/api/2/apps/{application}/{table}`. The fork's `slug` is gone.
+- The second rows API: search, filter, sort, paging with total, fields, `?shape=object` (agreed on #3096; `format` is already the OCS output parameter). Parameter names follow Tables conventions. Is `api/2` the right home?
+- One identifier: the slug. On #3094 `technicalName` stayed the mutable name of columns and views, and the new identifier is the `slug`. Decided on 30 November: slugs are snake case and immutable everywhere (`table_<id>`, `view_<id>`, `page_<id>`), set on create and never changed. A default CRUD API then exists per application and table: `/api/2/contexts/{contextSlug}/{nodeSlug}` on fork #62, with the `apps` prefix waiting for the rename.
 - The 2.0 rename of context to application in code and API, with `contexts` routes kept as aliases for one release (P14).
 - **Decision wanted.** Tables has three APIs today: `api/1`, `api/2` and 48 internal routes without OpenAPI that the frontend uses for views, rows and shares. Proposal P16: from now on only `api/2` grows, the frontend moves to it, the internal routes retire in 2.0 and `api/1` is frozen. The [API index](13-api-index.md) lists every route and its target. Does Nextcloud GmbH agree, and in which release?
 - The v1 API has outside consumers, Analytics, Forms and the automation connectors, so it stays frozen and new capability lands on `api/2`. See the [rows API](12-rows-api.md).

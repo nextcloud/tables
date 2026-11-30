@@ -38,16 +38,16 @@ An application, as the proposed `api/2` would return it:
 ```json
 {
   "id": 2,
-  "technicalName": "intake",
+  "slug": "intake",
   "name": "Intake",
   "icon": "inbox",
   "description": "Intake of requests for the service desk",
   "version": "1.2.0",
   "configuration": { "landingPage": "home", "theme": "default" },
   "menu": [
-    { "id": 11, "technicalName": "home", "label": "Intake home", "icon": "home", "target": { "type": "view", "id": 6 }, "order": 0 },
-    { "id": 12, "technicalName": "requests", "label": "Requests", "icon": "table", "target": { "type": "table", "id": 4 }, "order": 1, "permission": { "groups": ["servicedesk"] } },
-    { "id": 13, "technicalName": "docs", "label": "Documentation", "icon": "book", "target": { "type": "url", "url": "https://docs.example.org" }, "order": 2 }
+    { "id": 11, "label": "Intake home", "icon": "home", "target": { "type": "view", "id": 6 }, "order": 0 },
+    { "id": 12, "label": "Requests", "icon": "table", "target": { "type": "table", "id": 4 }, "order": 1, "permission": { "groups": ["servicedesk"] } },
+    { "id": 13, "label": "Documentation", "icon": "book", "target": { "type": "url", "url": "https://docs.example.org" }, "order": 2 }
   ],
   "owner": "admin",
   "sharing": []
@@ -60,7 +60,7 @@ A page, a view of type grid, with two widgets as the fork stores them since pull
 {
   "id": 6,
   "uuid": "7c0e…",
-  "technicalName": "home",
+  "slug": "home",
   "title": "Intake home",
   "type": "grid",
   "tableId": null,
@@ -95,7 +95,7 @@ Two names are inconsistent today. The upstream pull request is the moment to fix
 
 **Context versus application.** The code, the database tables and the eleven `contexts` routes say context. The user interface says application in 39 strings and context in one. In 2.0 we rename the code and the API to application. The `tables_contexts_*` tables and classes become `tables_applications_*`, `api/2/applications` routes arrive, and the `api/2/contexts` routes stay for one release as aliases. That keeps Analytics, Forms and the connectors working.
 
-**Technical name versus slug.** Upstream columns and views already carry a `technicalName`, validated as `^[a-z][a-z0-9_]*$`, and the row API already returns `dataByAlias` keyed by it. The fork had added a separate `slug` on views and applications. Pull request #7 removed it and gave applications and menu items `technicalName` with the same pattern. What remains is the same field on tables, so a default CRUD route per application and table can exist. That is debt removal, not a feature.
+**Technical name versus slug.** Upstream columns and views carry a `technicalName`, validated as `^[a-z][a-z0-9_]*$`, and the row API returns `dataByAlias` keyed by it. On #3094 `technicalName` stayed the mutable name of columns and views, and the new identifier became the `slug`. Decided on 30 November: slugs are snake case and immutable everywhere. A default slug is `table_<id>`, `view_<id>` or `page_<id>`. It is set on create and never changes. Upstream pages already work this way; fork #61 and #62, kebab case today, adapt. Menu items have neither: they point at their target. With slugs on applications, tables and views, a default CRUD route per application and table can exist.
 
 ## Request paths
 
@@ -105,7 +105,7 @@ The shell is the fork's standalone route `/apps/tables/app/{technicalName}`. The
 
 ## The Tables API speaks objects
 
-Proposal P1: the server translates between Tables storage and the object shape the components expect. A second rows API lists the rows of a table or view with search, filter, sort, paging, field selection and `format=object`. It returns `{results, total, page, pages}` with rows as flat objects keyed by technical name, plus a metadata block. A schema endpoint returns a table as JSON Schema. We point the frontend store at these endpoints with URL and parameter changes only. What remains in the browser is configuration, not a shape mapper. The [component list](03-component-list.md) names the methods and their callers. The [types and formats](10-types-and-formats.md) document names the mapping rules.
+Proposal P1: the server translates between Tables storage and the object shape the components expect. A second rows API lists the rows of a table or view with search, filter, sort, paging, field selection and `?shape=object`. It returns `{results, total, page, pages}` with rows as flat objects keyed by technical name, plus a metadata block. A schema endpoint returns a table as JSON Schema. We point the frontend store at these endpoints with URL and parameter changes only. What remains in the browser is configuration, not a shape mapper. The [component list](03-component-list.md) names the methods and their callers. The [types and formats](10-types-and-formats.md) document names the mapping rules.
 
 Nested data is column types, proposal P2. Relation holds objects, array holds lists of scalars, json holds opaque blobs, file holds Files nodes. The [questions and proposals](09-questions-and-proposals.md) carry the rules that keep this honest.
 
@@ -123,7 +123,7 @@ Three APIs exist today, which is the problem proposal P16 addresses:
 
 The internal routes are what Tables' own frontend calls for views, rows and shares, while it already calls `api/2` for applications and tables. So the primary consumer of Tables runs on an API with no OpenAPI description and no declared schemas, and most capabilities exist twice or three times. Proposal P16 moves the frontend to `api/2` and retires the internal routes in 2.0. The [API index](13-api-index.md) lists every route by capability and where it lands.
 
-Proposal P12 is the rule: neither version changes shape. Rows arrive on `api/2` as new endpoints with the object format, next to the existing tables and contexts routes. The `api/1` rows stay for Analytics, Forms and the connectors. A client that wants the old cell shape on `api/2` asks for `format=cells`. The [rows API](12-rows-api.md) document holds both shapes.
+Proposal P12 is the rule: neither version changes shape. Rows arrive on `api/2` as new endpoints, next to the existing tables and contexts routes. The `api/1` rows stay for Analytics, Forms and the connectors. On `api/2` the cell shape stays the default, and a client asks for objects with `?shape=object`, as agreed on #3096. The parameter is `shape` because `format` is already the OCS output parameter (`format=xml`). The [rows API](12-rows-api.md) document holds both shapes.
 
 ## Manifest exchange
 
@@ -143,7 +143,7 @@ Three layers, all existing Tables mechanisms:
 
 ## What stays in nc-vue
 
-Components with no reliance that are purely presentational can be shared later. For now we copy what we need into Tables. Because the copies keep the same shape, the library versions can replace them when Tables adopts nextcloud-vue. We add no `@conduction/nextcloud-vue` dependency before 16 February.
+Components with no reliance that are purely presentational can be shared later. For now we copy what we need into Tables. Because the copies keep the same shape, the library versions can replace them when Tables adopts nextcloud-vue. We add no `@conduction/nextcloud-vue` dependency before Tables 3.0.
 
 ## Before you design something new
 

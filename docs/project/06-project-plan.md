@@ -14,9 +14,11 @@ Part of the [buildiq parity project](README.md).
 | 12 October 2026 | sprint 1 starts |
 | 15 January 2027 | code freeze: every feature that ships is merged on the fork and green |
 | 18 January to 12 February 2027 | stabilisation: bugs, upgrade tests, documentation, upstream slices |
-| 16 February 2027 | release |
+| with Tables 3.0, date open | release: the work ships in upstream Tables 3.0; #3310 names the Nextcloud 36 release as the target for 3.0 |
 
 Seven two-week sprints run before the freeze, 70 working days in all. Sprint 6 has eight working days because of the holidays. Every sprint ends with a review together with Nextcloud GmbH.
+
+Changed on 30 November: there is no release of our own on 16 February. What this project builds ships with upstream Tables 3.0, so the release date is the 3.0 date, which Nextcloud GmbH sets and we do not know yet. The freeze and the stabilisation weeks have not moved. Whether they follow the 3.0 schedule is open.
 
 ## Team
 
@@ -37,18 +39,20 @@ Rule of thumb for the sizes below: one developer does about two medium items, or
 | M2 pages and widgets | 3 to 4 | detail, form and settings page types, aggregation API and widgets, presentational widget set, relations with inverse, file attachments, row audit, advisory locks | parts: audit, locks |
 | M3 designer | 5 | visibility rules with server-side gating, actions and sidebar editors, index page configuration, menu sections and nesting, application settings and preferences, templates | parts: actions editor, templates |
 | M4 manifest exchange | 6 | export and import of an application as a manifest with its schemes; a buildiq manifest imports | no |
-| M5 packaging | 7 | generate an installable Nextcloud app from an application; release candidate | yes, as a whole |
+| M5 packaging | 7 | generate an installable Nextcloud app from an application; ready for Tables 3.0 | yes, as a whole |
 
 ## Status on 30 November 2026
 
-Week 49, the second week of sprint 4. The plan below stays as it was written. This section says per item where it stands, and proposes a new target where an item slipped. A proposed target is a proposal for the sprint 4 review, not a decision.
+Week 49, the second week of sprint 4 by the calendar above. The sprint count was not reset. The plan below stays as it was written, except the dates and the user reviews, which changed on 30 November. This section says per item where it stands, and proposes a new target where an item slipped. A proposed target is a proposal for the sprint 4 review, not a decision. What Ruben decided on 30 November says "decided".
 
 "On the fork" means a review draft on ConductionNL/tables that is not yet an upstream pull request. "Upstream" means nextcloud/tables.
 
 ### Two changes upstream that move the plan
 
 - `main` is 3.0.0-dev and supports Nextcloud 34 to 36 (#3310). Nextcloud 33 is dropped there. The pull request names the Nextcloud 36 release as the target for 3.0. Everything this project sends upstream now lands in 3.0.
-- `stable2` is the 2.x line for Nextcloud 33 to 35. 2.5.0 came from it. The grid page work (#3131 to #3133) and the fixes #3204, #3230 and #3341 are on `main` only. #3197 and #3299 are in 2.5.0.
+- `stable2` is the 2.x line for Nextcloud 33 to 35. 2.5.0 came from it. The grid page work (#3131 to #3133) is on `main` only. #3197 and #3299 are in 2.5.0.
+- Decided: the fixes #3204, #3230 and #3341 are backported to `stable2`. #3204 is done (#3340, merged). #3230 is in review as #3353. The backport of #3341 was requested on 30 November.
+- Decided: this project ships with Tables 3.0. Schleswig-Holstein and the first municipalities run Nextcloud 34 or later, so the dropped Nextcloud 33 is no problem for them.
 
 ### Before sprint 1, the foundation
 
@@ -70,20 +74,20 @@ Two bug fixes outside the plan are in review: #3178 (404 for an unreachable row)
 | Item | Status | Evidence | Proposed target |
 |---|---|---|---|
 | indexes on the cell tables | done upstream | #3249, issue #3092 closed | |
-| row uuids with backfill, routes by uuid | on the fork; the upstream pull request #3253 was closed in favour of #3229 by another contributor, which has changes requested | fork #60, #3229, issue #3093 | merged upstream in sprint 5 |
-| slugs on applications, tables and views; row routes by application and table slug | on the fork; on #3094 the name became `slug` and Ruben decided slugs are immutable | fork #61, #62 | upstream pull request in sprint 5 |
-| rows listing on `api/2`: filter, sort, search, paging with total, fields | on the fork; `filter[{column}][{operator}]` and a limit clamp of 500 agreed on #3095 | fork #63 | upstream pull request in sprint 5 |
+| row uuids with backfill, routes by uuid | decided: foolfitz's upstream #3229 goes forward and fork #60 closes; our uuid routes build on #3229. #3229 has changes requested | #3229, fork #60, issue #3093 | our uuid routes once #3229 is merged |
+| slugs on applications, tables and views; row routes by application and table slug | on the fork. Decided: slugs are snake case and immutable everywhere, such as `table_<id>`, `view_<id>` and `page_<id>`, set on create and never changed. Fork #61 and #62 adapt to this before they go upstream | fork #61, #62, issue #3094 | upstream pull request in sprint 5 |
+| rows listing on `api/2`: filter, sort, search, paging with total, fields | on the fork; `filter[{column}][{operator}]` and a limit clamp of 500 agreed on #3095. When the rows pull requests go upstream is a question for Robert | fork #63 | upstream pull request in sprint 5 |
 | object shape on read and write | on the fork as `?shape=object`; agreed on #3096 | fork #65, #66, #67 | upstream pull request in sprint 5 |
 | `format` on columns, formats registry, pattern enforcement | agreed on #3128: a nullable `format` column on text-line and plain-number columns; no code found | issues #3128, #3129 | sprint 5 |
 | JSON Schema export and flat import | fork branches `feat/3130/*`, no pull request; nested import is a new issue | issue #3130, #3351 | sprint 5 |
-| json and file column types | not started | none found | unknown, see the questions |
-| store on the rows and schema endpoints | not started in Tables | none found | after the rows listing is upstream |
+| json and file column types | not started. Decided: a deliberate change of plan, the nc-vue components come first | none found | a later sprint, owner open |
+| store on the rows and schema endpoints | not started in Tables. Decided: moved with the json and file types | none found | a later sprint, owner open |
 | aggregation endpoint, distinct values, `extend` | not started | none found | sprint 6, or behind the freeze with the aggregation widgets |
-| `api/2` routes for internal-only capabilities (P16) | issue only | #3205 | unknown |
+| `api/2` routes for internal-only capabilities (P16) | issue only; no written answer from Nextcloud GmbH on P16 found, see answer 9 | #3205 | unknown |
 | tag column type, per-table search index (P9) | issues only | #3206, #3207 | unknown |
 | benchmark baseline | a first round on the 100k row table on the fork: paging 0.35 s, text filter 1.28 s, search with filter 13.1 s | fork #63 | round 1 in sprint 5 |
 | specification of the JSON Schema mapping, formats and the rows request syntax | written as the issues above | #3094, #3095, #3096, #3128, #3130 | |
-| acceptance specs for paths 1 and 4 | unknown | | |
+| acceptance specs for paths 1 and 4 | do not exist yet: open work | | |
 
 ### M2 pages and widgets, planned sprints 3 and 4
 
@@ -92,7 +96,7 @@ Two bug fixes outside the plan are in review: #3178 (404 for an unreachable row)
 | widgets on the grid | upstream: header, text, data and tables; tabs in review | `GridWidgetTypes` on `main`, #3212 | |
 | copy of the keep widgets (label, image, link, tile, video and the rest) | not started in Tables | none found | sprint 6 |
 | nc-vue components | merged: NcStepper (#9162), NcDateTimePicker presets (#9160), NcNoteCard neutral type and actions slot (#9155); approved: NcCard (#9144), NcBreadcrumbs as data (#9141); changes requested: NcTabs (#9143), NcStatsBlock (#9142), NcTable (#9128); waiting for review: NcIconPicker (#9163), NcCard sections (#9161), NcChip (#9129), NcPagination (#9127); closed: NcLockIndicator and NcLockedBanner (#9145) | nextcloud-libraries/nextcloud-vue | |
-| Tables frontend store with cache (P13) | not started | none found | unknown |
+| Tables frontend store with cache (P13) | not started. Decided: a deliberate change of plan, the nc-vue components come first | none found | a later sprint, owner open |
 | aggregation widgets | not started | none found | behind the freeze if the aggregation endpoint moves |
 | relations extended: filter, sort, inverse, inline resolve | issues only | #3347, #3348 | unknown |
 | array column type, delete behaviour on relation and file columns (P10) | issues only | #3349, #3350 | unknown |
@@ -102,8 +106,10 @@ Two bug fixes outside the plan are in review: #3178 (404 for an unreachable row)
 | calendar item and contact column types | not started | none found | unknown |
 | application settings, preferences, group permission fields | not started | none found | unknown |
 | settings page type | not started | none found | unknown |
-| design of the detail and form page, manifest field mapping | unknown | | |
-| acceptance specs for paths 2, 3 and 5, benchmark round 2, persona round | unknown | | |
+| design of the detail and form page | does not exist yet: open work | | before user review 2 |
+| manifest field mapping | unknown | | |
+| acceptance specs for paths 2, 3 and 5, persona round | do not exist yet: open work | | |
+| benchmark round 2 | unknown | | |
 
 ### M3 to M5, planned sprints 5 to 7
 
@@ -111,22 +117,34 @@ Two bug fixes outside the plan are in review: #3178 (404 for an unreachable row)
 |---|---|---|
 | M3 designer | menu groups one level deep are in review; the rest has not started | #3135 |
 | M4 manifest exchange | the scheme export and import now carry pages, widgets and the menu, in review; the manifest routes have not started | #3201, #3138 |
-| M5 packaging | not started; a generated app needs Nextcloud 34 or later as long as it builds on 3.0 | #3310 |
+| M5 packaging | not started; a generated app needs Nextcloud 34 or later as long as it builds on 3.0, which the first users run | #3310 |
 | context to application rename (P14), planned sprint 4 | not started; the fork slug routes keep the `/api/2/contexts/` prefix and leave the rename to a separate change | fork #62 |
 
-### Open questions on 30 November 2026
+### Answers of 30 November 2026
 
-1. By the calendar above, week 49 is sprint 4. Some notes call it sprint 5. Was the sprint count reset, or does the calendar stand?
-2. When does Tables 3.0 ship? #3310 names the Nextcloud 36 release as the target. Does the 16 February release ship as a fork build on 3.0-dev, or wait for 3.0?
-3. Do the customers that run their own applications on Tables, Schleswig-Holstein first, run Nextcloud 34 or later? If not, they cannot get the builder from `main`.
-4. Should the bug fixes #3204, #3230 and #3341 be backported to `stable2`?
-5. Remko's pull requests in this period went to nc-vue and to reviews of the fork rows work. Who builds the json and file column types and the frontend store? Is that a change of plan or a slip?
-6. Do the rows PRs (#60 to #67) go upstream now, one by one, or after the menu and the grid pages UI have merged?
-7. #3229 and fork #60 both add row uuids. Who is foolfitz, and which of the two goes forward?
-8. Page slugs upstream are snake case (`page_<id>`, `[a-z][a-z0-9_]*`). The fork slugs for applications, tables and views are kebab case (`table-{id}`). Fork #61 also locks a slug only while the application is shared, where #3094 decided slugs are immutable. Which pattern and which rule hold?
-9. Did the kick-off with Nextcloud GmbH take place, and are the answers to Q2, Q6 and P16 written down somewhere?
-10. User review 1 is planned for the week of 7 December and shows detail and form pages that do not exist yet. Does it go ahead with the grid pages and the menu instead, or move?
-11. Is there anything for the acceptance specs, the persona round and the designs of the detail and form page that this update could not find?
+Ruben answered the open questions of this update on 30 November.
+
+1. **Sprint count.** It is sprint 4 by the calendar. The count was not reset.
+2. **Release.** Our own release on 16 February is dropped. The work ships with upstream Tables 3.0. `main` is 3.0.0-dev and #3310 targets Nextcloud 36. The dates above and the [risks](07-risks.md#decisions-of-30-november) are updated.
+3. **Nextcloud versions.** Schleswig-Holstein and the first municipalities run Nextcloud 34 or later, so `main` reaches them.
+4. **Backports to `stable2`.** All three go back. #3204 is done (#3340, merged). #3230 is in review as #3353. #3341 was requested on 30 November.
+5. **json and file column types, frontend store.** A deliberate change of plan: Remko does the nc-vue components first. The types and the store move to a later sprint. Owner open.
+6. **Robert's rows pull requests (fork #60 to #67) going upstream.** Open, a question for Robert.
+7. **Row uuid.** foolfitz's upstream #3229 goes forward. Fork #60 closes. Our uuid routes build on #3229.
+8. **Slugs.** Snake case and immutable everywhere: `table_<id>`, `view_<id>`, `page_<id>`, set on create, never changed. Fork #61 and #62 adapt to this before they go upstream.
+9. **Kick-off.** The kick-off with Nextcloud GmbH took place. The answers to Q2, Q6 and P16 were to be on [nextcloud/tables#3099](https://github.com/nextcloud/tables/issues/3099). What the issue holds on 30 November:
+   - Q2, the integration direction: no answer from Nextcloud GmbH. The closest is Conduction's own reply of [22 October](https://github.com/nextcloud/tables/issues/3099#issuecomment-6335663582): the work aims to let apps register widgets for Tables, so a Deck card, a board or a text file can become a widget. Still open.
+   - P16, one API on `api/2`: not mentioned on #3099. Still open.
+   - Q6: there is no Q6 in [questions and proposals](09-questions-and-proposals.md). Sprint 1 names it next to Q2. What Q6 was has to be written down first.
+   - What #3099 does settle from Nextcloud GmbH: blizzz, [22 October](https://github.com/nextcloud/tables/issues/3099#issuecomment-6338805201): store JSON in a text column, not in the database JSON column type, and give data that may be queried its own column. enjeck, [18 November](https://github.com/nextcloud/tables/issues/3099#issuecomment-6972056831): a data widget keeps its table or view in a column on the widget, no generated header on the start page, one tables overview widget on the start page, no preference on header colours. All four are in the pull requests ([19 November](https://github.com/nextcloud/tables/issues/3099#issuecomment-7004541853)).
+10. **User review 1.** Goes ahead in the week of 7 December with what exists: grid pages, the start page, tabs, widgets and the menu. Detail and form pages move to user review 2.
+11. **Acceptance specs, persona results, designs of the detail and form page.** None exist yet. They are open work.
+
+Still open after 30 November:
+
+- For Robert: do the rows pull requests (fork #60 to #67) go upstream now, one by one, or after the menu and the grid pages UI have merged? Fork #60 closes either way.
+- For Nextcloud GmbH: a written answer on Q2 and P16, and the date of Tables 3.0.
+- Who owns the json and file column types and the frontend store, and in which sprint.
 
 ## Sprint plan
 
@@ -144,7 +162,7 @@ Proposal P5: Robert and Remko work the types and the API extensions together, be
 | Owner | Item | Size |
 |---|---|---|
 | Robert | indexes on the cell tables, `(column_id, row_id)` and `(column_id, value)`; row uuids with backfill and routes by uuid; `technicalName` on tables and applications and the default CRUD routes `/api/2/apps/{application}/{table}` (P15) | M |
-| Robert | rows v2 listing for tables and views: search, filter with the twelve operators, sort, page and limit with total, fields, `format=object`; object format accepted on create and update | L |
+| Robert | rows v2 listing for tables and views: search, filter with the twelve operators, sort, page and limit with total, fields, `?shape=object`; object shape accepted on create and update | L |
 | Robert | `format` on columns, the formats registry with the first twelve validators, pattern enforcement; JSON Schema export and flat import | M |
 | Remko | the json and file column types end to end: migration, mapper, cell editor, renderer, filter UI, import and export, OpenAPI | L |
 | Remko | the store pointed at the Tables rows v2 and schema endpoints: URL and parameter changes, the data widget on it | S |
@@ -223,10 +241,12 @@ From December every sprint review is followed by a user review. That is an onlin
 
 | Date | Session | Shows |
 |---|---|---|
-| week of 7 December 2026 | user review 1 | detail and form pages, data widgets, the designer so far |
-| week of 4 January 2027 | user review 2 | visibility rules, actions, sidebar, templates, manifest export and import |
-| week of 25 January 2027 | user review 3 | the release candidate, a packaged application, the upgrade path |
-| week of 8 February 2027 | user review 4 | fixes from review 3, go or no go for 16 February |
+| week of 7 December 2026 | user review 1 | what exists: grid pages, the start page, tabs, widgets, the menu |
+| week of 4 January 2027 | user review 2 | detail and form pages, visibility rules, actions, sidebar, templates, manifest export and import |
+| week of 25 January 2027 | user review 3 | the state of the work for Tables 3.0, a packaged application, the upgrade path |
+| week of 8 February 2027 | user review 4 | fixes from review 3, what goes into Tables 3.0 |
+
+Changed on 30 November: review 1 shows what exists, and the detail and form pages move to review 2.
 
 How a session runs. Ruben demonstrates one acceptance path from [testing and acceptance](08-testing-and-acceptance.md) live. Two or three participants then try the same path on a shared test instance while the others watch. Open discussion closes it. Thijn records findings as issues, in the participant's words and with the screen they were on. We triage within a week, and every participant hears what happened to their finding.
 

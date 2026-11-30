@@ -47,7 +47,7 @@ The index is `GET /ocs/v2.php/apps/tables/api/1/tables/{tableId}/rows?limit=&off
 ]
 ```
 
-`dataByAlias` is only filled for columns that have a technical name. That alias is the pattern this plan builds on. The object format on `api/2` is `dataByAlias` flattened, and spreading `technicalName` to tables (P15) is the debt between today's API and a default CRUD route per application and table. Selection values are the magic string `@selection-id-{id}`. Relation values are target row ids. Usergroup values are `{id, type, displayName}` objects.
+`dataByAlias` is only filled for columns that have a technical name. That alias is the pattern this plan builds on. The object shape on `api/2` is `dataByAlias` flattened. Slugs on applications, tables and views (P15, fork #61) give the default CRUD route per application and table. Since 30 November they are snake case and immutable, such as `table_<id>`. Selection values are the magic string `@selection-id-{id}`. Relation values are target row ids. Usergroup values are `{id, type, displayName}` objects.
 
 ## Today: a single row
 
@@ -55,12 +55,12 @@ A single row is `GET /ocs/v2.php/apps/tables/api/1/rows/{rowId}`, in the same sh
 
 ## Proposed: non-breaking additions to `api/2`
 
-Everything below is an addition. No existing route changes its parameters or its response. The components need two resources. The **table endpoint** lists the rows of one table or view as a collection. The **item endpoint** returns one row by uuid. Both sit in the OCS envelope. Routes exist by id and, once tables carry a technical name, by technical name under the application:
+Everything below is an addition. No existing route changes its parameters or its response. The components need two resources. The **table endpoint** lists the rows of one table or view as a collection. The **item endpoint** returns one row by uuid. Both sit in the OCS envelope. Routes exist by id and by slug under the application:
 
 ```
 GET    /api/2/tables/{tableId}/rows
 GET    /api/2/views/{viewId}/rows
-GET    /api/2/apps/{applicationTechnicalName}/{tableTechnicalName}
+GET    /api/2/contexts/{contextSlug}/{nodeSlug}
 GET    /api/2/rows/{uuid}
 POST   /api/2/tables/{tableId}/rows
 PUT    /api/2/rows/{uuid}
@@ -77,7 +77,7 @@ Collection and item, side by side:
 | | Table endpoint | Item endpoint |
 |---|---|---|
 | read | `GET /api/2/tables/{id}/rows` | `GET /api/2/rows/{uuid}` |
-| by technical name | `GET /api/2/apps/{application}/{table}` | `GET /api/2/apps/{application}/{table}/{uuid}` |
+| by slug | `GET /api/2/contexts/{contextSlug}/{nodeSlug}` | `GET /api/2/contexts/{contextSlug}/{nodeSlug}/{rowId}` |
 | create | `POST /api/2/tables/{id}/rows` | |
 | update | | `PUT /api/2/rows/{uuid}`, `PATCH` for partial |
 | delete | `DELETE /api/2/tables/{id}/rows?ids=` for bulk | `DELETE /api/2/rows/{uuid}` |
@@ -93,7 +93,7 @@ Index parameters:
 | `page`, `limit` | `page=2&limit=25` | default limit 25, maximum 500 |
 | `fields` | `fields=name,email` | return only these |
 | `extend` | `extend=customer` | resolve relation cells inline |
-| `format` | `format=object` | default `object` on `api/2`; `cells` returns today's shape |
+| `shape` | `shape=object` | `cells` is the default and returns today's shape; `object` returns the shape below. Agreed on #3096. Not `format`, which is already the OCS output parameter |
 
 Index response:
 
