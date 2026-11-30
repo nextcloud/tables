@@ -45,6 +45,7 @@ final class ContextServiceTest extends TestCase {
 	private MockObject $pageContentMapper;
 	private MockObject $userManager;
 	private MockObject $auditLogService;
+	private MockObject $logger;
 	private bool $contextExists = true;
 	/** @var list<string> the writes of a test in the order they ran */
 	private array $calls = [];
@@ -62,7 +63,7 @@ final class ContextServiceTest extends TestCase {
 		$this->contextNodeRelMapper = $this->createMock(ContextNodeRelationMapper::class);
 		$this->pageMapper = $this->createMock(PageMapper::class);
 		$this->pageContentMapper = $this->createMock(PageContentMapper::class);
-		$logger = $this->createMock(LoggerInterface::class);
+		$this->logger = $this->createMock(LoggerInterface::class);
 		$this->permissionsService = $this->createMock(PermissionsService::class);
 		$this->userManager = $this->createMock(IUserManager::class);
 		$this->auditLogService = $this->createMock(AuditLogServiceInterface::class);
@@ -79,7 +80,7 @@ final class ContextServiceTest extends TestCase {
 			$this->contextNodeRelMapper,
 			$this->pageMapper,
 			$this->pageContentMapper,
-			$logger,
+			$this->logger,
 			$this->permissionsService,
 			$this->userManager,
 			$this->auditLogService,
@@ -537,6 +538,31 @@ final class ContextServiceTest extends TestCase {
 
 		self::assertInstanceOf(ContextNodeRelation::class, $insertedRelation);
 		self::assertSame(Application::PERMISSION_READ, $insertedRelation->getPermissions());
+	}
+
+	public function testCreateSkipsANodeThatFailsToBeAddedAndLogsIt(): void {
+		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
+			$context->id = 9;
+			return $context;
+		});
+		$this->permissionsService->method('canManageNodeById')->willReturn(true);
+		$this->contextNodeRelMapper->method('insert')->willThrowException(new Exception('insert failed'));
+		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page): Page {
+			$page->id = 1;
+			return $page;
+		});
+		$this->logger->expects($this->once())
+			->method('warning')
+			->with(
+				'Could not add node {ntype}/{nid} to context {cid}, skipping.',
+				$this->callback(static fn (array $logContext): bool => $logContext['cid'] === 9
+					&& $logContext['ntype'] === 0
+					&& $logContext['nid'] === 5),
+			);
+
+		$context = $this->service->create('Projects', 'icon', '', [['id' => 5, 'type' => 0]], 'alice', Application::OWNER_TYPE_USER);
+
+		self::assertSame([], $context->getNodes());
 	}
 
 	public function testDeleteLogsCriticalAction(): void {

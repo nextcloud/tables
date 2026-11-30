@@ -641,7 +641,7 @@ class ContextService {
 					'ntype' => $node['type'],
 					'nid' => $node['id'],
 					'permissions' => $node['permissions'] ?? '',
-					'cid' => $context['id'],
+					'cid' => $context->getId(),
 					'exception' => $e,
 				]);
 			}
