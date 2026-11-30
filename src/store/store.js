@@ -118,11 +118,21 @@ export const useTablesStore = defineStore('store', {
 		},
 		setTable(table) {
 			const index = this.tables.findIndex(t => t.id === table.id)
-			this.tables.splice(index, 1, table)
+			if (index !== -1) {
+				this.tables[index] = table
+			}
 		},
 		setView(view) {
 			const index = this.views.findIndex(v => v.id === view.id)
-			this.views[index] = view
+			if (index !== -1) {
+				this.views[index] = view
+			}
+
+			const tableViews = this.tables.find(t => t.id === view.tableId)?.views
+			const tableIndex = tableViews?.findIndex(v => v.id === view.id) ?? -1
+			if (tableIndex !== -1) {
+				tableViews[tableIndex] = view
+			}
 		},
 		setContext(context) {
 			const index = this.contexts.findIndex(c => c.id === context.id)
@@ -228,7 +238,7 @@ export const useTablesStore = defineStore('store', {
 			views.push(res.data)
 			this.setViews(views)
 			const table = this.tables.find(t => t.id === res.data.tableId)
-			table.views.push(res.data)
+			table?.views.push(res.data)
 
 			return res.data.id
 		},
@@ -243,11 +253,8 @@ export const useTablesStore = defineStore('store', {
 				return false
 			}
 
-			const view = res.data
-			const views = this.views
-			const index = views.findIndex(v => v.id === view.id)
-			views[index] = view
-			this.setViews([...views])
+			this.setView(res.data)
+			this.setViews([...this.views])
 			return true
 		},
 
@@ -261,7 +268,14 @@ export const useTablesStore = defineStore('store', {
 
 			const views = this.views
 			const index = views.findIndex(v => v.id === viewId)
-			views.splice(index, 1)
+			if (index !== -1) {
+				const tableViews = this.tables.find(t => t.id === views[index].tableId)?.views
+				const tableIndex = tableViews?.findIndex(v => v.id === viewId) ?? -1
+				if (tableIndex !== -1) {
+					tableViews.splice(tableIndex, 1)
+				}
+				views.splice(index, 1)
+			}
 			this.setViews([...views])
 			return true
 		},
@@ -270,12 +284,7 @@ export const useTablesStore = defineStore('store', {
 			let res = null
 			try {
 				res = await axios.get(generateUrl('/apps/tables/view/table/' + tableId))
-				// Set Views
-				const views = this.views
-				res.data.forEach(view => {
-					const index = views.findIndex(v => v.id === view.id)
-					this.views[index] = view
-				})
+				res.data.forEach(view => this.setView(view))
 			} catch (e) {
 				displayError(e, t('tables', 'Could not reload view.'))
 				return false
@@ -310,10 +319,7 @@ export const useTablesStore = defineStore('store', {
 				return false
 			}
 
-			const table = res.data
-			const tables = this.tables
-			const index = tables.findIndex(t => t.id === table.id)
-			this.tables[index] = table
+			this.setTable(res.data)
 			return true
 		},
 
@@ -326,6 +332,9 @@ export const useTablesStore = defineStore('store', {
 			}
 
 			const index = this.views.findIndex(v => v.id === id)
+			if (index === -1) {
+				return true
+			}
 			const view = this.views[index]
 			view.favorite = true
 			this.setView(view)
@@ -342,6 +351,9 @@ export const useTablesStore = defineStore('store', {
 			}
 
 			const index = this.views.findIndex(v => v.id === id)
+			if (index === -1) {
+				return true
+			}
 			const view = this.views[index]
 			view.favorite = false
 			this.setView(view)
@@ -358,6 +370,9 @@ export const useTablesStore = defineStore('store', {
 			}
 
 			const index = this.tables.findIndex(t => t.id === id)
+			if (index === -1) {
+				return true
+			}
 			const table = this.tables[index]
 			table.favorite = true
 			this.setTable(table)
@@ -374,6 +389,9 @@ export const useTablesStore = defineStore('store', {
 			}
 
 			const index = this.tables.findIndex(t => t.id === id)
+			if (index === -1) {
+				return true
+			}
 			const table = this.tables[index]
 			table.favorite = false
 			this.setTable(table)
@@ -446,6 +464,7 @@ export const useTablesStore = defineStore('store', {
 				}
 			} catch (e) {
 				displayError(e, t('tables', 'Could not insert application.'))
+				this.setLoading({ key: 'contexts', value: false })
 				return false
 			}
 			const contexts = this.contexts
@@ -457,19 +476,15 @@ export const useTablesStore = defineStore('store', {
 		},
 
 		async updateContext({ id, data, previousReceivers, receivers, displayMode }) {
-			let res = null
 			try {
-				res = await axios.put(generateOcsUrl('/apps/tables/api/2/contexts/' + id), data)
+				await axios.put(generateOcsUrl('/apps/tables/api/2/contexts/' + id), data)
 				await this.shareContext({ id, previousReceivers, receivers, displayMode })
 			} catch (e) {
 				displayError(e, t('tables', 'Could not update application.'))
 				return false
 			}
 
-			const context = res.data.ocs.data
-			const index = this.contexts.findIndex(c => c.id === context.id)
-			this.contexts[index] = context
-
+			await this.loadContext({ id }).catch(() => {})
 			return true
 		},
 
@@ -483,7 +498,9 @@ export const useTablesStore = defineStore('store', {
 
 			const tables = this.tables
 			const index = tables.findIndex(t => t.id === id)
-			tables.splice(index, 1)
+			if (index !== -1) {
+				tables.splice(index, 1)
+			}
 			this.setTables([...tables])
 			return true
 		},
@@ -519,14 +536,17 @@ export const useTablesStore = defineStore('store', {
 
 		async getContextsTablesAndViews() {
 			for (const context of this.contexts) {
-				for (const node of Object.values(context?.nodes)) {
-					if (parseInt(node.node_type) === NODE_TYPE_TABLE) {
-						await this.loadContextTable({ id: node.node_id })
-					} else if (parseInt(node.node_type) === NODE_TYPE_VIEW) {
-						await this.loadContextView({ id: node.node_id })
+				for (const node of Object.values(context?.nodes ?? {})) {
+					try {
+						if (parseInt(node.node_type) === NODE_TYPE_TABLE) {
+							await this.loadContextTable({ id: node.node_id })
+						} else if (parseInt(node.node_type) === NODE_TYPE_VIEW) {
+							await this.loadContextView({ id: node.node_id })
+						}
+					} catch (e) {
+						console.error('Could not load resource ' + node.node_id + ' of application ' + context.id, e)
 					}
 				}
-
 			}
 		},
 
@@ -632,7 +652,9 @@ export const useTablesStore = defineStore('store', {
 
 			const contexts = this.contexts
 			const index = contexts.findIndex(c => c.id === id)
-			contexts.splice(index, 1)
+			if (index !== -1) {
+				contexts.splice(index, 1)
+			}
 			this.setContexts([...contexts])
 			return true
 		},
@@ -646,7 +668,9 @@ export const useTablesStore = defineStore('store', {
 			}
 			const contexts = this.contexts
 			const index = contexts.findIndex(c => c.id === context.id)
-			contexts.splice(index, 1)
+			if (index !== -1) {
+				contexts.splice(index, 1)
+			}
 			this.setContexts([...contexts])
 			return true
 		},
@@ -661,7 +685,9 @@ export const useTablesStore = defineStore('store', {
 
 			const tables = this.tables
 			const index = tables.findIndex(t => t.id === tableId)
-			tables.splice(index, 1)
+			if (index !== -1) {
+				tables.splice(index, 1)
+			}
 			this.setTables([...tables])
 			return true
 		},
