@@ -220,6 +220,7 @@ export async function ensureNavigationOpen(page: Page) {
 
 export async function openCreateRowModal(page: Page) {
 	await waitForAppToFinishLoading(page)
+	await expect(page.locator('[data-cy="createRowModal"]')).toBeHidden({ timeout: 10000 })
 
 	const createRowButton = page.locator('[data-cy="createRowBtn"]').filter({ hasText: 'Create row' }).first()
 	for (let attempt = 1; attempt <= 2; attempt++) {
