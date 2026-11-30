@@ -4,6 +4,8 @@
 -->
 # buildiq parity on Nextcloud Tables
 
+> This plan now lives in Conduction's Nextcloud, folder Talk/Nextcloud Tables; this copy is no longer updated, last state 30 November 2026.
+
 We want to build applications in Nextcloud Tables the way buildiq builds them on OpenRegister today, without OpenRegister. This is the plan. It is written for Conduction and Nextcloud GmbH together.
 
 The work ships with upstream Tables 3.0. There is no release of our own on 16 February (decided 30 November). Code freeze 15 January 2027.
