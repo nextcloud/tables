@@ -8,6 +8,27 @@ We want to build applications in Nextcloud Tables the way buildiq builds them on
 
 Ship date 16 February 2027, code freeze 15 January 2027.
 
+## Status on 30 November 2026
+
+This is week 49, the second week of sprint 4 in the [project plan](06-project-plan.md). The freeze is seven weeks away.
+
+- The foundation did not go upstream as one pull request. It went in slices. The grid page data model, the widget lifecycle and the pages and widgets API are merged in nextcloud/tables (#3131, #3132, #3133). The menu, its export and import, four import follow-ups and the seven pull requests of the grid pages UI are in review.
+- nextcloud/tables `main` is now 3.0.0-dev and needs Nextcloud 34 or later (#3310). The application builder work lands in 3.0. The 2.x line goes on in `stable2`, and 2.5.0 was released from it without the grid pages.
+- The rows work of M1 is agreed on the upstream issues and built on the fork. Upstream so far are the cell value indexes only (#3249). Row uuids, slugs, the rows listing and the object shape are review drafts on the fork (#60 to #67), not yet upstream pull requests.
+- The frontend items of sprints 1 to 3 have not started in Tables: no branch or pull request exists for the json and file types, the store, the copied widgets, the aggregation widgets, or the detail and form pages. Remko's nc-vue pull requests are moving: three merged, two approved.
+- M2 to M5 have not started, except the menu with one level of nesting from M3, which is in review.
+
+| Milestone | Done | In review | Open | At risk |
+|---|---|---|---|---|
+| foundation (before sprint 1) | grid page data model (#3131), widget lifecycle (#3132), pages and widgets on `api/2` (#3133), four fixes (#3204, #3230, #3299, #3341) | menu (#3135), menu export and import (#3138), import follow-ups (#3200 to #3203), grid pages UI (#3211 to #3217, only #3211 approved) | follow-up issues #3342 to #3346 | yes: planned before sprint 1, half of it merged |
+| M1 data foundation | cell value indexes (#3249), 100k row benchmark table with a first round (fork #63) | on the fork: row uuids (#60), slugs for applications, tables and views (#61, #62), rows listing (#63), object shape (#65 to #67); upstream: a second row uuid pull request by another contributor (#3229, changes requested) | `format` and the formats registry (agreed on #3128, no code), json and file column types, JSON Schema export and import (#3130, fork branches, no pull request), aggregation endpoint | yes: planned for sprints 1 and 2, not deferrable, and a search with a filter takes 13 seconds on the 100k row table |
+| M2 pages and widgets | nc-vue: NcStepper (#9162), NcDateTimePicker presets (#9160), NcNoteCard neutral type (#9155) | nc-vue: nine open pull requests, NcCard (#9144) and NcBreadcrumbs (#9141) approved; tabs widget in Tables (#3212) | detail, form and settings page types, aggregation widgets, copied widgets beyond header, text, data and tables, relations with inverse (#3347), file attachments, audit, locks | yes: planned for sprints 3 and 4, nothing started in Tables |
+| M3 designer | none | menu groups one level deep (#3135) | visibility rules, actions and sidebar editors, index page configuration, application settings and preferences, templates | yes: depends on M2 |
+| M4 manifest exchange | none | scheme export and import carry pages and widgets (#3201) and the menu (#3138) | manifest routes, ZIP with data, buildiq v2 import | not yet: planned for sprint 6 |
+| M5 packaging | none | none | everything | yes: first to defer, and the generated app now needs Nextcloud 34 |
+
+Open questions for Ruben are at the end of the [project plan](06-project-plan.md#open-questions-on-30-november-2026).
+
 | Document | What it answers |
 |---|---|
 | [Goals and scope](01-goals-and-scope.md) | what parity means, what is in and out, who works on it, when it is done |

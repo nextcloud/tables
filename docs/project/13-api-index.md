@@ -41,3 +41,35 @@ We ask the kick-off to make proposal P16 a design decision: **`api/2` is the onl
 5. `openapi.json` then describes the whole data surface, and `GET /api/2/tables/{id}/schema` describes the data itself in JSON Schema.
 
 Why decide it now: every sprint that adds a capability on two APIs doubles the work and the drift. The widget types and the standalone view already exist twice on the fork, one week in. Until the decision is taken, add nothing to the internal routes; put it on `api/2` and update this index.
+## What merged differs from this index, on 30 November 2026
+
+The table above is the fork at `refactor/upstream-shape`. Upstream took a different shape in a few places. Where the two differ, upstream is the reference.
+
+### Merged on `main` (#3131, #3132, #3133)
+
+- Grid views became grid pages of an application. There is no `POST /api/2/views` for a standalone view and no `/api/2/views/widget-types` on `main`.
+- Pages are identified by a `slug`, not a `technicalName`. A slug matches `[a-z][a-z0-9_]*`, is unique in its application and never changes. Without one, a page gets `page_<id>`, a form reserved for automatic names. The start page has the slug `dashboard`.
+- The page routes sit under the application:
+  - `GET /api/2/contexts/{contextId}/pages/{pageId}` and `GET /api/2/contexts/{contextId}/pages/{slug}` return a page with its widgets
+  - `POST /api/2/contexts/{contextId}/pages` is `createGridPage`: `title`, optional `slug`, `icon`, `description`
+  - `PATCH /api/2/contexts/{contextId}/pages/{pageId}` changes the page; a `widgets` list replaces all widgets of the page (listed with an `id` are updated, others added, the rest deleted)
+  - `DELETE /api/2/contexts/{contextId}/pages/{pageId}` deletes a grid page; the start page cannot be deleted
+  - `GET /api/2/widget-types` lists the widget types with their settings schema
+- A page carries a `version`. A save of the widgets sends the version it was edited from, and a stale version gives a 409.
+- A widget has `type`, `gridX`, `gridY`, `gridWidth`, `gridHeight` on a grid of 12 columns, and `settings` that follow the schema of its type. A data widget points at a table or view of the application through `nodeRelId`. The fork's `configuration` and `content` fields are not upstream.
+- The widget types on `main` are header, text, data and tables. At most 100 widgets per page.
+- The older `PUT /api/2/contexts/{contextId}/pages/{pageId}` for the content order stays.
+
+### In review
+
+- Menu (#3135): `GET`, `POST /api/2/contexts/{contextId}/menu`, `PATCH` and `DELETE /api/2/contexts/{contextId}/menu/{itemId}`, and `PUT /api/2/contexts/{contextId}/menu/order`. `GET` returns an `ETag`. The order save needs that `ETag` in `If-Match`: without it a 400, with a stale one a 409. Menu items have no technical name or slug. An item opens a page, a table or view by its node relation, or a link; an item without a target is a group, and groups are one level deep.
+- Tabs widget (#3212): a `tabs` widget holds `settings.tabs` as a list of `{key, title}`. A widget inside a tab names its parent and the tab `key`, so tabs are keyed, not indexed.
+- Scheme export and import carry pages, widgets and the menu (#3138, #3201).
+
+### On the fork, not yet upstream
+
+- Row uuids (fork #60): `api/2/{tables|views}/{nodeId}/rows/{rowId}` accepts an integer id or a uuid.
+- Slugs on applications, tables and views (fork #61), kebab case (`application-{id}`, `table-{id}`, `view-{id}` by default). The plan's `technicalName` on tables and applications is dropped: on #3094 the existing `technicalName` stays the mutable name of columns and views, and the new identifier is the `slug`.
+- Rows by slug (fork #62): `GET` and `POST /api/2/contexts/{contextSlug}/{nodeSlug}` and `GET`, `PUT`, `DELETE /api/2/contexts/{contextSlug}/{nodeSlug}/{rowId}`. This replaces the plan's `/api/2/apps/{application}/{table}`; the `apps` prefix waits for the rename (P14).
+- Rows listing (fork #63): `GET /api/2/{tables|views}/{nodeId}/rows` with `page` or `offset`, `limit` (default 25, clamped at 500), `sort`, `fields`, `search` and `filter[{column}][{operator}]`. The response is `{results, total, limit, page, pages}`.
+- Object shape (fork #65 to #67): `?shape=object`, not `format=object`; `format` is already the OCS output parameter (`format=xml`). `cells` stays the default shape. Metadata sits in `@self`, with the row uuid as `id`.

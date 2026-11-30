@@ -21,6 +21,24 @@ Weeks are ISO weeks and follow the [project plan](06-project-plan.md): sprint 1 
 | tables | 40 | 53 | 31 | 19 | 0 |
 | nc-vue | 0 | 21 | 6 | 11 | 7 |
 
+## Status on 30 November 2026
+
+Eight nc-vue components have an upstream pull request on nextcloud-libraries/nextcloud-vue. [components.json](components.json) carries it in the `upstream` field.
+
+| Component | Upstream pull request |
+|---|---|
+| CnCard | NcCard, approved (#9144); collapsible and flush sections waiting for review (#9161) |
+| CnBreadcrumbs | NcBreadcrumbs accepts the breadcrumbs as data, approved (#9141) |
+| CnTabs | NcTabs, changes requested (#9143) |
+| CnStatsBlock | NcStatsBlock, changes requested (#9142) |
+| CnIconPicker | NcIconPicker, waiting for review (#9163) |
+| CnPagination | NcPagination, waiting for review (#9127) |
+| CnLockIndicator, CnLockedBanner | one pull request, closed (#9145) |
+
+Five more nc-vue pull requests do not map one to one onto this list: NcStepper (#9162), NcDateTimePicker presets (#9160) and NcNoteCard with a neutral type and an actions slot (#9155) are merged; NcChip sizes and variants (#9129) waits for review; NcTable (#9128) has changes requested. We found no pull request for the other week 46 nc-vue components.
+
+For the Tables destination we found no copied component yet. Tables has its own grid canvas and four widget types upstream (header, text, data, tables), with a tabs widget in review (#3212). They are not copies of components in this list, so no row changes.
+
 ## Screenshots
 
 Every component should have a screenshot, the way the docs show one for a component with a styleguide example. Today the styleguide lists 62 components, and 45 of those are in this list. We captured 44 of them from the live styleguide and they are on the filterable page. CnIndexPage has a styleguide entry whose example never mounts, so it has no screenshot until that example is fixed. The other 145 components have a docs page with props but no rendered example, so they have nothing to screenshot yet. The fix is one styleguide example per component in nextcloud-vue, written when the component is copied or proposed. Thijn checks the screenshot exists before a component counts as landed.

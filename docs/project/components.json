@@ -57,7 +57,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-breadcrumbs/",
-  "screenshot": "needs an example"
+  "screenshot": "needs an example",
+  "upstream": "NcBreadcrumbs accepts the breadcrumbs as data, approved (#9141)"
  },
  {
   "name": "CnCard",
@@ -69,7 +70,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-card/",
-  "screenshot": "captured"
+  "screenshot": "captured",
+  "upstream": "NcCard, approved (#9144); collapsible and flush sections waiting for review (#9161)"
  },
  {
   "name": "CnLockIndicator",
@@ -81,7 +83,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-lock-indicator/",
-  "screenshot": "needs an example"
+  "screenshot": "needs an example",
+  "upstream": "NcLockIndicator, pull request closed (#9145)"
  },
  {
   "name": "CnLockedBanner",
@@ -93,7 +96,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-locked-banner/",
-  "screenshot": "needs an example"
+  "screenshot": "needs an example",
+  "upstream": "NcLockedBanner, pull request closed (#9145)"
  },
  {
   "name": "CnStatsBlock",
@@ -105,7 +109,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-stats-block/",
-  "screenshot": "captured"
+  "screenshot": "captured",
+  "upstream": "NcStatsBlock, changes requested (#9142)"
  },
  {
   "name": "CnStatusBadge",
@@ -129,7 +134,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-tabs/",
-  "screenshot": "needs an example"
+  "screenshot": "needs an example",
+  "upstream": "NcTabs, changes requested (#9143)"
  },
  {
   "name": "CnBodySections",
@@ -213,7 +219,8 @@
   "week": "46",
   "starts": "9 Nov",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-pagination/",
-  "screenshot": "captured"
+  "screenshot": "captured",
+  "upstream": "NcPagination, waiting for review (#9127)"
  },
  {
   "name": "CnQuickFilterBar",
@@ -429,7 +436,8 @@
   "week": "50",
   "starts": "7 Dec",
   "docs": "https://nextcloud-vue.conduction.nl/docs/components/cn-icon-picker/",
-  "screenshot": "needs an example"
+  "screenshot": "needs an example",
+  "upstream": "NcIconPicker, waiting for review (#9163)"
  },
  {
   "name": "CnJsonViewer",

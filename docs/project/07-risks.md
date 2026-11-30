@@ -19,6 +19,24 @@ Part of the [buildiq parity project](README.md). Each risk names the trigger tha
 | 9 | Scope creep from buildiq features that look small (notes, presence, saved view trees) | high | low | a PR adds an entity not in the component list | the component list is the scope; additions need a proposal in the sprint review |
 | 10 | Holidays in sprint 6 (21 December to 3 January) | certain | low | none needed | sprint 6 is planned at 8 working days and carries only closing work |
 
+## Status on 30 November 2026
+
+| # | What changed |
+|---|---|
+| 1 | The trigger fired. On the 100k row table with 30 columns, a first page takes 0.35 s, a text filter 1.28 s, a search with a filter 13.1 s (fork #63). The cell value indexes are upstream (#3249), but on PostgreSQL the selection and usergroup cell tables could not be indexed, and the benchmark on #3092 shows mainly MariaDB gains. The search index of #3207 is the next response. |
+| 4 | The trigger fired. The menu pull request #3135 and the grid pages UI stack #3211 to #3217 have been open for more than three weeks, and only #3211 is approved. See risk 11. |
+| 5 | The trigger is likely to fire at the sprint 4 review: no M2 item has started in Tables. See the status in the [project plan](06-project-plan.md#status-on-30-november-2026). |
+
+New risks:
+
+| # | Risk | Likelihood | Impact | Trigger | Response |
+|---|---|---|---|---|---|
+| 11 | Upstream review throughput limits what lands by the freeze. Three reviewers (blizzz, enjeck, AndyScherzinger) carry fifteen open pull requests of this project, and stacked pull requests merge one after the other | high | high | fired: the foundation, planned as one pull request before sprint 1, is half merged; the rows work has not been opened upstream yet | agree a review slot per sprint with Nextcloud GmbH; open the rows pull requests upstream now instead of after the UI stack; keep stacks short |
+| 12 | The application builder lands in Tables 3.0, and #3310 names the Nextcloud 36 release as the 3.0 target. That may be later than 16 February | high | high | fired: `main` is 3.0.0-dev | ask Nextcloud GmbH for the 3.0 timing; decide whether the 16 February release is a fork build on 3.0-dev |
+| 13 | `main` dropped Nextcloud 33. Instances on 33 cannot run the builder, and a generated app needs Nextcloud 34 or later | certain | medium | #3310 merged | find out which Nextcloud versions the first users run; set the minimum in the packaging template to the one Tables 3.0 declares |
+| 14 | Two slug conventions. Upstream page slugs are snake case (`page_<id>`), the fork slugs for applications, tables and views are kebab case (`table-{id}`), and the fork locks a slug while shared where #3094 decided immutable | medium | medium | fork #61 goes upstream as it is | align pattern and rule before #61 opens upstream |
+| 15 | Parallel upstream work on the same capability. #3229 adds row uuids next to fork #60; #2855 is a proof of concept for filters and sorting in the backend next to fork #63 | medium | medium | two open pull requests for one capability | talk to the authors on the issue before opening ours; build on the one that merges |
+
 Two of these already have evidence. Risk 1 is the concern the research note raised. The Tables UI today loads every row into the browser, which hides the cost. Risk 3 is why the frontend paging switch sits in sprint 2, before the API gains filters. The suite then proves the rendering path first.
 
 When you see a trigger fire, say so at the next stand-up and name the risk number. Thijn adds the measurement to the benchmark table. The response column is the plan until the review decides otherwise.
