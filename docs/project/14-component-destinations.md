@@ -25,15 +25,15 @@ Weeks are ISO weeks and follow the [project plan](06-project-plan.md): sprint 1 
 
 Eight nc-vue components have an upstream pull request on nextcloud-libraries/nextcloud-vue. [components.json](components.json) carries it in the `upstream` field.
 
-| Component | Upstream pull request |
-|---|---|
-| CnCard | NcCard, approved (#9144); collapsible and flush sections waiting for review (#9161) |
-| CnBreadcrumbs | NcBreadcrumbs accepts the breadcrumbs as data, approved (#9141) |
-| CnTabs | NcTabs, changes requested (#9143) |
-| CnStatsBlock | NcStatsBlock, changes requested (#9142) |
-| CnIconPicker | NcIconPicker, waiting for review (#9163) |
-| CnPagination | NcPagination, waiting for review (#9127) |
-| CnLockIndicator, CnLockedBanner | one pull request, closed (#9145) |
+| Component | Upstream pull request | Issue | PR |
+|---|---|---|---|
+| CnCard | NcCard, approved (#9144); collapsible and flush sections waiting for review (#9161) | [nc-vue #9126](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9126) open, [nc-vue #9159](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9159) open | [nc-vue #9144](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9144) approved, [nc-vue #9161](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9161) open |
+| CnBreadcrumbs | NcBreadcrumbs accepts the breadcrumbs as data, approved (#9141) | [nc-vue #9126](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9126) open | [nc-vue #9141](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9141) approved |
+| CnTabs | NcTabs, changes requested (#9143) | [nc-vue #9126](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9126) open | [nc-vue #9143](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9143) open |
+| CnStatsBlock | NcStatsBlock, changes requested (#9142) | [nc-vue #9126](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9126) open | [nc-vue #9142](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9142) open |
+| CnIconPicker | NcIconPicker, waiting for review (#9163) | [nc-vue #9159](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9159) open | [nc-vue #9163](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9163) open |
+| CnPagination | NcPagination, waiting for review (#9127) | [nc-vue #9126](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9126) open | [nc-vue #9127](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9127) open |
+| CnLockIndicator, CnLockedBanner | one pull request, closed (#9145) | [nc-vue #9126](https://github.com/nextcloud-libraries/nextcloud-vue/issues/9126) open | [nc-vue #9145](https://github.com/nextcloud-libraries/nextcloud-vue/pull/9145) closed |
 
 Five more nc-vue pull requests do not map one to one onto this list: NcStepper (#9162), NcDateTimePicker presets (#9160) and NcNoteCard with a neutral type and an actions slot (#9155) are merged; NcChip sizes and variants (#9129) waits for review; NcTable (#9128) has changes requested. We found no pull request for the other week 46 nc-vue components.
 
