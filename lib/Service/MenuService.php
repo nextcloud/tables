@@ -38,7 +38,8 @@ use OCP\IDBConnection;
  * all readers see the same menu; an item whose target is gone is left out.
  *
  * Every write checks that the user manages the application and that an item belongs
- * to it.
+ * to it. Readers who cannot manage the application do not see items whose table or
+ * view they cannot read.
  *
  * @psalm-import-type TablesMenuItem from ResponseDefinitions
  */
@@ -71,9 +72,10 @@ class MenuService {
 	 */
 	public function findAll(int $contextId, string $userId): array {
 		$context = $this->contextMapper->findById($contextId, $userId);
-		$items = $this->visibleItems($context, $this->menuItemMapper->findByContextId($contextId));
-		$menu = $this->serialize($context, $items);
-		if (!$this->permissionsService->canManageContext($context, $userId)) {
+		$manager = $this->permissionsService->canManageContext($context, $userId);
+		$items = $this->visibleItems($context, $this->menuItemMapper->findByContextId($contextId), $manager);
+		$menu = $this->serialize($context, $items, $manager);
+		if (!$manager) {
 			$parentIds = array_flip(array_filter(array_column($menu, 'parentId')));
 			$menu = array_values(array_filter($menu, static fn (array $item): bool => $item['target'] !== null || isset($parentIds[$item['id']])));
 		}
@@ -207,7 +209,7 @@ class MenuService {
 		return $this->atomic(function () use ($contextId, $order, $version, $userId): array {
 			$this->lockApplication($contextId);
 			$context = $this->managedContext($contextId, $userId);
-			$visible = $this->visibleItems($context, $this->menuItemMapper->findByContextId($context->getId()));
+			$visible = $this->visibleItems($context, $this->menuItemMapper->findByContextId($context->getId()), true);
 			if (!hash_equals($this->version($visible), $version)) {
 				throw new ConflictError(self::CHANGED_IN_BETWEEN);
 			}
@@ -250,7 +252,7 @@ class MenuService {
 			}
 			$this->menuItemMapper->updatePositions($changed);
 			$saved = array_map(static fn (int $id): MenuItem => $items[$id], array_keys($parents));
-			return ['menu' => $this->serialize($context, $saved), 'version' => $this->version($saved)];
+			return ['menu' => $this->serialize($context, $saved, true), 'version' => $this->version($saved)];
 		}, $this->dbc);
 	}
 
@@ -335,7 +337,7 @@ class MenuService {
 		if ($item->getContextId() !== $contextId) {
 			throw new NotFoundError('Menu item ' . $itemId . ' does not exist');
 		}
-		if ($this->visibleItems($context, [$item]) === []) {
+		if ($this->visibleItems($context, [$item], true) === []) {
 			throw new NotFoundError('Menu item ' . $itemId . ' does not exist');
 		}
 		return [$item, $context];
@@ -362,11 +364,12 @@ class MenuService {
 
 	/**
 	 * @param list<MenuItem> $items
+	 * @param bool $manager whether the user manages the application
 	 * @return list<MenuItem> the items the menu shows, see {@see self::displayTitles()}
 	 * @throws Exception
 	 */
-	private function visibleItems(Context $context, array $items): array {
-		$titles = $this->displayTitles($context, $items);
+	private function visibleItems(Context $context, array $items, bool $manager): array {
+		$titles = $this->displayTitles($context, $items, $manager);
 		return array_values(array_filter($items, static fn (MenuItem $item): bool => isset($titles[$item->getId()])));
 	}
 
@@ -376,16 +379,17 @@ class MenuService {
 	 * @throws Exception
 	 */
 	private function serializeOne(Context $context, MenuItem $item): array {
-		return $this->serialize($context, [$item])[0] ?? throw new NotFoundError('Menu item ' . $item->getId() . ' does not exist');
+		return $this->serialize($context, [$item], true)[0] ?? throw new NotFoundError('Menu item ' . $item->getId() . ' does not exist');
 	}
 
 	/**
 	 * @param list<MenuItem> $items
+	 * @param bool $manager whether the user manages the application
 	 * @return list<TablesMenuItem> the items the menu shows, see {@see self::displayTitles()}
 	 * @throws Exception
 	 */
-	private function serialize(Context $context, array $items): array {
-		$titles = $this->displayTitles($context, $items);
+	private function serialize(Context $context, array $items, bool $manager): array {
+		$titles = $this->displayTitles($context, $items, $manager);
 		$menu = [];
 		foreach ($items as $item) {
 			if (!isset($titles[$item->getId()])) {
@@ -409,15 +413,20 @@ class MenuService {
 	 * The title each item the menu shows, by item id: its own, else the title of the page,
 	 * table, view or link it opens. A start page without a title shows the name of the
 	 * application. The menu leaves out an item whose page, table or view is no longer
-	 * part of the application or no longer exists.
+	 * part of the application or no longer exists, and, for who does not manage the
+	 * application, an item whose table or view the application does not let them read.
 	 *
 	 * @param list<MenuItem> $items
+	 * @param bool $manager whether the user manages the application
 	 * @return array<int, string>
 	 * @throws Exception
 	 */
-	private function displayTitles(Context $context, array $items): array {
+	private function displayTitles(Context $context, array $items, bool $manager): array {
 		$pages = $context->getPages() ?? [];
 		$nodes = $context->getNodes() ?? [];
+		if (!$manager) {
+			$nodes = array_filter($nodes, static fn (mixed $node): bool => is_array($node) && ((int)($node['permissions'] ?? 0) & Application::PERMISSION_READ) !== 0);
+		}
 		$nodeIds = [Application::NODE_TYPE_TABLE => [], Application::NODE_TYPE_VIEW => []];
 		foreach ($items as $item) {
 			$node = $this->nodeOf($item, $nodes);

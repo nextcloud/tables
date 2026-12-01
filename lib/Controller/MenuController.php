@@ -49,8 +49,8 @@ class MenuController extends AOCSController {
 	 * [api v2] Get the menu of an application
 	 *
 	 * A flat list in display order; the items of a group carry its id as `parentId`.
-	 * An application without items opens its start page. Readers who cannot manage the
-	 * application do not get empty groups. The `ETag` is the version of the order, which
+	 * Readers who cannot manage the application do not get empty groups, nor items whose
+	 * table or view the application does not let them read. The `ETag` is the version of the order, which
 	 * a save of the order sends back as `If-Match`.
 	 *
 	 * @param int $contextId ID of the application
