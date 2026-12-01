@@ -109,10 +109,8 @@ class MenuControllerTest extends TestCase {
 		$errors = [];
 		foreach (self::endpoints() as $endpoint => [$method, , $call]) {
 			$errors[$endpoint . ', not found'] = [$method, $call, new NotFoundError('Menu item 3 does not exist'), Http::STATUS_NOT_FOUND];
-			if ($endpoint !== 'index' && $endpoint !== 'destroy') {
-				$errors[$endpoint . ', bad request'] = [$method, $call, new BadRequestError('A group needs a title.'), Http::STATUS_BAD_REQUEST];
-			}
 			if ($endpoint !== 'index') {
+				$errors[$endpoint . ', bad request'] = [$method, $call, new BadRequestError('A group needs a title.'), Http::STATUS_BAD_REQUEST];
 				$errors[$endpoint . ', not a manager'] = [$method, $call, new PermissionError('Only who manages application 7 can change its menu.'), Http::STATUS_FORBIDDEN];
 			}
 		}
