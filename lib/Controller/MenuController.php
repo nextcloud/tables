@@ -156,7 +156,8 @@ class MenuController extends AOCSController {
 	 * [api v2] Change an item of a menu
 	 *
 	 * Fields left out keep their value; an empty title, icon or description removes it.
-	 * A target replaces the previous one. Position and group change only through the order.
+	 * A target replaces the previous one, except on the only item that opens the start
+	 * page. Position and group change only through the order.
 	 *
 	 * @param int $contextId ID of the application
 	 * @param int $itemId ID of the item
@@ -167,7 +168,7 @@ class MenuController extends AOCSController {
 	 * @return DataResponse<Http::STATUS_OK, TablesMenuItem, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Item updated
-	 * 400: Invalid field or a target outside the application
+	 * 400: Invalid field, a target outside the application, or a new target for the only item that opens the start page
 	 * 403: No permissions
 	 * 404: Not found
 	 */
@@ -192,13 +193,15 @@ class MenuController extends AOCSController {
 	/**
 	 * [api v2] Delete an item of a menu
 	 *
-	 * The items of a deleted group move to the top level.
+	 * The items of a deleted group move to the top level. The only item that opens the
+	 * start page cannot be deleted; it can be moved and renamed.
 	 *
 	 * @param int $contextId ID of the application
 	 * @param int $itemId ID of the item
-	 * @return DataResponse<Http::STATUS_OK, TablesMenuItem, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
+	 * @return DataResponse<Http::STATUS_OK, TablesMenuItem, array{}>|DataResponse<Http::STATUS_BAD_REQUEST|Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Item deleted
+	 * 400: The only item that opens the start page
 	 * 403: No permissions
 	 * 404: Not found
 	 */
@@ -209,6 +212,8 @@ class MenuController extends AOCSController {
 	public function destroy(int $contextId, int $itemId): DataResponse {
 		try {
 			return new DataResponse($this->menuService->delete($contextId, $itemId, $this->userId));
+		} catch (BadRequestError $e) {
+			return $this->handleBadRequestError($e);
 		} catch (NotFoundError $e) {
 			return $this->handleNotFoundError($e);
 		} catch (PermissionError $e) {

@@ -47,6 +47,7 @@ class MenuService {
 
 	private const ITEM = 'a menu item';
 	private const CHANGED_IN_BETWEEN = 'The menu was changed by another save in the meantime. Load it again and retry.';
+	private const START_PAGE_STAYS = 'The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.';
 
 	public function __construct(
 		private readonly ContextMapper $contextMapper,
@@ -81,9 +82,7 @@ class MenuService {
 
 	/**
 	 * Adds an item to the end of the menu. Without a target the item is a group, which
-	 * needs a title. The target is checked in the transaction that saves the item. A
-	 * menu without any item first gets the one that opens the start page, so the new
-	 * item never replaces it.
+	 * needs a title. The target is checked in the transaction that saves the item.
 	 *
 	 * @return TablesMenuItem
 	 * @throws BadRequestError
@@ -97,10 +96,6 @@ class MenuService {
 			$this->lockTarget($target);
 			$context = $this->managedContext($contextId, $userId);
 			$items = $this->menuItemMapper->findByContextId($contextId);
-			$startPageId = $this->startPageId($context);
-			if ($items === [] && $startPageId !== null) {
-				$items[] = $this->menuItemMapper->insert(MenuItem::forStartPage($contextId, $startPageId));
-			}
 			if (count($items) >= MenuItem::MAX_ITEMS_PER_APPLICATION) {
 				throw new BadRequestError('A menu holds at most ' . MenuItem::MAX_ITEMS_PER_APPLICATION . ' items.');
 			}
@@ -124,7 +119,8 @@ class MenuService {
 	 * Changes the fields of an item. A null argument keeps the current value; an empty
 	 * title, icon or description removes it, and an item without a title shows the title
 	 * of what it opens. A target replaces the previous one and is checked in the
-	 * transaction that saves it; a group that holds items cannot get one.
+	 * transaction that saves it; a group that holds items cannot get one, and the only
+	 * item that opens the start page keeps that target.
 	 *
 	 * @return TablesMenuItem
 	 * @throws BadRequestError
@@ -153,7 +149,11 @@ class MenuService {
 						throw new BadRequestError('A group that holds items cannot open something. Move its items out first.');
 					}
 				}
-				$item->setTarget($this->validateTarget($target, $context));
+				$newTarget = $this->validateTarget($target, $context);
+				if (($newTarget['pageId'] ?? null) !== $item->getPageId() && $this->isOnlyStartPageItem($context, $item)) {
+					throw new BadRequestError(self::START_PAGE_STAYS);
+				}
+				$item->setTarget($newTarget);
 			}
 			$this->assertValid($item);
 
@@ -163,9 +163,11 @@ class MenuService {
 	}
 
 	/**
-	 * Deletes an item. The items of a deleted group move to the top level.
+	 * Deletes an item. The items of a deleted group move to the top level. The only item
+	 * that opens the start page cannot be deleted; it can be moved and renamed.
 	 *
 	 * @return TablesMenuItem the deleted item
+	 * @throws BadRequestError
 	 * @throws NotFoundError
 	 * @throws PermissionError
 	 * @throws Exception
@@ -174,6 +176,9 @@ class MenuService {
 		return $this->atomic(function () use ($contextId, $itemId, $userId): array {
 			$this->lockApplication($contextId);
 			[$item, $context] = $this->getItem($contextId, $itemId, $userId);
+			if ($this->isOnlyStartPageItem($context, $item)) {
+				throw new BadRequestError(self::START_PAGE_STAYS);
+			}
 			$deleted = $this->serializeOne($context, $item);
 			if ($item->isGroup()) {
 				$this->menuItemMapper->clearParent($contextId, $item->getId());
@@ -262,6 +267,24 @@ class MenuService {
 			throw new PermissionError('Only who manages application ' . $contextId . ' can change its menu.');
 		}
 		return $context;
+	}
+
+	/**
+	 * Whether the item opens the start page and no other item of the menu does.
+	 *
+	 * @throws Exception
+	 */
+	private function isOnlyStartPageItem(Context $context, MenuItem $item): bool {
+		$startPageId = $this->startPageId($context);
+		if ($startPageId === null || $item->getPageId() !== $startPageId) {
+			return false;
+		}
+		foreach ($this->menuItemMapper->findByContextId($context->getId()) as $other) {
+			if ($other->getId() !== $item->getId() && $other->getPageId() === $startPageId) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	/**

@@ -125,13 +125,37 @@ class MenuServiceTest extends DatabaseTestCase {
 		]], $menu);
 	}
 
-	public function testTheFirstItemOfAMenuWithoutItemsComesAfterTheStartPage(): void {
+	public function testTheOnlyItemThatOpensTheStartPageCannotBeDeletedOrPointedElsewhere(): void {
 		[$contextId, $startPageId] = $this->createApplication();
-		$this->menuItemMapper->deleteByContextId($contextId);
+		$start = $this->menu($contextId)[0];
 
-		$this->menuService->create($contextId, 'Reports', null, null, null, self::OWNER);
+		foreach ([
+			'delete' => fn () => $this->menuService->delete($contextId, $start['id'], self::OWNER),
+			'a new target' => fn () => $this->menuService->update($contextId, $start['id'], null, null, null, MenuTarget::fromArray(['url' => 'https://nextcloud.com']), self::OWNER),
+		] as $case => $change) {
+			try {
+				$change();
+				$this->fail($case . ' removed the item that opens the start page.');
+			} catch (BadRequestError $e) {
+				$this->assertStringContainsString('opens the start page', $e->getMessage());
+			}
+		}
 
-		$this->assertSame([['pageId' => $startPageId], null], array_column($this->menu($contextId), 'target'));
+		$renamed = $this->menuService->update($contextId, $start['id'], 'Home', null, null, MenuTarget::fromArray(['pageId' => $startPageId]), self::OWNER);
+		$this->assertSame(['Home', ['pageId' => $startPageId]], [$renamed['title'], $renamed['target']]);
+		$this->assertSame([$renamed], $this->menu($contextId));
+	}
+
+	public function testAnItemThatOpensTheStartPageCanBeDeletedWhenAnotherOneDoes(): void {
+		[$contextId, $startPageId] = $this->createApplication();
+		$start = $this->menu($contextId)[0];
+		$second = $this->menuService->create($contextId, 'Home', null, null, MenuTarget::fromArray(['pageId' => $startPageId]), self::OWNER);
+
+		$this->menuService->delete($contextId, $start['id'], self::OWNER);
+
+		$this->assertSame([$second['id']], array_column($this->menu($contextId), 'id'));
+		$this->expectException(BadRequestError::class);
+		$this->menuService->delete($contextId, $second['id'], self::OWNER);
 	}
 
 	public static function writes(): array {
