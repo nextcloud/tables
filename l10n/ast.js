@@ -203,6 +203,7 @@ OC.L10N.register(
     "Remove from favorites" : "Quitar de Favoritos",
     "Delete table" : "Desaniciar la tabla",
     "Copy" : "Copiar",
+    "Loading …" : "Cargando…",
     "Favorites" : "Favoritos",
     "Archived tables" : "Tables archivaes",
     "Copy internal link to clipboard" : "Copiar l'enllaz internu nel cartafueyu",

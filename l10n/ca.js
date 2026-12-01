@@ -231,6 +231,7 @@ OC.L10N.register(
     "Remove from favorites" : "Suprimeix dels preferits",
     "Delete table" : "Suprimeix la taula",
     "Copy" : "Còpia",
+    "Loading …" : "S'està carregant…",
     "Favorites" : "Preferits",
     "Applications" : "Aplicacions",
     "Your results are filtered." : "Els teus resultats es filtren.",

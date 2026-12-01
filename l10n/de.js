@@ -599,7 +599,7 @@ OC.L10N.register(
     "Could not create new view" : "Neue Ansicht konnte nicht erstellt werden",
     "Duplicate view" : "Ansicht duplizieren",
     "Filter items" : "Elemente filtern",
-    "Loading …" : "Wird geladen …",
+    "Loading …" : "Lade …",
     "Favorites" : "Favoriten",
     "Archived tables" : "Archivierte Tabellen",
     "Applications" : "Anwendungen",

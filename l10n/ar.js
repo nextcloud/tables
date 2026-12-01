@@ -387,6 +387,7 @@ OC.L10N.register(
     "Could not create new view" : "يتعذّر إنشاء منظور جديد",
     "Duplicate view" : "استنساخ المنظور",
     "Filter items" : "تصفية العناصر",
+    "Loading …" : "التحميل جارٍ ...",
     "Favorites" : "المُفضّلة",
     "Archived tables" : "جداول مؤرشفة",
     "Applications" : "التطبيقات",

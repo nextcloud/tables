@@ -208,6 +208,7 @@ OC.L10N.register(
     "Remove from favorites" : "Выдаліць з абранага",
     "Delete table" : "Выдаліць табліцу",
     "Copy" : "Капіяваць",
+    "Loading …" : "Загрузка …",
     "Favorites" : "Абранае",
     "Applications" : "Праграмы",
     "Clear filter" : "Ачысціць фільтр",

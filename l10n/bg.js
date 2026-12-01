@@ -236,6 +236,7 @@ OC.L10N.register(
     "Remove from favorites" : "Премахване от любими",
     "Delete table" : "Изтриване на таблица",
     "Copy" : "Копие",
+    "Loading …" : "Зареждане …",
     "Favorites" : "Любими",
     "Your results are filtered." : "Вашите резултати са филтрирани.",
     "Clear filter" : "Изчстиване на филтър",
