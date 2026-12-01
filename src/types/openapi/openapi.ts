@@ -1094,7 +1094,7 @@ export type paths = {
         };
         /**
          * [api v2] Get the menu of an application
-         * @description A flat list in display order; the items of a group carry its id as `parentId`. An application without items opens its start page. Readers who cannot manage the application do not get empty groups. The `ETag` is the version of the order, which a save of the order sends back as `If-Match`.
+         * @description A flat list in display order; the items of a group carry its id as `parentId`. Readers who cannot manage the application do not get empty groups, nor items whose table or view the application does not let them read. The `ETag` is the version of the order, which a save of the order sends back as `If-Match`.
          */
         readonly get: operations["menu-index"];
         readonly put?: never;
@@ -1141,14 +1141,14 @@ export type paths = {
         readonly post?: never;
         /**
          * [api v2] Delete an item of a menu
-         * @description The items of a deleted group move to the top level.
+         * @description The items of a deleted group move to the top level. The only item that opens the start page cannot be deleted; it can be moved and renamed.
          */
         readonly delete: operations["menu-destroy"];
         readonly options?: never;
         readonly head?: never;
         /**
          * [api v2] Change an item of a menu
-         * @description Fields left out keep their value; an empty title, icon or description removes it. A target replaces the previous one. Position and group change only through the order.
+         * @description Fields left out keep their value; an empty title, icon or description removes it. A target replaces the previous one, except on the only item that opens the start page. Position and group change only through the order.
          */
         readonly patch: operations["menu-update"];
         readonly trace?: never;
@@ -9559,6 +9559,22 @@ export interface operations {
                     };
                 };
             };
+            /** @description The only item that opens the start page */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Current user is not logged in */
             readonly 401: {
                 headers: {
@@ -9678,7 +9694,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Invalid field or a target outside the application */
+            /** @description Invalid field, a target outside the application, or a new target for the only item that opens the start page */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;
