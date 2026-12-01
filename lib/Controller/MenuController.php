@@ -13,6 +13,7 @@ use OCA\Tables\AppInfo\Application;
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\NotFoundError;
+use OCA\Tables\Errors\PermissionError;
 use OCA\Tables\Middleware\Attribute\RequirePermission;
 use OCA\Tables\Model\MenuOrderEntry;
 use OCA\Tables\Model\MenuTarget;
@@ -102,6 +103,8 @@ class MenuController extends AOCSController {
 			return $this->handleBadRequestError($e);
 		} catch (NotFoundError $e) {
 			return $this->handleNotFoundError($e);
+		} catch (PermissionError $e) {
+			return $this->handlePermissionError($e);
 		} catch (Exception $e) {
 			return $this->handleError($e);
 		}
@@ -142,6 +145,8 @@ class MenuController extends AOCSController {
 			return $this->handleConflictError($e);
 		} catch (NotFoundError $e) {
 			return $this->handleNotFoundError($e);
+		} catch (PermissionError $e) {
+			return $this->handlePermissionError($e);
 		} catch (Exception $e) {
 			return $this->handleError($e);
 		}
@@ -177,6 +182,8 @@ class MenuController extends AOCSController {
 			return $this->handleBadRequestError($e);
 		} catch (NotFoundError $e) {
 			return $this->handleNotFoundError($e);
+		} catch (PermissionError $e) {
+			return $this->handlePermissionError($e);
 		} catch (Exception $e) {
 			return $this->handleError($e);
 		}
@@ -204,6 +211,8 @@ class MenuController extends AOCSController {
 			return new DataResponse($this->menuService->delete($contextId, $itemId, $this->userId));
 		} catch (NotFoundError $e) {
 			return $this->handleNotFoundError($e);
+		} catch (PermissionError $e) {
+			return $this->handlePermissionError($e);
 		} catch (Exception $e) {
 			return $this->handleError($e);
 		}

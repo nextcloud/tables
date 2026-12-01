@@ -39,7 +39,9 @@ class MenuServiceWritesTest extends TestCase {
 		$contextMapper->method('lock')->willReturn(true);
 		$contextMapper->method('findById')->willReturn($context);
 		$this->menuItemMapper = $this->createMock(MenuItemMapper::class);
-		$this->service = new MenuService($contextMapper, $this->createMock(ContextNodeRelationMapper::class), $this->menuItemMapper, $this->createMock(PermissionsService::class), $this->createMock(TableMapper::class), $this->createMock(ViewMapper::class), $this->createMock(IDBConnection::class));
+		$permissionsService = $this->createMock(PermissionsService::class);
+		$permissionsService->method('canManageContext')->willReturn(true);
+		$this->service = new MenuService($contextMapper, $this->createMock(ContextNodeRelationMapper::class), $this->menuItemMapper, $permissionsService, $this->createMock(TableMapper::class), $this->createMock(ViewMapper::class), $this->createMock(IDBConnection::class));
 	}
 
 	public function testDeletingAnItemThatIsNoGroupMovesNoItems(): void {
