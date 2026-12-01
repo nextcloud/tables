@@ -23,6 +23,7 @@ use OCA\Tables\Db\WidgetMapper;
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\NotFoundError;
+use OCA\Tables\Errors\PermissionError;
 use OCA\Tables\Helper\GroupHelper;
 use OCA\Tables\Helper\UserHelper;
 use OCA\Tables\Model\MenuOrderEntry;
@@ -131,6 +132,36 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->menuService->create($contextId, 'Reports', null, null, null, self::OWNER);
 
 		$this->assertSame([['pageId' => $startPageId], null], array_column($this->menu($contextId), 'target'));
+	}
+
+	public static function writes(): array {
+		return [
+			'create' => [static fn (MenuService $service, int $contextId, int $itemId, string $version) => $service->create($contextId, 'Login', null, null, MenuTarget::fromArray(['url' => 'https://phish.example']), self::OWNER)],
+			'update' => [static fn (MenuService $service, int $contextId, int $itemId, string $version) => $service->update($contextId, $itemId, 'Login', null, null, null, self::OWNER)],
+			'delete' => [static fn (MenuService $service, int $contextId, int $itemId, string $version) => $service->delete($contextId, $itemId, self::OWNER)],
+			'order' => [static fn (MenuService $service, int $contextId, int $itemId, string $version) => $service->saveOrder($contextId, [new MenuOrderEntry($itemId, null)], $version, self::OWNER)],
+		];
+	}
+
+	/**
+	 * @dataProvider writes
+	 * @param \Closure(MenuService, int, int, string): mixed $write
+	 */
+	public function testOnlyAManagerChangesTheMenu(\Closure $write): void {
+		[$contextId] = $this->createApplication();
+		$item = $this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['url' => 'https://nextcloud.com']), self::OWNER);
+		$version = $this->version($contextId);
+		$before = $this->menu($contextId);
+		$this->canManage = false;
+
+		try {
+			$write($this->menuService, $contextId, $item['id'], $version);
+			$this->fail('A reader changed the menu.');
+		} catch (PermissionError) {
+			$this->addToAssertionCount(1);
+		}
+		$this->canManage = true;
+		$this->assertSame($before, $this->menu($contextId));
 	}
 
 	public function testAnItemWithoutATitleShowsTheTitleOfWhatItOpens(): void {
