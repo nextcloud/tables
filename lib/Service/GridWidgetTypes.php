@@ -213,7 +213,10 @@ class GridWidgetTypes {
 		if ($id !== null && !is_int($id)) {
 			throw new BadRequestError('The id of widget ' . $index . ' must be a number.');
 		}
-		$icon = IconHelper::optional($widget['icon'] ?? null, 'widget ' . $index);
+		$icon = $widget['icon'] ?? null;
+		if ($icon !== null && (!is_string($icon) || ($icon !== '' && !IconHelper::isValid($icon)))) {
+			throw new BadRequestError('The icon of widget ' . $index . ' must be the name of an icon.');
+		}
 		$source = $widget['source'] ?? null;
 		if ($source !== null && !$typeSchema['hasSource']) {
 			throw new BadRequestError('Widget ' . $index . ' is a ' . $type . ' widget, which shows no table or view.');
@@ -228,7 +231,7 @@ class GridWidgetTypes {
 			$id,
 			$type,
 			TextHelper::title($widget['title'] ?? null, 'widget ' . $index),
-			$icon,
+			$icon === '' ? null : $icon,
 			TextHelper::description($widget['description'] ?? null, 'widget ' . $index),
 			$position['gridX'],
 			$position['gridY'],
