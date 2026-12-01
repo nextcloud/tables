@@ -76,6 +76,8 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->permissionsService->method('canManageContext')->willReturnCallback(fn (): bool => $this->canManage);
 		$tableMapper = $this->createMock(TableMapper::class);
 		$tableMapper->method('findIdToTitleMap')->willReturnCallback(static fn (array $ids): array => in_array(self::TABLE, $ids, true) ? [self::TABLE => 'Projects'] : []);
+		$viewMapper = $this->createMock(ViewMapper::class);
+		$viewMapper->method('findIdToTitleMap')->willReturnCallback(static fn (array $ids): array => in_array(self::TABLE, $ids, true) ? [self::TABLE => 'Hidden view'] : []);
 
 		$this->contextService = new ContextService(
 			$contextMapper,
@@ -98,7 +100,7 @@ class MenuServiceTest extends DatabaseTestCase {
 			$this->menuItemMapper,
 		);
 		$this->pageService = new PageService($contextMapper, $pageMapper, $pageContentMapper, $widgetService, new GridWidgetTypes($l10n), $this->connectionAdapter, $this->menuItemMapper);
-		$this->menuService = new MenuService($contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $tableMapper, $this->createMock(ViewMapper::class), $this->connectionAdapter);
+		$this->menuService = new MenuService($contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $tableMapper, $viewMapper, $this->connectionAdapter);
 	}
 
 	protected function tearDown(): void {
@@ -186,6 +188,18 @@ class MenuServiceTest extends DatabaseTestCase {
 		}
 		$this->canManage = true;
 		$this->assertSame($before, $this->menu($contextId));
+	}
+
+	public function testAReaderDoesNotSeeItemsOfTablesTheApplicationDoesNotLetThemRead(): void {
+		[$contextId, , , $readable] = $this->createApplication();
+		[$hidden] = $this->contextService->addNodeToContextAndStartpage($contextId, self::TABLE, Application::NODE_TYPE_VIEW, 0, 100, self::OWNER);
+		$this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['nodeRelId' => $readable]), self::OWNER);
+		$this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['nodeRelId' => $hidden->getId()]), self::OWNER);
+		$this->menuService->create($contextId, 'Secret', null, null, MenuTarget::fromArray(['nodeRelId' => $hidden->getId()]), self::OWNER);
+
+		$this->assertSame(['Sales', 'Projects', 'Hidden view', 'Secret'], array_column($this->menu($contextId), 'displayTitle'));
+		$this->canManage = false;
+		$this->assertSame(['Sales', 'Projects'], array_column($this->menu($contextId), 'displayTitle'));
 	}
 
 	public function testAnItemWithoutATitleShowsTheTitleOfWhatItOpens(): void {
