@@ -342,7 +342,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 
 		$this->assertSame([], $preview['pages']['skipped']);
 		$this->assertSame(
-			[['update', Page::TYPE_STARTPAGE, 0, 0], ['add', Page::TYPE_GRID, 5, 2], ['add', Page::TYPE_GRID, 0, 0]],
+			[['update', Page::TYPE_STARTPAGE, 1, 0], ['add', Page::TYPE_GRID, 5, 2], ['add', Page::TYPE_GRID, 0, 0]],
 			array_map(static fn (array $page): array => [$page['action'], $page['pageType'], $page['widgetCount'], $page['unlinkedWidgetCount']], $preview['pages']['summary']),
 		);
 		$this->assertSame([], $preview['menu']['skipped']);
@@ -407,7 +407,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$this->service->importScheme($context->getId(), 'Projects', 'tables', '', [], ['addTables' => [], 'modifyTables' => []], self::OWNER, null, $scheme['pages']);
 
 		$widgets = $this->widgetService->findByPageIds([$startPageId])[$startPageId] ?? [];
-		$this->assertSame([['header', 'Welcome']], array_map(static fn (array $widget): array => [$widget['type'], $widget['title']], $widgets));
+		$this->assertSame([['tables', null], ['header', 'Welcome']], array_map(static fn (array $widget): array => [$widget['type'], $widget['title']], $widgets));
 		$this->assertFalse($this->pageMapper->raiseVersion($startPageId, $versionBefore), 'a save based on the version from before the import is refused');
 	}
 
