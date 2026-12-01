@@ -27,7 +27,9 @@ class IconHelperTest extends TestCase {
 
 	public function testAnOptionalIconIsTrimmedAndAnEmptyOneIsNone(): void {
 		$this->assertSame('star', IconHelper::optional(' star ', 'a page'));
+		$this->assertSame('star', IconHelper::optional("\u{00A0}star\u{200B}", 'a page'));
 		$this->assertNull(IconHelper::optional(' ', 'a page'));
+		$this->assertNull(IconHelper::optional("\u{00A0}\u{3000}\u{200B}", 'a page'));
 		$this->assertNull(IconHelper::optional(null, 'a page'));
 	}
 

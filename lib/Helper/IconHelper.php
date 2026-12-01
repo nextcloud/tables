@@ -23,7 +23,8 @@ class IconHelper {
 	}
 
 	/**
-	 * An optional named icon, trimmed, or null for none or an empty one.
+	 * An optional named icon, trimmed by {@see TextHelper::trim()}, or null for none or an
+	 * empty one.
 	 *
 	 * @param string $of what the icon belongs to, such as "a menu item" or "widget 2"
 	 * @throws BadRequestError
@@ -32,7 +33,7 @@ class IconHelper {
 		if ($icon === null) {
 			return null;
 		}
-		$icon = is_string($icon) ? trim($icon) : $icon;
+		$icon = is_string($icon) ? TextHelper::trim($icon) : $icon;
 		if ($icon === '') {
 			return null;
 		}
