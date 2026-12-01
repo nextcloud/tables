@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Helper;
 
 /**
- * The rule for links people open from link cells and menu items. Schemes compare
+ * The rule for links people open from menu items. Schemes compare
  * without case, as RFC 3986 defines them.
  */
 final class UrlHelper {
