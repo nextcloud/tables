@@ -93,7 +93,6 @@ class MenuServiceTest extends DatabaseTestCase {
 		$tableMapper = $this->createMock(TableMapper::class);
 		$tableMapper->method('findIdToTitleMap')->willReturnCallback(static fn (array $ids): array => in_array(self::TABLE, $ids, true) ? [self::TABLE => 'Projects'] : []);
 		$viewMapper = $this->createMock(ViewMapper::class);
-		$viewMapper->method('findIdToTitleMap')->willReturnCallback(static fn (array $ids): array => in_array(self::TABLE, $ids, true) ? [self::TABLE => 'Hidden view'] : []);
 		$table = new Table();
 		$table->id = self::TABLE;
 		$table->setUuid(self::TABLE_UUID);
@@ -219,6 +218,7 @@ class MenuServiceTest extends DatabaseTestCase {
 
 	public function testAReaderDoesNotSeeItemsOfTablesTheApplicationDoesNotLetThemRead(): void {
 		[$contextId, , , $readable] = $this->createApplication();
+		$this->viewMapper->method('findIdToTitleMap')->willReturnCallback(static fn (array $ids): array => in_array(self::TABLE, $ids, true) ? [self::TABLE => 'Hidden view'] : []);
 		[$hidden] = $this->contextService->addNodeToContextAndStartpage($contextId, self::TABLE, Application::NODE_TYPE_VIEW, 0, 100, self::OWNER);
 		$this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['nodeRelId' => $readable]), self::OWNER);
 		$this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['nodeRelId' => $hidden->getId()]), self::OWNER);
@@ -633,7 +633,9 @@ class MenuServiceTest extends DatabaseTestCase {
 		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
 		$scheme = ['pages' => $this->contextService->getPagesWithWidgets($context), 'menu' => $this->menuService->export($context)];
 		foreach ($this->menu($contextId) as $item) {
-			$this->menuService->delete($contextId, $item['id'], self::OWNER);
+			if ($item['target'] !== ['pageId' => $startPageId]) {
+				$this->menuService->delete($contextId, $item['id'], self::OWNER);
+			}
 		}
 
 		$preview = $this->menuService->previewSchemeImport($this->contextService->findById($contextId, self::OWNER), $scheme['menu'], $scheme['pages'], $nodes);
