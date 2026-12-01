@@ -240,6 +240,9 @@ class GridWidgetTypes {
 			throw new BadRequestError('The id of widget ' . $index . ' must be a number.');
 		}
 		$icon = $widget['icon'] ?? null;
+		if (is_string($icon)) {
+			$icon = TextHelper::trim($icon);
+		}
 		if ($icon !== null && (!is_string($icon) || ($icon !== '' && !IconHelper::isValid($icon)))) {
 			throw new BadRequestError('The icon of widget ' . $index . ' must be the name of an icon.');
 		}

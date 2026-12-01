@@ -147,6 +147,23 @@ class GridWidgetTypesTest extends TestCase {
 		]);
 	}
 
+	public static function icons(): array {
+		return [
+			'trimmed' => [' star ', 'star'],
+			'no-break and zero-width spaces' => ["\u{00A0}star\u{200B}", 'star'],
+			'only blanks' => ["\u{00A0} ", null],
+		];
+	}
+
+	/**
+	 * @dataProvider icons
+	 */
+	public function testTheIconOfAWidgetIsTrimmed(string $icon, ?string $expected): void {
+		$widget = $this->types->readWidget(0, ['type' => 'text', 'icon' => $icon, 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2]);
+
+		$this->assertSame($expected, $widget->icon);
+	}
+
 	public static function unreadableWidgets(): array {
 		$widget = ['type' => 'text', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2];
 		return [
