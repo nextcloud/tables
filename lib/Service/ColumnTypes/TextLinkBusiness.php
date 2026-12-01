@@ -126,6 +126,10 @@ class TextLinkBusiness extends SuperBusiness {
 		}
 	}
 
+	/**
+	 * Whether the scheme is http or https. Schemes compare without case, as RFC 3986
+	 * defines them.
+	 */
 	private function isValidUrlProtocol(string $url): bool {
 		$parsed = parse_url($url);
 
@@ -133,6 +137,6 @@ class TextLinkBusiness extends SuperBusiness {
 			return false;
 		}
 
-		return in_array($parsed['scheme'], self::ALLOWED_PROTOCOLS, true);
+		return in_array(strtolower($parsed['scheme']), self::ALLOWED_PROTOCOLS, true);
 	}
 }
