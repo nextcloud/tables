@@ -24,6 +24,7 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
+use OCA\Tables\Helper\CircleHelper;
 use OCA\Tables\Helper\GroupHelper;
 use OCA\Tables\Helper\UserHelper;
 use OCA\Tables\Model\MenuOrderEntry;
@@ -66,7 +67,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$l10n->method('t')->willReturnArgument(0);
 		$userHelper = $this->createMock(UserHelper::class);
 		$userHelper->method('getGroupIdsForUser')->willReturn([]);
-		$contextMapper = new ContextMapper($this->connectionAdapter, $userHelper, $this->createMock(GroupHelper::class));
+		$contextMapper = new ContextMapper($this->connectionAdapter, $userHelper, $this->createMock(GroupHelper::class), $this->createMock(CircleHelper::class));
 		$pageMapper = new PageMapper($this->connectionAdapter);
 		$pageContentMapper = new PageContentMapper($this->connectionAdapter);
 		$widgetService = new WidgetService(new WidgetMapper($this->connectionAdapter), new ContextNodeRelationMapper($this->connectionAdapter), $this->connectionAdapter);
