@@ -137,6 +137,14 @@ class TableService extends SuperService {
 				) {
 					continue;
 				}
+				if (!$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_TABLE, $node['node_id'], $userId)) {
+					$this->logger->debug('Skipping table {tableId} of application {contextId}: not readable for {userId}', [
+						'tableId' => $node['node_id'],
+						'contextId' => $context->getId(),
+						'userId' => $userId,
+					]);
+					continue;
+				}
 				$allTables[$node['node_id']] = $this->find($node['node_id'], true, $userId);
 			}
 		}
