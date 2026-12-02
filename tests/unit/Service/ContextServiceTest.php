@@ -51,6 +51,8 @@ final class ContextServiceTest extends TestCase {
 	private array $calls = [];
 	private MockObject $widgetService;
 	private MockObject $dbConnection;
+	private MockObject $tableMapper;
+	private MockObject $viewMapper;
 
 	protected function setUp(): void {
 		parent::setUp();
@@ -69,6 +71,8 @@ final class ContextServiceTest extends TestCase {
 		$this->auditLogService = $this->createMock(AuditLogServiceInterface::class);
 		$this->dbConnection = $this->createMock(IDBConnection::class);
 		$this->widgetService = $this->createMock(WidgetService::class);
+		$this->tableMapper = $this->createMock(TableMapper::class);
+		$this->viewMapper = $this->createMock(ViewMapper::class);
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
 		$shareService = $this->createMock(ShareService::class);
@@ -89,8 +93,8 @@ final class ContextServiceTest extends TestCase {
 			false,
 			$navigationManager,
 			$urlGenerator,
-			$this->createMock(TableMapper::class),
-			$this->createMock(ViewMapper::class),
+			$this->tableMapper,
+			$this->viewMapper,
 			$this->widgetService,
 			new GridWidgetTypes($l10n),
 		);
@@ -905,6 +909,35 @@ final class ContextServiceTest extends TestCase {
 		$titled = array_column(array_filter($pages, static fn ($page): bool => is_array($page) && isset($page['title'])), 'slug');
 		$untitledGridPages = array_keys(array_filter($inserted, static fn (array $page): bool => $page[0] === Page::TYPE_GRID && !in_array($page[1], $titled, true)));
 		self::assertSame(array_map(static fn (int $id): string => $inserted[$id][1], $untitledGridPages), array_values($titles), 'every grid page without a title is named after its slug');
+	}
+
+	public static function invalidSchemeNodePermissions(): array {
+		return [
+			'none' => [0],
+			'without read' => [2],
+			'unknown bit' => [33],
+			'negative' => [-1],
+			'not a number' => ['all'],
+		];
+	}
+
+	/**
+	 * @dataProvider invalidSchemeNodePermissions
+	 */
+	public function testASchemeImportWithInvalidNodePermissionsIsRefusedBeforeAnyWrite(mixed $permissions): void {
+		$this->tableMapper->expects($this->never())->method('findByUuid');
+		$this->viewMapper->expects($this->never())->method('findByUuid');
+		$this->contextMapper->expects($this->never())->method('findById');
+		$this->contextMapper->expects($this->never())->method('update');
+		$this->contextNodeRelMapper->expects($this->never())->method('insert');
+		$this->contextNodeRelMapper->expects($this->never())->method('update');
+
+		$this->expectException(\InvalidArgumentException::class);
+		$this->expectExceptionMessage('Node permissions must include read (1) and may only combine 1, 2, 4, 8 and 16');
+		$this->service->importScheme(7, 'Projects', 'star', '', [
+			['node_type' => 0, 'node_uuid' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'permissions' => 1],
+			['node_type' => 0, 'node_uuid' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'permissions' => $permissions],
+		], ['addTables' => [['title' => 'New', 'columns' => [], 'views' => []]], 'modifyTables' => []], 'user-1');
 	}
 
 	public function testImportKeepsTheTitleIconAndDescriptionOfAPage(): void {
