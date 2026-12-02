@@ -966,7 +966,7 @@ OC.L10N.register(
     "Keyboard" : "Teclado",
     "Kite" : "Pipa",
     "Kitesurfing" : "Kitesurf",
-    "Label shape" : "Formato da etiqueta",
+    "Label shape" : "Forma de etiqueta",
     "Ladybug" : "Joaninha",
     "Landslide" : "Deslizamento de terra",
     "Laptop" : "Laptop",
