@@ -731,7 +731,7 @@ class ContextService {
 				$contextNodeRel->setContextId($newContext->getId());
 				$contextNodeRel->setNodeId($table->getId());
 				$contextNodeRel->setNodeType($nodeType);
-				$contextNodeRel->setPermissions($nodeArr['permissions'] ?? 0);
+				$contextNodeRel->setPermissions($this->importedNodePermissions($nodeArr['permissions'] ?? null));
 				$contextNodeRel = $this->contextNodeRelMapper->insert($contextNodeRel);
 				$oldRelId = self::importedKey($nodeArr['id'] ?? null);
 				if ($oldRelId === null) {
@@ -962,6 +962,20 @@ class ContextService {
 			$this->logger->warning('Dropping an imported ' . $what . ': it is ' . $e->getMessage() . '.');
 			return null;
 		}
+	}
+
+	/**
+	 * The exported permissions of a node, or read when they are missing or none.
+	 */
+	private function importedNodePermissions(mixed $permissions): int {
+		if ($permissions === null) {
+			return Application::PERMISSION_READ;
+		}
+		if (!is_numeric($permissions) || (int)$permissions <= 0) {
+			$this->logger->warning('An imported application node has the permissions ' . json_encode($permissions) . ', it gets read permissions instead.');
+			return Application::PERMISSION_READ;
+		}
+		return (int)$permissions;
 	}
 
 	/**

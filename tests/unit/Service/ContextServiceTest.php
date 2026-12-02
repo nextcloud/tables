@@ -940,6 +940,45 @@ final class ContextServiceTest extends TestCase {
 		], ['addTables' => [['title' => 'New', 'columns' => [], 'views' => []]], 'modifyTables' => []], 'user-1');
 	}
 
+	public static function importedNodePermissions(): array {
+		return [
+			'missing' => [[], 1, false],
+			'none, from an old export' => [['permissions' => 0], 1, true],
+			'not a number' => [['permissions' => 'all'], 1, true],
+			'read' => [['permissions' => 1], 1, false],
+			'read, create and update' => [['permissions' => 7], 7, false],
+		];
+	}
+
+	/**
+	 * @dataProvider importedNodePermissions
+	 */
+	public function testAnImportedNodeWithoutPermissionsGetsRead(array $permissions, int $expected, bool $logged): void {
+		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
+			$context->id = 8;
+			return $context;
+		});
+		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page): Page {
+			$page->id = 80;
+			return $page;
+		});
+		$inserted = [];
+		$this->contextNodeRelMapper->method('insert')->willReturnCallback(static function (ContextNodeRelation $relation) use (&$inserted): ContextNodeRelation {
+			$relation->id = 501;
+			$inserted[] = $relation->getPermissions();
+			return $relation;
+		});
+		$warnings = [];
+		$this->logger->method('warning')->willReturnCallback(static function (string $message) use (&$warnings): void {
+			$warnings[] = $message;
+		});
+
+		$this->service->importContext($this->importTable(), ['name' => 'Projects', 'nodes' => [['id' => 1, 'node_id' => 4, 'node_type' => 0] + $permissions]], 4);
+
+		self::assertSame([$expected], $inserted);
+		self::assertCount($logged ? 1 : 0, array_filter($warnings, static fn (string $message): bool => str_contains($message, 'it gets read permissions instead')));
+	}
+
 	public function testImportKeepsTheTitleIconAndDescriptionOfAPage(): void {
 		$this->contextMapper->method('insert')->willReturnArgument(0);
 		$this->contextNodeRelMapper->method('insert')->willReturnArgument(0);
