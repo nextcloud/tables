@@ -37,6 +37,7 @@ use OCA\Tables\Model\SortRuleSet;
 use OCA\Tables\Model\ViewSettings;
 use OCA\Tables\Model\WidgetInput;
 use OCA\Tables\Service\Support\AuditLogServiceInterface;
+use OCA\Tables\Service\ValueObject\ContextNodeInput;
 use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
@@ -1168,6 +1169,11 @@ class ContextService {
 			|| !isset($tables['modifyTables']) || !is_array($tables['modifyTables'])) {
 			throw new BadRequestError('Invalid tables structure provided.');
 		}
+		foreach ($nodes as $index => $node) {
+			if (isset($node['permissions'])) {
+				$nodes[$index]['permissions'] = ContextNodeInput::toPermissions($node['permissions']);
+			}
+		}
 
 		$tableService = \OCP\Server::get(TableService::class);
 		$viewService = \OCP\Server::get(ViewService::class);
@@ -1210,15 +1216,13 @@ class ContextService {
 				$resolvedNodes[] = [
 					'id' => $table->getId(),
 					'type' => $node['node_type'],
-					'permissions' => $node['permissions'],
-				];
+				] + (isset($node['permissions']) ? ['permissions' => $node['permissions']] : []);
 			} elseif ($node['node_type'] === Application::NODE_TYPE_VIEW) {
 				$view = $this->viewMapper->findByUuid($node['node_uuid']);
 				$resolvedNodes[] = [
 					'id' => $view->getId(),
 					'type' => $node['node_type'],
-					'permissions' => $node['permissions'],
-				];
+				] + (isset($node['permissions']) ? ['permissions' => $node['permissions']] : []);
 			}
 		}
 

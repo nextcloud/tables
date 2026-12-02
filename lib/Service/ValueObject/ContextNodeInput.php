@@ -89,7 +89,7 @@ class ContextNodeInput implements JsonSerializable {
 	 *
 	 * @throws InvalidArgumentException
 	 */
-	private static function toPermissions(mixed $value): int {
+	public static function toPermissions(mixed $value): int {
 		$permissions = self::toInteger($value, self::PERMISSIONS_ERROR);
 		if (($permissions & ~Application::PERMISSION_ALL) !== 0
 			|| ($permissions & Application::PERMISSION_READ) === 0) {
