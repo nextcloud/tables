@@ -8,7 +8,7 @@
 			{{ value || '' }}
 		</div>
 		<div v-else class="inline-editing-container">
-			<NcTextField ref="input" v-model="editValue" :aria-label="t('tables', 'Cell input')" :disabled="localLoading || !canEditCell()" class="cell-input"
+			<NcTextField ref="input" v-model="safeEditValue" :aria-label="t('tables', 'Cell input')" :disabled="localLoading || !canEditCell()" class="cell-input"
 				@keyup.enter="saveChanges" @keyup.esc="cancelEdit" @blur="saveChanges" />
 			<div v-if="localLoading" class="icon-loading-small icon-loading-inline" />
 		</div>
@@ -35,19 +35,43 @@ export default {
 		},
 	},
 
+	computed: {
+		// NcTextField calls modelValue.toString(); null/undefined from missing
+		// legacy cells or null column defaults must be coerced to a string.
+		safeEditValue: {
+			get() {
+				return this.editValue ?? ''
+			},
+			set(value) {
+				this.editValue = value
+			},
+		},
+	},
+
 	methods: {
+		startEditing() {
+			if (!this.canEditCell()) {
+				return false
+			}
+			this.editValue = this.value ?? ''
+			this.isEditing = true
+			this.$nextTick(() => {
+				this.$refs.input?.focus()
+			})
+		},
+
 		async saveChanges() {
 			// needed for properly saving on Enter key press
 			if (this.localLoading) {
 				return
 			}
 
-			if (this.editValue === this.value) {
+			const newValue = this.editValue ?? ''
+			if (newValue === (this.value ?? '')) {
 				this.isEditing = false
 				return
 			}
 
-			const newValue = this.editValue ?? ''
 			const success = await this.updateCellValue(newValue)
 
 			if (!success) {
