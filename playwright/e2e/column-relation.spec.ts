@@ -76,7 +76,9 @@ test.describe('Test column relation', () => {
 		await targetColumnsResponse
 		await selectFromVueDropdown(page, 'Select label for relation selection', sourceColumnTitle)
 
-		await page.getByRole('dialog', { name: 'Create column' }).getByRole('switch').check({ force: true })
+		const mandatorySwitch = page.getByRole('dialog', { name: 'Create column' })
+			.getByText('Mandatory', { exact: true }).locator('+ div').getByRole('switch')
+		await mandatorySwitch.check({ force: true })
 		await page.locator('[data-cy="createColumnSaveBtn"]').click()
 		await expect(
 			page.locator('[data-cy="ncTable"] table tr th').filter({ hasText: relationColumnTitle }),

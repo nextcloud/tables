@@ -12,7 +12,8 @@
 			<div v-for="column in nonMetaColumns" :key="column.id" :data-cy="column.title">
 				<ColumnFormComponent
 					v-model:value="row[column.id]"
-					:column="column" />
+					:column="column"
+					v-bind="column.type === 'relation' ? { newRowSource: relationSource } : {}" />
 				<NcNoteCard v-if="isMandatory(column) && !isValueValidForColumn(row[column.id], column)"
 					type="error">
 					{{ t('tables', '"{columnTitle}" should not be empty', { columnTitle: column.title }) }}
@@ -97,6 +98,9 @@ export default {
 		}
 	},
 	computed: {
+		relationSource() {
+			return this.isView ? { viewId: this.elementId } : { tableId: this.elementId }
+		},
 		nonMetaColumns() {
 			return this.columns.filter(col => col.id >= 0)
 		},
