@@ -21,8 +21,6 @@
 import { NcSelect } from '@nextcloud/vue'
 import { translate as t } from '@nextcloud/l10n'
 import { useDataStore } from '../../../../../store/data.js'
-import { useTablesStore } from '../../../../../store/store.js'
-import { mapState } from 'pinia'
 import rowHelper from '../../mixins/rowHelper.js'
 import RowFormWrapper from './RowFormWrapper.vue'
 
@@ -34,9 +32,13 @@ export default {
 	},
 	mixins: [rowHelper],
 	props: {
-		newRowSource: {
+		source: {
 			type: Object,
-			default: null,
+			required: true,
+		},
+		isNewRow: {
+			type: Boolean,
+			default: false,
 		},
 		column: {
 			type: Object,
@@ -61,15 +63,11 @@ export default {
 		}
 	},
 	computed: {
-		...mapState(useTablesStore, ['activeTable', 'activeView']),
-		source() {
-			return this.newRowSource ?? { viewId: this.activeView?.id, tableId: this.activeTable?.id ?? this.column.tableId }
-		},
 		readonly() {
 			return this.isCardView || this.column.readonly || this.column.viewColumnInformation?.readonly
 		},
 		defaultRowId() {
-			if (this.newRowSource && !this.readonly && this.isMandatory(this.column)
+			if (this.isNewRow && !this.readonly && this.isMandatory(this.column)
 				&& this.localValue === null && this.relationOptions.length === 1) {
 				return this.relationOptions[0].id
 			}

@@ -13,7 +13,7 @@
 				<ColumnFormComponent
 					v-model:value="row[column.id]"
 					:column="column"
-					v-bind="column.type === 'relation' ? { newRowSource: relationSource } : {}" />
+					v-bind="column.type === 'relation' ? { source: relationSource, isNewRow: true } : {}" />
 				<NcNoteCard v-if="isMandatory(column) && !isValueValidForColumn(row[column.id], column)"
 					type="error">
 					{{ t('tables', '"{columnTitle}" should not be empty', { columnTitle: column.title }) }}

@@ -9,8 +9,10 @@ import {
 	createContext,
 	createTable,
 	createTextLineColumn,
+	createView,
 	loadContext,
 	loadTable,
+	loadView,
 	openContextEditModal,
 	openCreateColumnModal,
 	openCreateRowModal,
@@ -96,6 +98,14 @@ test.describe('Test column relation', () => {
 		await expect(
 			page.locator('[data-cy="ncTable"] [data-cy="customTableRow"]').filter({ hasText: 'Alice' }),
 		).toBeVisible()
+
+		const viewTitle = 'View with table-required relation'
+		await createView(page, viewTitle)
+		await loadView(page, viewTitle)
+		await openCreateRowModal(page)
+		const relation = page.locator('[data-cy="createRowModal"] .relation-select')
+		await expect(relation.locator('.vs__selected')).toHaveText('Alice')
+		await expect(relation.locator('.vs__clear')).toBeHidden()
 	})
 
 	test('Relation labels render inside an application context', async ({ userPage: { page } }) => {
