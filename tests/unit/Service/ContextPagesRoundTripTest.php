@@ -411,6 +411,32 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$this->assertFalse($this->pageMapper->raiseVersion($startPageId, $versionBefore), 'a save based on the version from before the import is refused');
 	}
 
+	public function testWidgetsInTabsComeAlongThroughASchemeAndOrphansStayOnThePage(): void {
+		$tableService = $this->createMock(TableService::class);
+		$tableService->method('findAll')->willReturn([]);
+		[$source, , $gridPageId] = $this->createContextWithGridPage();
+		$this->widgetService->syncPage($gridPageId, [
+			new WidgetInput(null, 'tabs', null, null, null, 0, 7, 12, 8, ['tabs' => [['key' => 'open', 'title' => 'Open'], ['key' => 'closed', 'title' => 'Closed']]], null),
+			new WidgetInput(null, 'text', null, null, null, 0, 0, 6, 2, ['text' => 'Closed ones'], null, 0, 'closed'),
+		]);
+		$pages = json_decode(json_encode($this->service->getPagesWithWidgets($this->contextMapper->findById($source->getId(), self::OWNER))), true);
+		$gridPage = $pages[$gridPageId];
+		// A widget whose tabs widget did not come along, listed first so the positions of the others shift
+		array_unshift($gridPage['widgets'], ['type' => 'text', 'gridX' => 0, 'gridY' => 0, 'gridWidth' => 6, 'gridHeight' => 2, 'settings' => ['text' => 'Orphan'], 'parentId' => 999999, 'parentTab' => 'open']);
+		$target = $this->service->create('Target', 'tables', '', [], self::OWNER, Application::OWNER_TYPE_USER);
+
+		$preview = $this->withServices([TableService::class => $tableService], fn (): array => $this->service->compareSchemeChanges($target->getId(), ['pages' => [$gridPage]], self::OWNER));
+		$this->service->importScheme($target->getId(), 'Target', 'tables', '', [], ['addTables' => [], 'modifyTables' => []], self::OWNER, null, $preview['pages']['to']);
+
+		$imported = $this->service->getPagesWithWidgets($this->contextMapper->findById($target->getId(), self::OWNER));
+		$grid = array_values(array_filter($imported, static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID))[0];
+		$importedTabs = array_values(array_filter($grid['widgets'], static fn (array $widget): bool => $widget['type'] === 'tabs'))[0];
+		$texts = array_map(static fn (array $widget): array => [$widget['settings']['text'], $widget['parentId'], $widget['parentTab']], array_filter($grid['widgets'], static fn (array $widget): bool => $widget['type'] === 'text'));
+		usort($texts, static fn (array $a, array $b): int => strcmp($a[0], $b[0]));
+		$this->assertSame([['Closed ones', $importedTabs['id'], 'closed'], ['Orphan', null, null]], $texts);
+		$this->assertSame(['open', 'closed'], array_column($importedTabs['settings']['tabs'], 'key'));
+	}
+
 	public function testAGridPageWithoutATitleIsNamedByItsSlug(): void {
 		$tableService = $this->createMock(TableService::class);
 		$tableService->method('findAll')->willReturn([]);
