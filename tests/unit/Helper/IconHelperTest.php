@@ -23,4 +23,19 @@ class IconHelperTest extends TestCase {
 			$this->assertFalse(IconHelper::isValid($name), $name);
 		}
 	}
+
+	public static function newlineProvider(): array {
+		return [
+			'trailing newline' => ["star\n", false],
+			'leading newline' => ["\nstar", false],
+			'no newline' => ['star', true],
+		];
+	}
+
+	/**
+	 * @dataProvider newlineProvider
+	 */
+	public function testANewlineIsNotPartOfAName(string $name, bool $expected): void {
+		$this->assertSame($expected, IconHelper::isValid($name));
+	}
 }

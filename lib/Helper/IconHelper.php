@@ -14,7 +14,7 @@ namespace OCA\Tables\Helper;
  */
 class IconHelper {
 	public static function isValid(string $iconName): bool {
-		if ($iconName === '' || !preg_match('/^[a-zA-Z0-9-]+$/', $iconName)) {
+		if ($iconName === '' || !preg_match('/^[a-zA-Z0-9-]+\z/', $iconName)) {
 			return false;
 		}
 		return file_exists(dirname(__DIR__, 2) . '/img/material/' . $iconName . '.svg');
