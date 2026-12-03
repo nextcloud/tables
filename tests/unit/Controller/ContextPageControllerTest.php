@@ -19,6 +19,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IL10N;
 use OCP\IRequest;
+use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -38,7 +39,7 @@ class ContextPageControllerTest extends TestCase {
 			$l10n,
 			'alice',
 			$this->pageService,
-			new GridWidgetTypes($l10n),
+			new GridWidgetTypes($l10n, $this->createMock(ISecureRandom::class)),
 		);
 	}
 

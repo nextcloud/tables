@@ -35,6 +35,7 @@ use OCP\IL10N;
 use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
+use OCP\Security\ISecureRandom;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -83,7 +84,7 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 			$this->createMock(TableMapper::class),
 			$this->createMock(ViewMapper::class),
 			$this->widgetService,
-			new GridWidgetTypes($l10n),
+			new GridWidgetTypes($l10n, $this->createMock(ISecureRandom::class)),
 		);
 	}
 

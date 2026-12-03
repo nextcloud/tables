@@ -16,6 +16,7 @@ use OCA\Tables\Helper\TextHelper;
 use OCA\Tables\Model\WidgetInput;
 use OCA\Tables\ResponseDefinitions;
 use OCP\IL10N;
+use OCP\Security\ISecureRandom;
 
 /**
  * The widget types a page can hold. Every type has a schema for its settings;
@@ -48,6 +49,7 @@ class GridWidgetTypes {
 
 	public function __construct(
 		private readonly IL10N $l10n,
+		private readonly ISecureRandom $secureRandom,
 	) {
 	}
 
@@ -221,7 +223,7 @@ class GridWidgetTypes {
 			}
 			$key = is_array($tab) ? ($tab['key'] ?? null) : null;
 			if ($key === null || $key === '') {
-				$key = bin2hex(random_bytes(6));
+				$key = $this->secureRandom->generate(12, ISecureRandom::CHAR_DIGITS . 'abcdef');
 			}
 			if (!is_string($key) || strlen($key) > self::TAB_KEY_MAX_LENGTH || preg_match(self::TAB_KEY_PATTERN, $key) !== 1) {
 				throw new BadRequestError('Tab ' . $position . ' of widget setting ' . $label . ' needs a key of at most ' . self::TAB_KEY_MAX_LENGTH . ' letters, digits, dashes and underscores.');

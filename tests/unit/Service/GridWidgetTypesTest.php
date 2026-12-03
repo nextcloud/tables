@@ -13,16 +13,24 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Model\WidgetInput;
 use OCA\Tables\Service\GridWidgetTypes;
 use OCP\IL10N;
+use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\TestCase;
 
 class GridWidgetTypesTest extends TestCase {
 	private GridWidgetTypes $types;
+	/** @var list<array{int, string}> */
+	private array $randomCalls = [];
 
 	protected function setUp(): void {
 		parent::setUp();
 		$l10n = $this->createMock(IL10N::class);
 		$l10n->method('t')->willReturnArgument(0);
-		$this->types = new GridWidgetTypes($l10n);
+		$random = $this->createMock(ISecureRandom::class);
+		$random->method('generate')->willReturnCallback(function (int $length, string $characters): string {
+			$this->randomCalls[] = [$length, $characters];
+			return str_repeat((string)count($this->randomCalls), $length);
+		});
+		$this->types = new GridWidgetTypes($l10n, $random);
 	}
 
 	public function testSanitizeFillsDefaultsAndDropsUnknownSettings(): void {
@@ -178,10 +186,9 @@ class GridWidgetTypesTest extends TestCase {
 		]])['tabs'];
 
 		$this->assertSame(['key' => 'open_tasks-1', 'title' => 'Open'], $tabs[0]);
-		$this->assertSame('Done', $tabs[1]['title']);
-		$this->assertMatchesRegularExpression('/^[0-9a-f]{12}$/', $tabs[1]['key']);
-		$this->assertMatchesRegularExpression('/^[0-9a-f]{12}$/', $tabs[2]['key']);
-		$this->assertNotSame($tabs[1]['key'], $tabs[2]['key']);
+		$this->assertSame(['key' => '111111111111', 'title' => 'Done'], $tabs[1]);
+		$this->assertSame(['key' => '222222222222', 'title' => 'Later'], $tabs[2]);
+		$this->assertSame([[12, '0123456789abcdef'], [12, '0123456789abcdef']], $this->randomCalls);
 	}
 
 	public function testTheMaximumNumberOfTabsIsKept(): void {
