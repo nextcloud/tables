@@ -42,7 +42,7 @@ class GridWidgetTypes {
 	public const MAX_WIDGETS_PER_PAGE = 100;
 	public const MAX_TABS = 20;
 	public const TAB_KEY_MAX_LENGTH = 32;
-	private const TAB_KEY_PATTERN = '/^[A-Za-z0-9_-]+$/';
+	private const TAB_KEY_PATTERN = '/^[A-Za-z0-9_-]+\z/';
 	/** Bytes of the settings as stored JSON. */
 	public const SETTINGS_MAX_BYTES = 60000;
 

@@ -210,6 +210,8 @@ class GridWidgetTypesTest extends TestCase {
 			'title too long' => [[['key' => 'a', 'title' => str_repeat('a', 201)]], 'needs a title of at most 200 characters'],
 			'key not text' => [[['key' => 5, 'title' => 'A']], 'Tab 0 of widget setting tabs.tabs needs a key'],
 			'key with a space' => [[['key' => 'a b', 'title' => 'A']], 'Tab 0 of widget setting tabs.tabs needs a key'],
+			'key with a trailing newline' => [[['key' => "a\n", 'title' => 'A']], 'Tab 0 of widget setting tabs.tabs needs a key'],
+			'key with a leading newline' => [[['key' => "\na", 'title' => 'A']], 'Tab 0 of widget setting tabs.tabs needs a key'],
 			'key with markup' => [[['key' => '<b>', 'title' => 'A']], 'Tab 0 of widget setting tabs.tabs needs a key'],
 			'key too long' => [[['key' => str_repeat('k', 33), 'title' => 'A']], 'needs a key of at most 32 letters'],
 			'duplicate key' => [[$tab, ['key' => 'a', 'title' => 'B']], 'Tab 1 of widget setting tabs.tabs has the key of another tab'],
