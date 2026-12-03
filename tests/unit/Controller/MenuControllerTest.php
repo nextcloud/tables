@@ -83,16 +83,44 @@ class MenuControllerTest extends TestCase {
 		return [
 			'none' => [''],
 			'without quotes' => ['v1'],
-			'weak' => ['W/"v1"'],
+			'lower-case weak' => ['w/"v1"'],
+			'suffix after the quote' => ['"v1"-gzip'],
 			'any' => ['*'],
 			'two tags' => ['"v1", "v2"'],
 		];
 	}
 
+	public static function compressedETags(): array {
+		return [
+			'as sent' => ['"v1"'],
+			'weakened by nginx' => ['W/"v1"'],
+			'gzip suffix of Apache' => ['"v1-gzip"'],
+			'brotli suffix of Apache' => ['"v1-br"'],
+			'weakened and suffixed' => ['W/"v1-gzip"'],
+		];
+	}
+
+	/**
+	 * @dataProvider compressedETags
+	 */
+	public function testAnETagAProxyChangedWhileCompressingNamesTheSameVersion(string $ifMatch): void {
+		$this->ifMatch = $ifMatch;
+		$this->menuService->expects($this->once())->method('saveOrder')->with(7, $this->anything(), 'v1', 'alice')->willReturn(['menu' => [], 'version' => 'v2']);
+
+		$this->assertSame(Http::STATUS_OK, $this->controller->order(7, [['id' => 3, 'parentId' => null]])->getStatus());
+	}
+
+	public function testAnotherSuffixIsPartOfTheVersion(): void {
+		$this->ifMatch = '"v1-deflate"';
+		$this->menuService->expects($this->once())->method('saveOrder')->with(7, $this->anything(), 'v1-deflate', 'alice')->willReturn(['menu' => [], 'version' => 'v2']);
+
+		$this->controller->order(7, [['id' => 3, 'parentId' => null]]);
+	}
+
 	/**
 	 * @dataProvider ifMatchHeaders
 	 */
-	public function testAnOrderSaveWithoutOneStrongETagInIfMatchIsRefused(string $ifMatch): void {
+	public function testAnOrderSaveWithoutOneETagInIfMatchIsRefused(string $ifMatch): void {
 		$this->ifMatch = $ifMatch;
 		$this->menuService->expects($this->never())->method('saveOrder');
 

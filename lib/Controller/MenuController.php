@@ -228,12 +228,15 @@ class MenuController extends AOCSController {
 	}
 
 	/**
-	 * The version an `If-Match` header names: one entity tag, compared strongly.
+	 * The version an `If-Match` header names: one entity tag. A proxy that compresses the
+	 * menu may hand it on weakened (`W/"…"`, nginx) or with the encoding appended
+	 * (`"…-gzip"`, `"…-br"`, Apache), so those forms name the same version; a version
+	 * never holds a `-`.
 	 *
 	 * @throws BadRequestError
 	 */
 	private static function matchedVersion(string $ifMatch): string {
-		if (preg_match('/^"([^"]+)"$/', trim($ifMatch), $matches) !== 1) {
+		if (preg_match('/^(?:W\/)?"([^"]+?)(?:-gzip|-br)?"$/', trim($ifMatch), $matches) !== 1) {
 			throw new BadRequestError('A save of the order names the ETag of the menu it is based on in If-Match.');
 		}
 		return $matches[1];
