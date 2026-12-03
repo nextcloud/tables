@@ -1015,8 +1015,17 @@ class ContextService {
 			$newNodeRel = $input->nodeRelId !== null ? ($nodeRelMap[$input->nodeRelId] ?? null) : null;
 			$inputs[] = $input->withNodeRelId($newNodeRel?->getId());
 		}
+		$this->widgetService->insertAll($pageId, $this->placeImportedWidgets($inputs));
+	}
 
-		// a widget whose tabs widget or tab did not come along keeps its content on the page
+	/**
+	 * Puts each imported widget in the imported tabs widget it was in, named by its
+	 * exported id, and onto the page when that tabs widget or tab did not come along.
+	 *
+	 * @param list<WidgetInput> $inputs the imported widgets with their exported ids
+	 * @return list<WidgetInput> the widgets without ids, a widget in a tab naming its tabs widget by position
+	 */
+	private function placeImportedWidgets(array $inputs): array {
 		$exportedIds = array_filter(array_map(static fn (WidgetInput $input): ?int => $input->id, $inputs), static fn (?int $id): bool => $id !== null);
 		foreach ($inputs as $position => $input) {
 			if ($input->parentId !== null && !in_array($input->parentId, $exportedIds, true)) {
@@ -1039,12 +1048,13 @@ class ContextService {
 				}
 			}
 		}
-		$this->widgetService->insertAll($pageId, array_map(static fn (WidgetInput $input): WidgetInput => $input->withId(null), $inputs));
+		return array_map(static fn (WidgetInput $input): WidgetInput => $input->withId(null), $inputs);
 	}
 
 	/**
 	 * A widget of an exported scheme read the way the API reads one, with its source set
-	 * aside: a scheme names a table or view by uuid, which the caller resolves.
+	 * aside: a scheme names a table or view by uuid, which the caller resolves. It keeps its
+	 * exported id until {@see self::placeImportedWidgets()} has put it in its tab.
 	 *
 	 * @return array{widget: WidgetInput, source: mixed}
 	 * @throws BadRequestError
@@ -1054,7 +1064,10 @@ class ContextService {
 			throw new BadRequestError('Widget ' . $index . ' must be an object.');
 		}
 		$widgetArr = $this->prepareImportedWidget($widgetArr);
-		unset($widgetArr['id']);
+		// the exported id only places the widgets of a tab, so one of another type is dropped
+		if (!is_int($widgetArr['id'] ?? null)) {
+			unset($widgetArr['id']);
+		}
 		$source = $widgetArr['source'] ?? null;
 		$widgetArr['source'] = null;
 		return ['widget' => $this->gridWidgetTypes->readWidget($index, $widgetArr), 'source' => $source];
@@ -1556,10 +1569,10 @@ class ContextService {
 		$currentPages = $context->getPages() ?? [];
 		$pageIds = [];
 		foreach ($pages as $resolved) {
-			$widgets = array_map(
+			$widgets = $this->placeImportedWidgets(array_map(
 				static fn (array $kept): WidgetInput => $kept['widget']->withNodeRelId($kept['source'] !== null ? ($relIds[sprintf('t%di%d', $kept['source'][0], $kept['source'][1])] ?? null) : null),
 				$resolved['widgets'],
-			);
+			));
 			$pageId = $resolved['pageId'];
 			if ($pageId !== null) {
 				$this->pageMapper->raiseVersion($pageId, null);
