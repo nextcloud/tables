@@ -223,6 +223,7 @@ OC.L10N.register(
     "No recommendations. Start typing." : "Geen aanbevelingen. Begin te typen.",
     "Download" : "Download",
     "Search" : "Zoeken",
+    "Clear value" : "Waarde wissen",
     "URL" : "URL",
     "Url" : "Url",
     "Options" : "Opties",
