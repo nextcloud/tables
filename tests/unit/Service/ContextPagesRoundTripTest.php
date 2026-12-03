@@ -173,7 +173,6 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 
 		$imported = $this->service->importContext($exported, self::OWNER, [4246 => 4246], []);
 		$this->assertNotNull($imported);
-		$this->contextIds[] = $imported->getId();
 
 		$pages = $this->service->getPagesWithWidgets($this->contextMapper->findById($imported->getId(), self::OWNER));
 		$grid = array_values(array_filter($pages, static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID))[0];
