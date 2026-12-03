@@ -19,6 +19,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\DataResponse;
 use OCP\IL10N;
 use OCP\IRequest;
+use OCP\Security\ISecureRandom;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -38,7 +39,7 @@ class ContextPageControllerTest extends TestCase {
 			$l10n,
 			'alice',
 			$this->pageService,
-			new GridWidgetTypes($l10n),
+			new GridWidgetTypes($l10n, $this->createMock(ISecureRandom::class)),
 		);
 	}
 
@@ -107,7 +108,7 @@ class ContextPageControllerTest extends TestCase {
 	public function testWidgetTypesListsEveryType(): void {
 		$response = $this->controller->widgetTypes();
 
-		$this->assertSame(['header', 'text', 'data', 'tables'], array_column($response->getData(), 'type'));
+		$this->assertSame(['header', 'text', 'data', 'tables', 'tabs'], array_column($response->getData(), 'type'));
 		$this->assertSame('{}', json_encode($response->getData()[2]['settings']), 'a type without settings has an empty object');
 		$this->assertIsArray($response->getData()[0]['settings']);
 	}
