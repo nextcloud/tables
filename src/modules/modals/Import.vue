@@ -68,7 +68,7 @@
 
 			<!-- show preview -->
 			<div v-if="!loading && preview !== null && !importInitialized && !waitForReload">
-				<ImportPreview :preview-data="preview" :element="element" :create-missing-columns="createMissingColumns" @update:columns="onUpdateColumnsConfig" />
+				<ImportPreview :preview-data="preview" :element="element" :is-element-view="isElementView" :create-missing-columns="createMissingColumns" @update:columns="onUpdateColumnsConfig" />
 
 				<div class="row">
 					<div class="fix-col-4 space-T end">

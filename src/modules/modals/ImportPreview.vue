@@ -64,11 +64,10 @@
 <script>
 import { translate as t } from '@nextcloud/l10n'
 import { NcButton, NcCheckboxRadioSwitch, NcSelect } from '@nextcloud/vue'
-import { mapState, mapActions } from 'pinia'
+import { mapActions } from 'pinia'
 import PencilIcon from 'vue-material-design-icons/PencilOutline.vue'
 import { ColumnTypes } from '../../shared/components/ncTable/mixins/columnHandler.js'
 import { emit } from '@nextcloud/event-bus'
-import { useTablesStore } from '../../store/store.js'
 import { useDataStore } from '../../store/data.js'
 import { TYPE_META_ID } from '../../shared/constants.js'
 
@@ -96,6 +95,10 @@ export default {
 			type: Object,
 			default: null,
 		},
+		isElementView: {
+			type: Boolean,
+			default: false,
+		},
 		createMissingColumns: {
 			type: Boolean,
 			default: false,
@@ -114,7 +117,6 @@ export default {
 	},
 
 	computed: {
-		...mapState(useTablesStore, ['isView']),
 		existingColumnOptions() {
 			if (!this.existingColumns.length) {
 				return []
@@ -145,8 +147,8 @@ export default {
 
 	async mounted() {
 		this.existingColumns = await this.getColumnsFromBE({
-			tableId: !this.isView ? this.element.id : null,
-			viewId: this.isView ? this.element.id : null,
+			tableId: !this.isElementView ? this.element.id : null,
+			viewId: this.isElementView ? this.element.id : null,
 		})
 
 		for (let i = 0; i < this.previewData.columns.length; i++) {
@@ -173,7 +175,7 @@ export default {
 		editColumn(index) {
 			this.editingColumnPreset = this.columnsConfig[index]
 			this.editingColumnIndex = index
-			emit('tables:column:create', { isView: this.isView, element: this.element, onSave: this.onSaveColumn, preset: this.editingColumnPreset })
+			emit('tables:column:create', { isView: this.isElementView, element: this.element, onSave: this.onSaveColumn, preset: this.editingColumnPreset })
 
 			// Fix modal overlay
 			setTimeout(() => {
