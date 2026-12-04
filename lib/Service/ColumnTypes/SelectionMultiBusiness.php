@@ -89,7 +89,7 @@ class SelectionMultiBusiness extends SuperBusiness {
 			if (!$wasString) {
 				$wantedValue = (int)$wantedValue;
 			}
-			if ($this->getOptionIdForValue((int)$wantedValue) === null) {
+			if ($this->getOptionIdForValue($wantedValue) === null) {
 				return false;
 			}
 		}
