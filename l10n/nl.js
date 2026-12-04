@@ -213,6 +213,7 @@ OC.L10N.register(
     "Set password" : "Instellen wachtwoord",
     "Password" : "Wachtwoord",
     "Share link" : "Deel link",
+    "Delete link" : "Link verwijderen",
     "Public links" : "Openbare links",
     "From {ownerName}" : "Van {ownerName}",
     "Created at" : "Gemaakt op",
