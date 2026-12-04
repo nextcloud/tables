@@ -164,7 +164,7 @@ class PublicRowOCSController extends AOCSController {
 	 *
 	 * @param string $token The share token
 	 * @param int $rowId The row identifier
-	 * @param string|array<string, mixed> $data An array containing the column identifiers and their values
+	 * @param string|array<array-key, mixed> $data An array containing the column identifiers and their values
 	 * @return DataResponse<Http::STATUS_OK, TablesPublicRow, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_BAD_REQUEST|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Row updated
@@ -192,6 +192,11 @@ class PublicRowOCSController extends AOCSController {
 				$data = json_decode($data, true);
 			}
 			if (!is_array($data)) {
+				return $this->handleBadRequestError(new BadRequestError('Invalid data input'));
+			}
+			try {
+				$data = ConversionHelper::normalizeRowDataInput($data);
+			} catch (\InvalidArgumentException $e) {
 				return $this->handleBadRequestError(new BadRequestError('Invalid data input'));
 			}
 
