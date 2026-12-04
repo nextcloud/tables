@@ -162,6 +162,14 @@ class ViewService extends SuperService {
 				) {
 					continue;
 				}
+				if (!$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_VIEW, $node['node_id'], $userId)) {
+					$this->logger->debug('Skipping view {viewId} of application {contextId}: not readable for {userId}', [
+						'viewId' => $node['node_id'],
+						'contextId' => $context->getId(),
+						'userId' => $userId,
+					]);
+					continue;
+				}
 				// All shared views are enhanced once in the final loop below.
 				$sharedViews[$node['node_id']] = $this->find($node['node_id'], true, $userId);
 			}

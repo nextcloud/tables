@@ -35,6 +35,7 @@ use OCA\Tables\Model\SortRuleSet;
 use OCA\Tables\Model\ViewSettings;
 use OCA\Tables\Model\WidgetInput;
 use OCA\Tables\Service\Support\AuditLogServiceInterface;
+use OCA\Tables\Service\ValueObject\ContextNodeInput;
 use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
@@ -731,7 +732,7 @@ class ContextService {
 				$contextNodeRel->setContextId($newContext->getId());
 				$contextNodeRel->setNodeId($table->getId());
 				$contextNodeRel->setNodeType($nodeType);
-				$contextNodeRel->setPermissions($nodeArr['permissions'] ?? 0);
+				$contextNodeRel->setPermissions($this->importedNodePermissions($nodeArr['permissions'] ?? null));
 				$contextNodeRel = $this->contextNodeRelMapper->insert($contextNodeRel);
 				$oldRelId = self::importedKey($nodeArr['id'] ?? null);
 				if ($oldRelId === null) {
@@ -995,6 +996,20 @@ class ContextService {
 	}
 
 	/**
+	 * The exported permissions of a node, or read when they are missing or none.
+	 */
+	private function importedNodePermissions(mixed $permissions): int {
+		if ($permissions === null) {
+			return Application::PERMISSION_READ;
+		}
+		if (!is_numeric($permissions) || (int)$permissions <= 0) {
+			$this->logger->warning('An imported application node has the permissions ' . json_encode($permissions) . ', it gets read permissions instead.');
+			return Application::PERMISSION_READ;
+		}
+		return (int)$permissions;
+	}
+
+	/**
 	 * An exported icon name, or null when this instance has no such icon.
 	 */
 	private function importedIcon(mixed $icon): ?string {
@@ -1151,6 +1166,11 @@ class ContextService {
 			|| !isset($tables['modifyTables']) || !is_array($tables['modifyTables'])) {
 			throw new BadRequestError('Invalid tables structure provided.');
 		}
+		foreach ($nodes as $index => $node) {
+			if (isset($node['permissions'])) {
+				$nodes[$index]['permissions'] = ContextNodeInput::toPermissions($node['permissions']);
+			}
+		}
 
 		$tableService = \OCP\Server::get(TableService::class);
 		$viewService = \OCP\Server::get(ViewService::class);
@@ -1193,15 +1213,13 @@ class ContextService {
 				$resolvedNodes[] = [
 					'id' => $table->getId(),
 					'type' => $node['node_type'],
-					'permissions' => $node['permissions'],
-				];
+				] + (isset($node['permissions']) ? ['permissions' => $node['permissions']] : []);
 			} elseif ($node['node_type'] === Application::NODE_TYPE_VIEW) {
 				$view = $this->viewMapper->findByUuid($node['node_uuid']);
 				$resolvedNodes[] = [
 					'id' => $view->getId(),
 					'type' => $node['node_type'],
-					'permissions' => $node['permissions'],
-				];
+				] + (isset($node['permissions']) ? ['permissions' => $node['permissions']] : []);
 			}
 		}
 
