@@ -131,11 +131,12 @@ class ImportController extends Controller {
 	#[RequirePermission(permission: Application::PERMISSION_CREATE, type: Application::NODE_TYPE_TABLE, idParam: 'tableId')]
 	public function importUploadInTable(int $tableId, bool $createMissingColumns = true, string $columnsConfig = ''): DataResponse {
 		try {
-			$columnsConfigArray = json_decode($columnsConfig, true);
 			$file = $this->getUploadedFile('uploadfile');
-			return $this->handleError(
+			return $this->handleError(function () use ($tableId, $file, $createMissingColumns, $columnsConfig) {
+				$columnsConfigArray = $this->decodeColumnsConfig($columnsConfig);
 				// minimal permission is checked, creating columns requires MANAGE permissions - currently tested on service layer
-				fn () => $this->service->import($tableId, null, $file['tmp_name'], $createMissingColumns, $columnsConfigArray));
+				return $this->service->import($tableId, null, $file['tmp_name'], $createMissingColumns, $columnsConfigArray);
+			});
 		} catch (UploadException|NotPermittedException $e) {
 			$this->logger->error('Upload error', ['exception' => $e]);
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
@@ -160,9 +161,9 @@ class ImportController extends Controller {
 	#[RequirePermission(permission: Application::PERMISSION_CREATE, type: Application::NODE_TYPE_TABLE, idParam: 'tableId')]
 	public function importV2UploadInTable(int $tableId, bool $createMissingColumns = true, string $columnsConfig = ''): DataResponse {
 		try {
-			$columnsConfigArray = json_decode($columnsConfig, true);
 			$file = $this->getUploadedFile('uploadfile');
-			return $this->handleError(function () use ($tableId, $file, $createMissingColumns, $columnsConfigArray) {
+			return $this->handleError(function () use ($tableId, $file, $createMissingColumns, $columnsConfig) {
+				$columnsConfigArray = $this->decodeColumnsConfig($columnsConfig);
 				// minimal permission is checked, creating columns requires MANAGE permissions - currently tested on service layer
 				if ($this->service->shouldImportAsync($file['tmp_name'])) {
 					$this->service->scheduleImport($tableId, null, $file['tmp_name'], $createMissingColumns, $columnsConfigArray);
@@ -181,11 +182,12 @@ class ImportController extends Controller {
 	#[RequirePermission(permission: Application::PERMISSION_CREATE, type: Application::NODE_TYPE_VIEW, idParam: 'viewId')]
 	public function importUploadInView(int $viewId, bool $createMissingColumns = true, string $columnsConfig = ''): DataResponse {
 		try {
-			$columnsConfigArray = json_decode($columnsConfig, true);
 			$file = $this->getUploadedFile('uploadfile');
-			return $this->handleError(
+			return $this->handleError(function () use ($viewId, $file, $createMissingColumns, $columnsConfig) {
+				$columnsConfigArray = $this->decodeColumnsConfig($columnsConfig);
 				// minimal permission is checked, creating columns requires MANAGE permissions - currently tested on service layer
-				fn () => $this->service->import(null, $viewId, $file['tmp_name'], $createMissingColumns, $columnsConfigArray));
+				return $this->service->import(null, $viewId, $file['tmp_name'], $createMissingColumns, $columnsConfigArray);
+			});
 		} catch (UploadException|NotPermittedException $e) {
 			$this->logger->error('Upload error', ['exception' => $e]);
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
@@ -197,9 +199,9 @@ class ImportController extends Controller {
 	#[RequirePermission(permission: Application::PERMISSION_CREATE, type: Application::NODE_TYPE_VIEW, idParam: 'viewId')]
 	public function importV2UploadInView(int $viewId, bool $createMissingColumns = true, string $columnsConfig = ''): DataResponse {
 		try {
-			$columnsConfigArray = json_decode($columnsConfig, true);
 			$file = $this->getUploadedFile('uploadfile');
-			return $this->handleError(function () use ($viewId, $file, $createMissingColumns, $columnsConfigArray) {
+			return $this->handleError(function () use ($viewId, $file, $createMissingColumns, $columnsConfig) {
+				$columnsConfigArray = $this->decodeColumnsConfig($columnsConfig);
 				// minimal permission is checked, creating columns requires MANAGE permissions - currently tested on service layer
 				if ($this->service->shouldImportAsync($file['tmp_name'])) {
 					$this->service->scheduleImport(null, $viewId, $file['tmp_name'], $createMissingColumns, $columnsConfigArray);
@@ -211,6 +213,25 @@ class ImportController extends Controller {
 		} catch (UploadException|NotPermittedException $e) {
 			$this->logger->error('Upload error', ['exception' => $e]);
 			return new DataResponse(['message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+		}
+	}
+
+	/**
+	 * @throws \InvalidArgumentException
+	 */
+	private function decodeColumnsConfig(string $columnsConfig): array {
+		if ($columnsConfig === '') {
+			return [];
+		}
+
+		if (!str_starts_with(ltrim($columnsConfig), '[')) {
+			throw new \InvalidArgumentException($this->l10n->t('columnsConfig must be a JSON array'));
+		}
+
+		try {
+			return json_decode($columnsConfig, true, 512, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			throw new \InvalidArgumentException($this->l10n->t('columnsConfig must be a JSON array'));
 		}
 	}
 
