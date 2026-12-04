@@ -266,8 +266,7 @@ class TablesProvider implements IProvider {
 			}
 		}
 
-		$event->setSubject($subject, $subjectParameters)
-			->setParsedSubject(str_replace($placeholders, $replacements, $subject))
+		$event->setParsedSubject(str_replace($placeholders, $replacements, $subject))
 			->setRichSubject($subject, $richParameters);
 
 		if ($message) {
