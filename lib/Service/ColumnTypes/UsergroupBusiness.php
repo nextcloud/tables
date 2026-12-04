@@ -95,6 +95,68 @@ class UsergroupBusiness extends SuperBusiness {
 	}
 
 	/**
+	 * Exported usergroup cells contain comma-separated IDs without their type.
+	 * Resolve those IDs back to typed entries while keeping the structured JSON
+	 * format accepted.
+	 *
+	 * @param mixed $value
+	 * @param Column $column
+	 * @return false|string
+	 */
+	public function parseDisplayValue($value, Column $column): string|false {
+		if (!is_string($value)) {
+			return $this->parseValue($value, $column);
+		}
+
+		$decodedValue = json_decode($value, true);
+		if (is_array($decodedValue)) {
+			return json_encode($decodedValue);
+		}
+
+		$entries = [];
+		foreach (array_map('trim', explode(',', $value)) as $id) {
+			if ($id === '') {
+				continue;
+			}
+
+			$type = $this->resolveDisplayValueType($id, $column);
+			if ($type === null) {
+				return false;
+			}
+			$entries[] = ['id' => $id, 'type' => $type];
+		}
+
+		return json_encode($entries);
+	}
+
+	public function canBeParsedDisplayValue($value, Column $column): bool {
+		if (!is_string($value)) {
+			return $this->canBeParsed($value, $column);
+		}
+
+		$decodedValue = json_decode($value, true);
+		if (is_array($decodedValue)) {
+			return $this->canBeParsed($decodedValue, $column);
+		}
+
+		return $this->parseDisplayValue($value, $column) !== false;
+	}
+
+	private function resolveDisplayValueType(string $id, Column $column): ?int {
+		if ($column->getUsergroupSelectUsers() && $this->userManager->get($id)) {
+			return UsergroupType::USER;
+		}
+		if ($column->getUsergroupSelectGroups() && $this->groupManager->get($id)) {
+			return UsergroupType::GROUP;
+		}
+		if ($column->getUsergroupSelectTeams()) {
+			return UsergroupType::CIRCLE;
+		}
+
+		return null;
+	}
+
+	/**
 	 * @param mixed $value parsable is json encoded array{id: string, type: int}
 	 * @param Column $column
 	 * @return bool

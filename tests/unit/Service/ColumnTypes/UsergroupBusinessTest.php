@@ -97,4 +97,38 @@ class UsergroupBusinessTest extends TestCase {
 
 		$this->validate([['id' => 'mallory', 'type' => UsergroupType::USER]]);
 	}
+
+	public function testParsesExportedBareIds(): void {
+		$column = new Column();
+		$column->setUsergroupSelectUsers(true);
+		$column->setUsergroupSelectGroups(true);
+		$column->setUsergroupSelectTeams(false);
+
+		$result = $this->usergroupBusiness->parseDisplayValue('alice, staff', $column);
+
+		$this->assertSame([
+			['id' => 'alice', 'type' => UsergroupType::USER],
+			['id' => 'staff', 'type' => UsergroupType::GROUP],
+		], json_decode((string)$result, true));
+	}
+
+	public function testKeepsStructuredDisplayValues(): void {
+		$column = new Column();
+		$value = json_encode([['id' => 'alice', 'type' => UsergroupType::USER]]);
+
+		$this->assertSame(
+			[['id' => 'alice', 'type' => UsergroupType::USER]],
+			json_decode((string)$this->usergroupBusiness->parseDisplayValue((string)$value, $column), true),
+		);
+	}
+
+	public function testRejectsAnUnresolvableBareId(): void {
+		$column = new Column();
+		$column->setUsergroupSelectUsers(true);
+		$column->setUsergroupSelectGroups(true);
+		$column->setUsergroupSelectTeams(false);
+
+		$this->assertFalse($this->usergroupBusiness->canBeParsedDisplayValue('mallory', $column));
+	}
+
 }
