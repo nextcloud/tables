@@ -174,6 +174,7 @@ OC.L10N.register(
     "Leave an empty line between paragraphs" : "Medzi odsekmi nechajte prázdny riadok",
     "Table or view" : "Tabuľka alebo zobrazenie",
     "Tables and views" : "Tabuľky a zobrazenia",
+    "Tabs" : "Karty",
     "Welcome to %s Tables!" : "Vitajte v aplikácii %s Tables!",
     "ToDo list" : "Zoznam úloh",
     "Setup a simple todo-list." : "Nastaviť jednoduchý zoznam úloh.",

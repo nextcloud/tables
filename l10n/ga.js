@@ -174,6 +174,7 @@ OC.L10N.register(
     "Leave an empty line between paragraphs" : "Fág líne fholamh idir míreanna",
     "Table or view" : "Tábla nó amharc",
     "Tables and views" : "Táblaí agus radhairc",
+    "Tabs" : "Cluaisíní",
     "Welcome to %s Tables!" : "Fáilte go Táblaí %s!",
     "ToDo list" : "Liosta le Déanamh",
     "Setup a simple todo-list." : "Socraigh liosta tada simplí.",

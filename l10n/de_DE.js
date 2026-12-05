@@ -174,6 +174,7 @@ OC.L10N.register(
     "Leave an empty line between paragraphs" : "Eine Leerzeile zwischen den Absätzen lassen",
     "Table or view" : "Tabelle oder Ansicht",
     "Tables and views" : "Tabellen und Ansichten",
+    "Tabs" : "Tabs",
     "Welcome to %s Tables!" : "Willkommen zu %s-Tabellen!",
     "ToDo list" : "ToDo-Liste",
     "Setup a simple todo-list." : "Erstellen Sie eine einfache ToDo-Liste.",

@@ -174,6 +174,7 @@ OC.L10N.register(
     "Leave an empty line between paragraphs" : "Lad en tom linje stå mellem afsnit",
     "Table or view" : "Tabel eller visning",
     "Tables and views" : "Tabeller og visninger",
+    "Tabs" : "Faner",
     "Welcome to %s Tables!" : "Velkommen til %s Tabeller!",
     "ToDo list" : "Opgaveliste",
     "Setup a simple todo-list." : "Opsæt en simpel opgaveliste.",
