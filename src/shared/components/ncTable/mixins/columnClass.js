@@ -133,8 +133,6 @@ export class AbstractTextColumn extends AbstractColumn {
 	}
 
 	default() {
-		// Columns from older versions / CSV import can have a null textDefault.
-		// NcTextField calls modelValue.toString(), so null must never reach v-model.
 		return this.textDefault ?? ''
 	}
 

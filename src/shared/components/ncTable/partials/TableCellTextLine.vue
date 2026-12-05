@@ -36,8 +36,6 @@ export default {
 	},
 
 	computed: {
-		// NcTextField calls modelValue.toString(); null/undefined from missing
-		// legacy cells or null column defaults must be coerced to a string.
 		safeEditValue: {
 			get() {
 				return this.editValue ?? ''
