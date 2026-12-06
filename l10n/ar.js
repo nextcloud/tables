@@ -463,7 +463,6 @@ OC.L10N.register(
     "Clear value" : "مَحْو القيمة",
     "URL" : "رابط URL",
     "Could not load link provider results." : "تعذر تحميل نتائج مزود الرابط..",
-    "Url" : "عنوان موقع الموارد المُوحّد URL",
     "Invalid protocol. Allowed: {allowed}" : "بروتوكول غير صحيح. مسموح: {allowed}",
     "Link providers" : "ربط المُزودين",
     "This option is outdated." : "هذا الخيار قديم",

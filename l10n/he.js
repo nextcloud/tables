@@ -161,7 +161,6 @@ OC.L10N.register(
     "Download" : "הורדה",
     "Search" : "חיפוש",
     "URL" : "כתובת",
-    "Url" : "כתובת",
     "Options" : "אפשרויות",
     "Sorting" : "מיון",
     "Undo" : "ביטול",

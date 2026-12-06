@@ -504,7 +504,6 @@
     "Clear value" : "Vyčistit hodnotu",
     "URL" : "URL",
     "Could not load link provider results." : "Nepodařilo se načíst výsledky od poskytovatele odkazu.",
-    "Url" : "URL adresa",
     "Invalid protocol. Allowed: {allowed}" : "Neplatný protokol. Umožněné: {allowed}",
     "Link providers" : "Poskytovatelé odkazů",
     "This option is outdated." : "Tato volba je zastaralá.",

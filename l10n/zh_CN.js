@@ -420,7 +420,6 @@ OC.L10N.register(
     "Search" : "搜索",
     "Clear value" : "清除值",
     "URL" : "URL",
-    "Url" : "Url",
     "Options" : "选项",
     "Select options" : "选择选项",
     "Sorting" : "正在排序",

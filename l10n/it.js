@@ -325,7 +325,6 @@ OC.L10N.register(
     "You have no permissions for this table." : "Non hai i permessi per questa tabella.",
     "Search" : "Cerca",
     "URL" : "URL",
-    "Url" : "Url",
     "Options" : "Opzioni",
     "Select options" : "Seleziona opzioni",
     "Sorting" : "Ordina",

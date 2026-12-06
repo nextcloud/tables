@@ -443,7 +443,6 @@ OC.L10N.register(
     "You have no permissions for this table." : "Sinulla ei ole käyttöoikeuksia tähän taulukkoon.",
     "Search" : "Etsi",
     "URL" : "URL-osoite",
-    "Url" : "URL",
     "This option is outdated." : "Tämä vaihtoehto on vanhentunut.",
     "Options" : "Valinnat",
     "Select operator" : "Hakuoperaattori",

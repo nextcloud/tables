@@ -151,7 +151,6 @@ OC.L10N.register(
     "Download" : "Preuzmi",
     "Search" : "Traži",
     "URL" : "URL",
-    "Url" : "Url",
     "Options" : "Mogućnosti",
     "Select options" : "Odaberi opcije",
     "Sorting" : "Razvrstavanje",

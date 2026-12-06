@@ -258,7 +258,6 @@ OC.L10N.register(
     "Search" : "Пошук",
     "Clear value" : "Ачысціць значэнне",
     "URL" : "URL-адрас",
-    "Url" : "URL-адрас",
     "This option is outdated." : "Гэты параметр састарэў.",
     "Options" : "Параметры",
     "Sorting" : "Сартаванне",

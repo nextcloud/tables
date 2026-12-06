@@ -379,7 +379,6 @@ OC.L10N.register(
     "Search" : "検索",
     "Clear value" : "値をクリア",
     "URL" : "URL",
-    "Url" : "URL",
     "Options" : "オプション",
     "Select operator" : "演算子の選択",
     "Search for value" : "値を検索",

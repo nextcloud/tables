@@ -272,7 +272,6 @@ OC.L10N.register(
     "Search" : "Cercar",
     "Clear value" : "Neteja el valor",
     "URL" : "URL",
-    "Url" : "Url",
     "Options" : "Opcions",
     "Select options" : "Selecciona opcions",
     "Sorting" : "Ordenació",

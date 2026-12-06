@@ -332,7 +332,6 @@ OC.L10N.register(
     "Search" : "Poišči",
     "Clear value" : "Počisti vrednost",
     "URL" : "Naslov URL",
-    "Url" : "Naslov URL",
     "This option is outdated." : "Ta možnost je zastarela.",
     "Options" : "Možnosti",
     "Select options" : "Izbor možnosti",

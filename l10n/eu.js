@@ -316,7 +316,6 @@ OC.L10N.register(
     "Search" : "Bilatu",
     "URL" : "URLa",
     "Could not load link provider results." : "Ezin izan dira esteka hornitzaileen emaitzak kargatu.",
-    "Url" : "Url",
     "Link providers" : "Esteka hornitzaileak",
     "This option is outdated." : "Aukera hau zaharkituta dago.",
     "Options" : "Aukerak",

@@ -143,7 +143,6 @@ OC.L10N.register(
     "Download" : "Sækja",
     "Search" : "Search",
     "URL" : "Slóð",
-    "Url" : "Slóð (URL)",
     "Options" : "Valkostir",
     "Sorting" : "Röðun",
     "Undo" : "Afturkalla",

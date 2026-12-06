@@ -234,7 +234,6 @@ OC.L10N.register(
     "You are not allowed to read this table, but you can still create rows." : "Nun tienes permisu pa lleer esta tabla, mas pues siguir creando fileres.",
     "Search" : "Guetar",
     "URL" : "URL",
-    "Url" : "URL",
     "This option is outdated." : "Esta opción ta anticuada.",
     "Options" : "Opciones",
     "Sorting" : "Orde",

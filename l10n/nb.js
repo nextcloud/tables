@@ -444,7 +444,6 @@ OC.L10N.register(
     "Clear value" : "Tøm verdi",
     "URL" : "URL",
     "Could not load link provider results." : "Kan ikke laste inn koblingsleverandørresultater.",
-    "Url" : "URL",
     "Link providers" : "Koblingsleverandører",
     "This option is outdated." : "Dette alternativet er utdatert.",
     "Options" : "Valg",

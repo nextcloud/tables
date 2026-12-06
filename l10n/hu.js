@@ -367,7 +367,6 @@ OC.L10N.register(
     "Search" : "Keresés",
     "URL" : "URL",
     "Could not load link provider results." : "Nem sikerült betölteni a hivatkozás szolgáltató eredményeit.",
-    "Url" : "Url",
     "This option is outdated." : "Ez a beállítás elavult.",
     "Options" : "Lehetőségek",
     "Select operator" : "Válasszon kezelőt",
