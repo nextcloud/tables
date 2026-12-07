@@ -50,14 +50,17 @@ class Version2202Date20260825184226 extends SimpleMigrationStep {
 			->from(self::TARGET_TABLE_COLUMNS)
 			->where($qbSelect->expr()->like(self::COL_SELECTION_OPTIONS, $qbSelect->createNamedParameter('[{"id":%')))
 			->andWhere($qbSelect->expr()->notLike(self::COL_SELECTION_OPTIONS, $qbSelect->createNamedParameter('%,"uuid":"%')));
+		// Read every row before writing: an open SQLite cursor can meet the rows the updates below move, and visit them again.
 		$select = $qbSelect->executeQuery();
+		$rows = $select->fetchAllAssociative();
+		$select->closeCursor();
 
 		$writeBatches = 250;
 		$updates = 0;
 
 		try {
 			$this->db->beginTransaction();
-			while (($columnData = $select->fetchAssociative()) !== false) {
+			foreach ($rows as $columnData) {
 				$columnId = $columnData[self::COL_ID];
 				$this->applyColumnOptionsUpdateIfNecessary($qbColOptionsUuidUpdate, (int)$columnId, $columnData[self::COL_SELECTION_OPTIONS]);
 
@@ -72,8 +75,6 @@ class Version2202Date20260825184226 extends SimpleMigrationStep {
 			$this->db->rollBack();
 			throw $e;
 		}
-
-		$select->closeCursor();
 	}
 
 	private function applyColumnOptionsUpdateIfNecessary(IQueryBuilder $query, int $columnId, ?string $rawSelectionOptions): void {
