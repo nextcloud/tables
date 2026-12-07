@@ -112,14 +112,17 @@ class Version2020Date20260513185340 extends SimpleMigrationStep {
 		$qbSelect = $this->db->getQueryBuilder();
 		$qbSelect->select(self::COL_ID, self::COL_SELECTION_OPTIONS)
 			->from(self::TARGET_TABLE_COLUMNS);
+		// Read every row before writing: an open SQLite cursor can meet the rows the updates below move, and visit them again.
 		$select = $qbSelect->executeQuery();
+		$rows = $select->fetchAllAssociative();
+		$select->closeCursor();
 
 		$writeBatches = 250;
 		$updates = 0;
 
 		try {
 			$this->db->beginTransaction();
-			while (($columnData = $select->fetchAssociative()) !== false) {
+			foreach ($rows as $columnData) {
 				$columnId = $columnData[self::COL_ID];
 				$qbColUuidUpdate->setParameters(
 					[
@@ -146,8 +149,6 @@ class Version2020Date20260513185340 extends SimpleMigrationStep {
 			$this->db->rollBack();
 			throw $e;
 		}
-
-		$select->closeCursor();
 	}
 
 	private function fillViewUuids(): void {
@@ -159,14 +160,17 @@ class Version2020Date20260513185340 extends SimpleMigrationStep {
 		$qbSelect = $this->db->getQueryBuilder();
 		$qbSelect->select(self::COL_ID)
 			->from(self::TARGET_TABLE_VIEWS);
+		// Read every row before writing: an open SQLite cursor can meet the rows the updates below move, and visit them again.
 		$select = $qbSelect->executeQuery();
+		$rows = $select->fetchAllAssociative();
+		$select->closeCursor();
 
 		$writeBatches = 250;
 		$updates = 0;
 
 		try {
 			$this->db->beginTransaction();
-			while (($columnData = $select->fetchAssociative()) !== false) {
+			foreach ($rows as $columnData) {
 				$columnId = $columnData[self::COL_ID];
 				$qbColUuidUpdate->setParameters(
 					[
@@ -191,7 +195,5 @@ class Version2020Date20260513185340 extends SimpleMigrationStep {
 			$this->db->rollBack();
 			throw $e;
 		}
-
-		$select->closeCursor();
 	}
 }
