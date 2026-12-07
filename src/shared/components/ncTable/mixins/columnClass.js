@@ -133,7 +133,7 @@ export class AbstractTextColumn extends AbstractColumn {
 	}
 
 	default() {
-		return this.textDefault
+		return this.textDefault ?? ''
 	}
 
 }
