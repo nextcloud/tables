@@ -95,7 +95,7 @@ class FavoritesService {
 	 * @throws InternalError
 	 */
 	private function checkValidNodeType(int $nodeType): void {
-		if (!in_array($nodeType, [Application::NODE_TYPE_TABLE, Application::NODE_TYPE_VIEW])) {
+		if (!in_array($nodeType, [Application::NODE_TYPE_TABLE, Application::NODE_TYPE_VIEW], true)) {
 			throw new InternalError('Invalid node type');
 		}
 	}
