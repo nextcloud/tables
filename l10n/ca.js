@@ -205,6 +205,7 @@ OC.L10N.register(
     "Owner" : "Propietat",
     "I really want to delete this table!" : "Tinc moltes ganes d'esborrar aquesta taula!",
     "Notifications" : "Notificacions",
+    "Import successful" : "La importació s'ha completat correctament",
     "Close" : "Tanca",
     "Please select a file." : "Seleccioneu un fitxer.",
     "Select from Files" : "Selecciona dels Fitxers",
