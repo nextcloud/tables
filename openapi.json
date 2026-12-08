@@ -86,7 +86,6 @@
                     "subtype",
                     "mandatory",
                     "description",
-                    "orderWeight",
                     "numberDefault",
                     "numberMin",
                     "numberMax",
@@ -115,13 +114,15 @@
                         "format": "int64"
                     },
                     "uuid": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "title": {
                         "type": "string"
                     },
                     "technicalName": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "tableId": {
                         "type": "integer",
@@ -131,7 +132,8 @@
                         "type": "string"
                     },
                     "createdByDisplayName": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "createdAt": {
                         "type": "string"
@@ -140,7 +142,8 @@
                         "type": "string"
                     },
                     "lastEditByDisplayName": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "lastEditAt": {
                         "type": "string"
@@ -152,30 +155,32 @@
                         "type": "string"
                     },
                     "mandatory": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "description": {
-                        "type": "string"
-                    },
-                    "orderWeight": {
-                        "type": "integer",
-                        "format": "int64"
+                        "type": "string",
+                        "nullable": true
                     },
                     "numberDefault": {
                         "type": "number",
-                        "format": "double"
+                        "format": "double",
+                        "nullable": true
                     },
                     "numberMin": {
                         "type": "number",
-                        "format": "double"
+                        "format": "double",
+                        "nullable": true
                     },
                     "numberMax": {
                         "type": "number",
-                        "format": "double"
+                        "format": "double",
+                        "nullable": true
                     },
                     "numberDecimals": {
                         "type": "integer",
-                        "format": "int64"
+                        "format": "int64",
+                        "nullable": true
                     },
                     "numberPrefix": {
                         "type": "string"
@@ -184,44 +189,81 @@
                         "type": "string"
                     },
                     "textDefault": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "textAllowedPattern": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "textMaxLength": {
                         "type": "integer",
-                        "format": "int64"
+                        "format": "int64",
+                        "nullable": true
                     },
                     "textUnique": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "selectionOptions": {
-                        "type": "string"
+                        "type": "array",
+                        "nullable": true,
+                        "items": {
+                            "type": "object",
+                            "required": [
+                                "id",
+                                "label"
+                            ],
+                            "properties": {
+                                "id": {
+                                    "type": "integer",
+                                    "format": "int64"
+                                },
+                                "label": {
+                                    "type": "string"
+                                },
+                                "uuid": {
+                                    "type": "string"
+                                }
+                            }
+                        }
                     },
                     "selectionDefault": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "datetimeDefault": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "usergroupDefault": {
-                        "type": "string"
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "object"
+                            }
+                        }
                     },
                     "usergroupMultipleItems": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "usergroupSelectUsers": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "usergroupSelectGroups": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "usergroupSelectTeams": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "showUserStatus": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "viewColumnInformation": {
                         "type": "object",
@@ -251,7 +293,6 @@
                     },
                     "customSettings": {
                         "type": "object",
-                        "nullable": true,
                         "properties": {
                             "width": {
                                 "type": "integer",
@@ -849,8 +890,10 @@
                     "permissionUpdate",
                     "permissionDelete",
                     "permissionManage",
+                    "token",
+                    "password",
                     "createdAt",
-                    "createdBy"
+                    "lastEditAt"
                 ],
                 "properties": {
                     "id": {
@@ -864,7 +907,8 @@
                         "type": "string"
                     },
                     "receiverDisplayName": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "receiverType": {
                         "type": "string"
@@ -877,24 +921,37 @@
                         "type": "string"
                     },
                     "permissionRead": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "permissionCreate": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "permissionUpdate": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "permissionDelete": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
                     },
                     "permissionManage": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "nullable": true
+                    },
+                    "token": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "password": {
+                        "type": "string",
+                        "nullable": true
                     },
                     "createdAt": {
                         "type": "string"
                     },
-                    "createdBy": {
+                    "lastEditAt": {
                         "type": "string"
                     }
                 }
@@ -1075,7 +1132,6 @@
                     "ownership",
                     "ownerDisplayName",
                     "createdBy",
-                    "dataByAlias",
                     "createdAt",
                     "lastEditBy",
                     "lastEditAt",
@@ -1100,7 +1156,8 @@
                         "format": "int64"
                     },
                     "uuid": {
-                        "type": "string"
+                        "type": "string",
+                        "nullable": true
                     },
                     "title": {
                         "type": "string"
@@ -1126,25 +1183,6 @@
                     },
                     "createdBy": {
                         "type": "string"
-                    },
-                    "dataByAlias": {
-                        "type": "object",
-                        "additionalProperties": {
-                            "type": "object",
-                            "required": [
-                                "columnId",
-                                "value"
-                            ],
-                            "properties": {
-                                "columnId": {
-                                    "type": "integer",
-                                    "format": "int64"
-                                },
-                                "value": {
-                                    "type": "object"
-                                }
-                            }
-                        }
                     },
                     "createdAt": {
                         "type": "string"
@@ -1173,7 +1211,8 @@
                             "required": [
                                 "columnId",
                                 "order",
-                                "readonly"
+                                "readonly",
+                                "mandatory"
                             ],
                             "properties": {
                                 "columnId": {
@@ -1185,6 +1224,9 @@
                                     "format": "int64"
                                 },
                                 "readonly": {
+                                    "type": "boolean"
+                                },
+                                "mandatory": {
                                     "type": "boolean"
                                 }
                             }

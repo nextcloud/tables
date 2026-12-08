@@ -1192,47 +1192,52 @@ export type components = {
         readonly Column: {
             /** Format: int64 */
             readonly id: number;
-            readonly uuid: string;
+            readonly uuid: string | null;
             readonly title: string;
-            readonly technicalName: string;
+            readonly technicalName: string | null;
             /** Format: int64 */
             readonly tableId: number;
             readonly createdBy: string;
-            readonly createdByDisplayName: string;
+            readonly createdByDisplayName: string | null;
             readonly createdAt: string;
             readonly lastEditBy: string;
-            readonly lastEditByDisplayName: string;
+            readonly lastEditByDisplayName: string | null;
             readonly lastEditAt: string;
             readonly type: string;
             readonly subtype: string;
-            readonly mandatory: boolean;
-            readonly description: string;
+            readonly mandatory: boolean | null;
+            readonly description: string | null;
+            /** Format: double */
+            readonly numberDefault: number | null;
+            /** Format: double */
+            readonly numberMin: number | null;
+            /** Format: double */
+            readonly numberMax: number | null;
             /** Format: int64 */
-            readonly orderWeight: number;
-            /** Format: double */
-            readonly numberDefault: number;
-            /** Format: double */
-            readonly numberMin: number;
-            /** Format: double */
-            readonly numberMax: number;
-            /** Format: int64 */
-            readonly numberDecimals: number;
+            readonly numberDecimals: number | null;
             readonly numberPrefix: string;
             readonly numberSuffix: string;
-            readonly textDefault: string;
-            readonly textAllowedPattern: string;
+            readonly textDefault: string | null;
+            readonly textAllowedPattern: string | null;
             /** Format: int64 */
-            readonly textMaxLength: number;
-            readonly textUnique: boolean;
-            readonly selectionOptions: string;
-            readonly selectionDefault: string;
-            readonly datetimeDefault: string;
-            readonly usergroupDefault: string;
-            readonly usergroupMultipleItems: boolean;
-            readonly usergroupSelectUsers: boolean;
-            readonly usergroupSelectGroups: boolean;
-            readonly usergroupSelectTeams: boolean;
-            readonly showUserStatus: boolean;
+            readonly textMaxLength: number | null;
+            readonly textUnique: boolean | null;
+            readonly selectionOptions: readonly {
+                /** Format: int64 */
+                readonly id: number;
+                readonly label: string;
+                readonly uuid?: string;
+            }[] | null;
+            readonly selectionDefault: string | null;
+            readonly datetimeDefault: string | null;
+            readonly usergroupDefault: readonly {
+                readonly [key: string]: Record<string, never>;
+            }[];
+            readonly usergroupMultipleItems: boolean | null;
+            readonly usergroupSelectUsers: boolean | null;
+            readonly usergroupSelectGroups: boolean | null;
+            readonly usergroupSelectTeams: boolean | null;
+            readonly showUserStatus: boolean | null;
             readonly viewColumnInformation: {
                 /** Format: int64 */
                 readonly columnId: number;
@@ -1253,7 +1258,7 @@ export type components = {
                 readonly targetId?: number;
                 /** Format: int64 */
                 readonly labelColumn?: number;
-            } | null;
+            };
         };
         readonly Context: {
             /** Format: int64 */
@@ -1428,18 +1433,20 @@ export type components = {
             readonly id: number;
             readonly sender: string;
             readonly receiver: string;
-            readonly receiverDisplayName: string;
+            readonly receiverDisplayName: string | null;
             readonly receiverType: string;
             /** Format: int64 */
             readonly nodeId: number;
             readonly nodeType: string;
-            readonly permissionRead: boolean;
-            readonly permissionCreate: boolean;
-            readonly permissionUpdate: boolean;
-            readonly permissionDelete: boolean;
-            readonly permissionManage: boolean;
+            readonly permissionRead: boolean | null;
+            readonly permissionCreate: boolean | null;
+            readonly permissionUpdate: boolean | null;
+            readonly permissionDelete: boolean | null;
+            readonly permissionManage: boolean | null;
+            readonly token: string | null;
+            readonly password: string | null;
             readonly createdAt: string;
-            readonly createdBy: string;
+            readonly lastEditAt: string;
         };
         readonly Table: {
             /** Format: int64 */
@@ -1487,7 +1494,7 @@ export type components = {
         readonly View: {
             /** Format: int64 */
             readonly id: number;
-            readonly uuid: string;
+            readonly uuid: string | null;
             readonly title: string;
             readonly technicalName: string | null;
             readonly emoji: string | null;
@@ -1496,13 +1503,6 @@ export type components = {
             readonly ownership: string;
             readonly ownerDisplayName: string | null;
             readonly createdBy: string;
-            readonly dataByAlias: {
-                readonly [key: string]: {
-                    /** Format: int64 */
-                    readonly columnId: number;
-                    readonly value: Record<string, never>;
-                };
-            };
             readonly createdAt: string;
             readonly lastEditBy: string;
             readonly lastEditAt: string;
@@ -1514,6 +1514,7 @@ export type components = {
                 /** Format: int64 */
                 readonly order: number;
                 readonly readonly: boolean;
+                readonly mandatory: boolean;
             }[];
             readonly sort: readonly {
                 /** Format: int64 */

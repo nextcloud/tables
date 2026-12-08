@@ -86,21 +86,21 @@ class Share extends EntitySuper implements JsonSerializable {
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->id,
-			'nodeId' => $this->nodeId,
-			'nodeType' => $this->nodeType,
+			'nodeId' => $this->nodeId ?? 0,
+			'nodeType' => $this->nodeType ?? '',
 			'permissionRead' => $this->permissionRead,
 			'permissionCreate' => $this->permissionCreate,
 			'permissionUpdate' => $this->permissionUpdate,
 			'permissionDelete' => $this->permissionDelete,
 			'permissionManage' => $this->permissionManage,
-			'sender' => $this->sender,
-			'receiver' => $this->receiver,
+			'sender' => $this->sender ?? '',
+			'receiver' => $this->receiver ?? '',
 			'receiverDisplayName' => $this->receiverDisplayName,
-			'receiverType' => $this->receiverType,
+			'receiverType' => $this->receiverType ?? '',
 			'token' => $this->token,
 			'password' => $this->password,
-			'createdAt' => $this->createdAt,
-			'lastEditAt' => $this->lastEditAt,
+			'createdAt' => $this->createdAt ?? '',
+			'lastEditAt' => $this->lastEditAt ?? '',
 		];
 	}
 }
