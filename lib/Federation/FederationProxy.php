@@ -9,9 +9,6 @@ declare(strict_types=1);
 
 namespace OCA\Tables\Federation;
 
-use GuzzleHttp\Exception\ClientException;
-use GuzzleHttp\Exception\ServerException;
-use OC\Http\Client\Response;
 use OCA\Tables\Db\Share;
 use OCA\Tables\Errors\FederationRequestError;
 use OCP\AppFramework\Http;
@@ -81,30 +78,25 @@ class FederationProxy {
 		array $parameters = [],
 	): IResponse {
 		$requestOptions = $this->prepareSignedRequestOptions($verb, $url, $accessToken, $parameters);
+		$requestOptions['http_errors'] = false;
 
 		try {
-			return $this->clientService->newClient()->{$verb}(
+			$response = $this->clientService->newClient()->{$verb}(
 				$this->prependProtocolIfNotAvailable($url),
 				$requestOptions
 			);
-		} catch (ClientException $e) {
-			$status = $e->getResponse()->getStatusCode();
-			$body = $e->getResponse()->getBody();
-			$content = $body->getContents();
-			$body->rewind();
-
-			if (!is_array(json_decode($content, true))) {
-				throw new FederationRequestError('Error parsing JSON response', $status);
-			}
-
-			$this->logger->debug('Client error from remote', ['exception' => $e]);
-
-			/** @psalm-suppress InvalidReturnStatement */
-			return new Response($e->getResponse(), false);
-		} catch (ServerException|\Throwable $e) {
+		} catch (\Throwable $e) {
 			$this->logger->error('Could not reach remote', ['exception' => $e]);
 			throw new FederationRequestError('Could not reach remote: ' . $e->getMessage(), $e->getCode(), $e);
 		}
+
+		$status = $response->getStatusCode();
+		if ($status >= Http::STATUS_INTERNAL_SERVER_ERROR) {
+			$this->logger->error('Remote responded with status {status}', ['status' => $status]);
+			throw new FederationRequestError('Could not reach remote: server responded with status ' . $status, $status);
+		}
+
+		return $response;
 	}
 
 	public function get(string $shareToken, string $url, array $params = []): IResponse {

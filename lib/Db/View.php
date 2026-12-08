@@ -144,7 +144,7 @@ class View extends EntitySuper implements JsonSerializable {
 
 	/**
 	 * @psalm-suppress MismatchingDocblockReturnType
-	 * @return int[]
+	 * @return list<int>
 	 */
 	public function getColumnsArray(): array {
 
@@ -154,7 +154,7 @@ class View extends EntitySuper implements JsonSerializable {
 	}
 
 	/**
-	 * @return array<ViewColumnInformation>
+	 * @return list<ViewColumnInformation>
 	 */
 	public function getColumnsSettingsArray(): array {
 		$columns = $this->getArray($this->getColumns());
@@ -224,6 +224,9 @@ class View extends EntitySuper implements JsonSerializable {
 		$this->setFilter(\json_encode($array));
 	}
 
+	/**
+	 * @return value-of<ViewLayout>
+	 */
 	public function getLayoutNormalized(): string {
 		return ViewLayout::normalize($this->layout)->value;
 	}
@@ -297,7 +300,7 @@ class View extends EntitySuper implements JsonSerializable {
 			'lastEditBy' => $this->lastEditBy ?: '',
 			'lastEditAt' => $this->lastEditAt ?: '',
 			'columns' => $this->getColumnsArray(),
-			'columnSettings' => $this->getColumnsSettingsArray(),
+			'columnSettings' => array_map(static fn (ViewColumnInformation $column): array => $column->jsonSerialize(), $this->getColumnsSettingsArray()),
 			'sort' => $this->getSortArrayForOutput(),
 			'isShared' => (bool)$this->isShared,
 			'favorite' => $this->favorite,
