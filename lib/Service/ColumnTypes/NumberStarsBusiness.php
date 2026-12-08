@@ -27,7 +27,7 @@ class NumberStarsBusiness extends SuperBusiness {
 	 * @return bool
 	 */
 	public function canBeParsed($value, Column $column): bool {
-		return !$value || in_array((int)$value, [0,1,2,3,4,5]);
+		return !$value || in_array((int)$value, [0,1,2,3,4,5], true);
 	}
 
 }

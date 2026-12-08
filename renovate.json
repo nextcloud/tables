@@ -48,6 +48,11 @@
       "matchPackagePrefixes": ["@tiptap/", "prosemirror-"]
     },
     {
+      "description": "nextcloud/rector pins a minimum rector/rector, so bump them together",
+      "groupName": "rector",
+      "matchPackageNames": ["rector/rector", "nextcloud/rector"]
+    },
+    {
       "matchBaseBranches": ["/^stable1.0$/"],
       "matchPackageNames": ["@nextcloud/files"],
       "allowedVersions": "<4"

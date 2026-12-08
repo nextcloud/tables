@@ -339,7 +339,7 @@ class RowService extends SuperService {
 				}
 
 				// Only handle simple equality filters for now
-				if (!in_array($filter['operator'], ['is-equal', 'is-not-equal'])) {
+				if (!in_array($filter['operator'], ['is-equal', 'is-not-equal'], true)) {
 					continue;
 				}
 
