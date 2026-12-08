@@ -19,6 +19,7 @@ use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\DB\IResult;
+use OCP\DB\QueryBuilder\ICompositeExpression;
 use OCP\DB\QueryBuilder\IParameter;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -554,19 +555,7 @@ class Row2Mapper {
 
 					$qb2->andWhere($qb2->expr()->orX(...$filterExpressions));
 
-					$emptyRowsQuery = $this->db->getQueryBuilder()
-						->selectAlias('sl3.id', 'row_id')
-						->from('tables_row_sleeves', 'sl3')
-						->where(
-							$qb->expr()->eq('sl3.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT))
-						)
-						->andWhere(
-							$qb->expr()->notIn('sl3.id', $qb->createFunction($qb2->getSQL()))
-						);
-					if ($rowIdParameter !== null) {
-						$emptyRowsQuery->andWhere($qb->expr()->eq('sl3.id', $rowIdParameter));
-					}
-					return $emptyRowsQuery;
+					return $this->getRowsNotMatchingQuery($qb, $column, $qb2, $rowIdParameter);
 				}
 				$includeDefault = !str_contains((string)($defaultValue ?? ''), (string)$value);
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
@@ -582,6 +571,11 @@ class Row2Mapper {
 				$filterExpression = $this->notILike($qb, 'value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%', $paramType));
 				break;
 			case 'is-equal':
+				if (is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
+					$includeDefault = false;
+					$filterExpression = $this->getUsergroupIsOnlyUserExpression($qb, $column, $value[UsergroupType::USER]);
+					break;
+				}
 				$includeDefault = $defaultValue === $value;
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
 					$value = str_replace(['"', '\''], '', $value);
@@ -591,6 +585,10 @@ class Row2Mapper {
 				$filterExpression = $qb->expr()->eq('value', $qb->createNamedParameter($value, $paramType));
 				break;
 			case 'is-not-equal':
+				if (is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
+					$qb2->andWhere($this->getUsergroupIsOnlyUserExpression($qb, $column, $value[UsergroupType::USER]));
+					return $this->getRowsNotMatchingQuery($qb, $column, $qb2, $rowIdParameter);
+				}
 				$includeDefault = $defaultValue === $value;
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
 					$value = str_replace(['"', '\''], '', $value);
@@ -659,6 +657,56 @@ class Row2Mapper {
 				])),
 			),
 		);
+	}
+
+	/**
+	 * Matches a usergroup cell that holds the given user and nothing else, as the
+	 * client-side "is equal" filter does. A row without a stored cell matches when
+	 * the column default is that user alone.
+	 */
+	private function getUsergroupIsOnlyUserExpression(IQueryBuilder $qb, Column $column, string $userId): ICompositeExpression {
+		$otherEntriesQuery = $this->db->getQueryBuilder()
+			->select('row_id')
+			->from('tables_row_cells_usergroup')
+			->where($qb->expr()->eq('column_id', $qb->createNamedParameter($column->getId(), IQueryBuilder::PARAM_INT)))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->neq('value', $qb->createNamedParameter($userId)),
+				$qb->expr()->neq('value_type', $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT)),
+			));
+
+		$isOnlyUserExpression = $qb->expr()->andX(
+			$qb->expr()->eq('value', $qb->createNamedParameter($userId)),
+			$qb->expr()->eq('value_type', $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT)),
+			$qb->expr()->notIn('sl.id', $qb->createFunction($otherEntriesQuery->getSQL())),
+		);
+
+		$default = $column->getUsergroupDefaultArray();
+		$isDefaultOnlyUser = count($default) === 1
+			&& ($default[0]['id'] ?? null) === $userId
+			&& ($default[0]['type'] ?? null) === UsergroupType::USER;
+		if (!$isDefaultOnlyUser) {
+			return $isOnlyUserExpression;
+		}
+		return $qb->expr()->orX($isOnlyUserExpression, $qb->expr()->isNull('value'));
+	}
+
+	/**
+	 * Selects the rows of the column's table that the given row query does not return, empty cells included.
+	 */
+	private function getRowsNotMatchingQuery(IQueryBuilder $qb, Column $column, IQueryBuilder $matchingRowsQuery, ?IParameter $rowIdParameter): IQueryBuilder {
+		$notMatchingRowsQuery = $this->db->getQueryBuilder()
+			->selectAlias('sl3.id', 'row_id')
+			->from('tables_row_sleeves', 'sl3')
+			->where(
+				$qb->expr()->eq('sl3.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT))
+			)
+			->andWhere(
+				$qb->expr()->notIn('sl3.id', $qb->createFunction($matchingRowsQuery->getSQL()))
+			);
+		if ($rowIdParameter !== null) {
+			$notMatchingRowsQuery->andWhere($qb->expr()->eq('sl3.id', $rowIdParameter));
+		}
+		return $notMatchingRowsQuery;
 	}
 
 	/**
