@@ -233,6 +233,7 @@ OC.L10N.register(
     "Sorting" : "Sorteren",
     "Select value" : "Selecteer waarde",
     "Undo" : "Ongedaan maken",
+    "Redo" : "Opnieuw uitvoeren",
     "Bold" : "Vet",
     "Italic" : "Cursief",
     "Bullet list" : "Opsommingslijst",

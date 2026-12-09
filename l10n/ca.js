@@ -259,6 +259,7 @@ OC.L10N.register(
     "Password" : "Contrasenya",
     "Share link" : "Comparteix un enllaç",
     "Delete link" : "Suprimeix l'enllaç",
+    "Public links" : "Enllaços públics",
     "From {ownerName}" : "Des de {ownerName}",
     "Created at" : "Data de creació",
     "Sharing" : "Ús compartit",
