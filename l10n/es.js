@@ -604,6 +604,7 @@ OC.L10N.register(
     "Pasta" : "Pasta",
     "Pizza" : "Pizza",
     "Puzzle" : "Rompecabezas",
+    "Radio" : "Botón radial",
     "Scanner" : "Escáner",
     "Scooter" : "Scooter",
     "Skateboard" : "Monopatín",

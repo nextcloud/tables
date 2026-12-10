@@ -347,6 +347,7 @@ OC.L10N.register(
     "Pasta" : "Pasta",
     "Pizza" : "Pizza",
     "Puzzle" : "Puzle",
+    "Radio" : "Botó d'opció",
     "Scanner" : "Escàner",
     "Scooter" : "Scooter",
     "Skateboard" : "Monopatí",

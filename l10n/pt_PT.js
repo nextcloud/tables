@@ -575,6 +575,7 @@ OC.L10N.register(
     "Create Row" : "Criar Linha",
     "Export selected rows" : "Exportar linhas selecionadas",
     "Uncheck all" : "Desmarcar todos",
+    "Go to first page" : "Ir para a primeira página",
     "Go to previous page" : "Ir para a página anterior",
     "Page" : "Página",
     "Page number" : "Número da página",

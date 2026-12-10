@@ -605,6 +605,7 @@ OC.L10N.register(
     "Pasta" : "ພາສຕ້າ",
     "Pizza" : "ພິຊຊ່າ",
     "Puzzle" : "ເກມຕໍ່ຮູບ",
+    "Radio" : "ປຸ່ມຕົວເລືອກ",
     "Scooter" : "ສະກູດເຕີ",
     "Snowmobile" : "ລົດຫິມະ",
     "Speaker" : "Speaker",
