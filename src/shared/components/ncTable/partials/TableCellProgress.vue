@@ -3,7 +3,7 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<div class="cell-progress" :style="{ opacity: !canEditCell() ? 0.6 : 1 }" @click="startEditingProgress">
+	<div class="cell-progress" :style="{ opacity: !canEditCell() ? 0.6 : 1 }" @click="editOnDoubleClick($event, startEditing)">
 		<div v-if="!isEditing" class="progress-display">
 			<NcProgressBar class="progress-display__bar" :value="getValue" :size="8" />
 		</div>
@@ -52,7 +52,7 @@ export default {
 	},
 
 	methods: {
-		startEditingProgress() {
+		startEditing() {
 			if (!this.canEditCell()) {
 				return false
 			}

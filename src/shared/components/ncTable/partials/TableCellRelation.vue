@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-relation">
-		<div v-if="!isEditing" class="non-edit-mode" @click="handleStartEditing">
+		<div v-if="!isEditing" class="non-edit-mode" @click="editOnDoubleClick($event, handleStartEditing)">
 			<div v-if="isDeleted">
 				<span class="deleted">{{ value }}</span>
 				<span class="cursor-help" :title="t('tables', 'This relation does not exist anymore.')">&nbsp;⚠️</span>

@@ -132,7 +132,7 @@ test.describe('Interact with views', () => {
 		// Update rows in the view
 		const rowToEdit = page.locator('[data-cy="customTableRow"]').filter({ hasText: 'first row' }).first()
 		await expect(rowToEdit).toBeVisible({ timeout: 10000 })
-		await rowToEdit.getByText('first row', { exact: true }).click()
+		await rowToEdit.getByText('first row', { exact: true }).dblclick()
 		const titleInput = page.getByRole('textbox', { name: 'Cell input' }).first()
 		await expect(titleInput).toBeVisible({ timeout: 10000 })
 		await titleInput.clear()

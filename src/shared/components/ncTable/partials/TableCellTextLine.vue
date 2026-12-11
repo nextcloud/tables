@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-text-line" :style="{ opacity: !canEditCell() ? 0.6 : 1 }">
-		<div v-if="!isEditing" @click="startEditing">
+		<div v-if="!isEditing" @click="editOnDoubleClick($event, startEditing)">
 			{{ value || '' }}
 		</div>
 		<div v-else class="inline-editing-container">
