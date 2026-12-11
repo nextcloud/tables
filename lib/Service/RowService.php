@@ -8,6 +8,7 @@
 namespace OCA\Tables\Service;
 
 use OCA\Tables\Activity\ActivityManager;
+use OCA\Tables\Constants\UsergroupType;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Db\ColumnMapper;
 use OCA\Tables\Db\Row2;
@@ -338,6 +339,14 @@ class RowService extends SuperService {
 					continue;
 				}
 
+				if (in_array($filter['operator'], ['contains', 'is-equal'], true)) {
+					$usergroupColumn = $this->findUsergroupColumnFilteredByMe($view, (int)$filter['columnId'], (string)$filter['value']);
+					if ($usergroupColumn !== null) {
+						$this->addCurrentUserToUsergroupColumn($view, $data, $usergroupColumn);
+						continue;
+					}
+				}
+
 				// Only handle simple equality filters for now
 				if (!in_array($filter['operator'], ['is-equal', 'is-not-equal'], true)) {
 					continue;
@@ -350,6 +359,44 @@ class RowService extends SuperService {
 			}
 		}
 		return $data;
+	}
+
+	/**
+	 * Returns the column of a filter rule comparing a usergroup column with @me, null otherwise.
+	 */
+	private function findUsergroupColumnFilteredByMe(View $view, int $columnId, string $filterValue): ?Column {
+		if ($filterValue !== '@me') {
+			return null;
+		}
+
+		try {
+			$column = $this->columnMapper->find($columnId);
+		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
+			$this->logger->warning('Filter column {columnId} of view {viewId} could not be loaded', [
+				'columnId' => $columnId,
+				'viewId' => $view->getId(),
+				'exception' => $e,
+			]);
+			return null;
+		}
+
+		return $column->getType() === Column::TYPE_USERGROUP ? $column : null;
+	}
+
+	/**
+	 * Presets a usergroup column hidden from the view with the creating user,
+	 * so that a row created through a "contains @me" or "is-equal @me" view stays visible in it.
+	 */
+	private function addCurrentUserToUsergroupColumn(View $view, RowDataInput $data, Column $column): void {
+		if (!$this->userId
+			|| $data->hasColumn($column->getId())
+			|| $column->getTableId() !== $view->getTableId()
+			|| !$column->getUsergroupSelectUsers()
+		) {
+			return;
+		}
+
+		$data->add($column->getId(), [['id' => $this->userId, 'type' => UsergroupType::USER]]);
 	}
 
 	/**
