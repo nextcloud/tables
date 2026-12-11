@@ -871,6 +871,7 @@ class Row2Mapper {
 		foreach ($row->getData() as $cell) {
 			$this->insertCell($rowSleeve->getId(), $cell['columnId'], $cell['value'], $rowSleeve->getLastEditAt(), $rowSleeve->getLastEditBy());
 		}
+		$this->addUsergroupDisplayNames($row, $row->getData());
 
 		return $row;
 	}
@@ -907,8 +908,36 @@ class Row2Mapper {
 		foreach ($changedCells as $cell) {
 			$this->insertOrUpdateCell($sleeve->getId(), $cell['columnId'], $cell['value']);
 		}
+		$this->addUsergroupDisplayNames($row, $changedCells);
 
 		return $row;
+	}
+
+	/**
+	 * Adds display names to the given usergroup cells of the returned row object, as find() does.
+	 * Display names are resolved from the stored ids and never written to the database.
+	 *
+	 * @param list<array{columnId: int, value: mixed}> $cells
+	 * @throws InternalError
+	 */
+	private function addUsergroupDisplayNames(Row2 $row, array $cells): void {
+		foreach ($cells as $cell) {
+			if (!is_array($cell['value'])) {
+				continue;
+			}
+			$column = $this->columnMapper->find($cell['columnId']);
+			if ($column->getType() !== Column::TYPE_USERGROUP) {
+				continue;
+			}
+			$cellMapper = $this->getCellMapper($column);
+			$row->insertOrUpdateCell([
+				'columnId' => $cell['columnId'],
+				'value' => array_map(
+					static fn (array $item): array => $cellMapper->formatRowData($column, ['value' => $item['id'], 'value_type' => $item['type']]),
+					$cell['value'],
+				),
+			]);
+		}
 	}
 
 	/**
