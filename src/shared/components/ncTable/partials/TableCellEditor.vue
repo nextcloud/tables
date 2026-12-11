@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-editor" :style="{ opacity: !canEditCell() ? 0.6 : 1 }">
-		<div v-show="!isEditing" class="cell-display-mode" @click="handleStartEditing">
+		<div v-show="!isEditing" class="cell-display-mode" @click="editOnDoubleClick($event, handleStartEditing)">
 			<NcEditor v-if="value && value.trim()"
 				:can-edit="false"
 				:text="value"
@@ -61,7 +61,7 @@ export default {
 
 		handleStartEditing(event) {
 			// Don't start editing if clicking on widgets like images, links, link preview icon (svg)
-			if (event.target.closest('.widgets--list') || event.target.closest('.ProseMirror-widget') || event.target.closest('.tippy-box') || event.target.closest('a') || event.target.closest('svg')) {
+			if (this.$el.contains(event.target) && (event.target.closest('.widgets--list') || event.target.closest('.ProseMirror-widget') || event.target.closest('.tippy-box') || event.target.closest('a') || event.target.closest('svg'))) {
 				return
 			}
 
@@ -120,6 +120,16 @@ export default {
 
 	:deep(.content-wrapper) {
 		padding-inline-start: 22px;
+	}
+
+	// The read-only Text editor reserves side space and a table of contents column for documents, a cell needs the full width
+	:deep(.editor__content) {
+		max-width: none;
+		margin-inline: 0;
+	}
+
+	:deep(.editor__toc-container) {
+		display: none;
 	}
 }
 

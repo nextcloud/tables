@@ -66,7 +66,7 @@ test.describe('Editing a row in a view does not reload the view', () => {
 		const row = await setUpViewWithRow(page, 'Inline no reload')
 		const rowReloads = trackRowReloads(page)
 
-		await row.getByText('before', { exact: true }).click()
+		await row.getByText('before', { exact: true }).dblclick()
 		const cellInput = page.locator('.cell-input input').first()
 		await cellInput.waitFor({ state: 'visible' })
 		const rowSaved = waitForRowSave(page)

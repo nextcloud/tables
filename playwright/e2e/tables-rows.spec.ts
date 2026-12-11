@@ -74,7 +74,7 @@ test.describe('Rows for a table', () => {
 		await expect(createdRow).toBeVisible({ timeout: 10000 })
 
 		// Edit
-		await createdRow.getByText('My first task', { exact: true }).click()
+		await createdRow.getByText('My first task', { exact: true }).dblclick()
 		const titleInput = page.getByRole('textbox', { name: 'Cell input' }).first()
 		await expect(titleInput).toBeVisible({ timeout: 10000 })
 		const updateReqPromise = page.waitForResponse(r => r.url().includes('/apps/tables/api/2/tables/') && r.url().includes('/rows') && r.request().method() === 'PUT')
@@ -206,8 +206,8 @@ test.describe('Rows for a table', () => {
 		const row = page.locator('[data-cy="ncTable"] [data-cy="customTableRow"]').filter({ hasText: 'Test inline editing' }).first()
 		await expect(row).toBeVisible()
 
-		// Inline editing is triggered by clicking the cell content.
-		await row.getByText('Test inline editing', { exact: true }).click()
+		// Inline editing is triggered by double-clicking the cell content.
+		await row.getByText('Test inline editing', { exact: true }).dblclick()
 
 		// Verify the input field appears and is focused
 		const inputField = page.getByRole('textbox', { name: 'Cell input' }).first()
@@ -225,5 +225,49 @@ test.describe('Rows for a table', () => {
 		await expect(page.locator('.icon-loading-small').first()).toBeHidden()
 		await expect(page.locator('[data-cy="ncTable"] table').filter({ hasText: 'Edited inline' }).first()).toBeVisible()
 		await expect(page.locator('[data-cy="ncTable"] table', { hasText: 'Test inline editing' })).toBeHidden()
+	})
+
+	test('Single click does not start inline editing, the edit button does', async () => {
+		await page.goto('/index.php/apps/tables')
+		await loadTable(page, 'Welcome to Nextcloud Tables!')
+		const row = page.locator('[data-cy="ncTable"] [data-cy="customTableRow"]').filter({ hasText: 'Edited inline' }).first()
+		const cell = row.locator('td', { has: page.getByText('Edited inline', { exact: true }) })
+		const cellContent = cell.getByText('Edited inline', { exact: true })
+		const cellInput = page.getByRole('textbox', { name: 'Cell input' })
+
+		await cellContent.click()
+		await expect(cellInput).toHaveCount(0)
+		// Long content is cut off instead of scrolling inside the cell
+		await expect(cell.locator('> div')).toHaveCSS('overflow-y', 'hidden')
+
+		await cellContent.hover()
+		await cell.getByRole('button', { name: 'Edit cell' }).click()
+		await expect(cellInput.first()).toBeFocused()
+		await expect(page.locator('td.is-editing > div')).toHaveCSS('overflow-y', 'auto')
+
+		await cellInput.first().press('Escape')
+		await expect(cellInput).toHaveCount(0)
+	})
+
+	test('Edit button opens rich text cells and is not shown for stars and checkboxes', async () => {
+		await page.goto('/index.php/apps/tables')
+		await loadTable(page, 'Welcome to Nextcloud Tables!')
+		const row = page.locator('[data-cy="ncTable"] [data-cy="customTableRow"]').filter({ hasText: 'Edited inline' }).first()
+		const cellOfColumn = async (title: string) => {
+			const index = await page.locator('[data-cy="ncTable"] thead th')
+				.evaluateAll((headers, text) => headers.findIndex(header => header.textContent?.includes(text)), title)
+			return row.locator('td').nth(index)
+		}
+
+		for (const title of ['Ease of use', 'Done']) {
+			const cell = await cellOfColumn(title)
+			await cell.hover()
+			await expect(cell.getByRole('button', { name: 'Edit cell' })).toHaveCount(0)
+		}
+
+		const richCell = await cellOfColumn('How to do')
+		await richCell.hover()
+		await richCell.getByRole('button', { name: 'Edit cell' }).click()
+		await expect(page.locator('td.is-editing [contenteditable="true"]')).toBeVisible()
 	})
 })
