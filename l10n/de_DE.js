@@ -302,7 +302,7 @@ OC.L10N.register(
     "Column ID" : "Spalten-ID",
     "Table ID" : "Tabellen-ID",
     "Link" : "Verknüpfung",
-    "Number" : "Anzahl",
+    "Number" : "Zahl",
     "Stars rating" : "Sternebewertung",
     "Progress bar" : "Fortschrittsanzeige",
     "Selection" : "Auswahl",
