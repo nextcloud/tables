@@ -88,8 +88,9 @@
 						rather than carrying a second copy of the string, so the two cannot drift
 						apart; like any stretched card action, the title is still read as text before
 						the control that shares its name. -->
+					<!-- button-vue opts out of Nextcloud's global native button styles. -->
 					<button type="button"
-						class="layout-card__open"
+						class="button-vue layout-card__open"
 						:aria-labelledby="card.titleId"
 						:data-cy="`${currentLayout}LayoutCardTitle`" />
 				</div>
@@ -669,6 +670,10 @@ export default {
 	border: none;
 	padding: 0;
 	cursor: pointer;
+}
+
+.layout-card__image-wrapper:hover .layout-card__image ~ .layout-card__open {
+	background-color: rgba(0, 0, 0, 0.1);
 }
 
 .layout-card__title-text {
