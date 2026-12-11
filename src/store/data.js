@@ -36,7 +36,7 @@ export const useDataStore = defineStore('data', {
 		columns: {},
 		publicToken: null,
 		relations: {},
-		relationsLoading: {},
+		relationRequests: {},
 	}),
 
 	getters: {
@@ -60,7 +60,7 @@ export const useDataStore = defineStore('data', {
 		},
 		getRelationsLoading: (state) => (isView, elementId) => {
 			const stateId = genStateKey(isView, elementId)
-			return state.relationsLoading[stateId] === true
+			return !!state.relationRequests[stateId]
 		},
 	},
 
@@ -71,7 +71,7 @@ export const useDataStore = defineStore('data', {
 			this.rows = {}
 			this.publicToken = null
 			this.relations = {}
-			this.relationsLoading = {}
+			this.relationRequests = {}
 		},
 
 		setPublicToken(token) {
@@ -242,33 +242,29 @@ export const useDataStore = defineStore('data', {
 
 		// RELATIONS
 		async loadRelationsFromBE({ tableId, viewId, force = false }) {
-			const stateId = genStateKey(!!(viewId), viewId ?? tableId)
-
-			// prevent double-loading
-			if (this.relationsLoading[stateId] === true || (this.relationsLoading[stateId] === false && !force)) {
-				return
+			const elementId = viewId ?? tableId
+			const stateId = genStateKey(!!viewId, elementId)
+			const requests = this.relationRequests
+			if (requests[stateId] || (requests[stateId] === null && !force)) {
+				return requests[stateId]
 			}
 
-			this.relationsLoading[stateId] = true
-
-			let res = null
-
-			try {
-				if (viewId) {
-					res = await axios.get(generateUrl('/apps/tables/api/1/views/' + viewId + '/relations'))
-				} else {
-					res = await axios.get(generateUrl('/apps/tables/api/1/tables/' + tableId + '/relations'))
-				}
-			} catch (e) {
-				displayError(e, t('tables', 'Could not load relation data.'))
-				this.relationsLoading[stateId] = false
-				return {}
-			}
-
-			Object.entries(res.data).forEach(([columnId, relations]) => {
-				this.relations[columnId] = relations
-			})
-			this.relationsLoading[stateId] = false
+			const nodeType = viewId ? 'views' : 'tables'
+			const request = axios.get(generateUrl(`/apps/tables/api/1/${nodeType}/${elementId}/relations`))
+				.then(({ data }) => {
+					if (requests === this.relationRequests) {
+						Object.assign(this.relations, data)
+					}
+					requests[stateId] = null
+					return data
+				})
+				.catch(error => {
+					delete requests[stateId]
+					displayError(error, t('tables', 'Could not load relation data.'))
+					return {}
+				})
+			requests[stateId] = request
+			return request
 		},
 
 		// ROWS

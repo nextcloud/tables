@@ -3,17 +3,17 @@
   - SPDX-License-Identifier: AGPL-3.0-or-later
 -->
 <template>
-	<RowFormWrapper :title="column.title" :mandatory="column.mandatory" :description="column.description" :readonly="column.readonly">
+	<RowFormWrapper :title="column.title" :mandatory="isMandatory(column)" :description="column.description" :readonly="readonly">
 		<NcSelect
 			v-model="localValue"
 			class="relation-select"
 			:options="relationOptions"
-			:clearable="!column.mandatory"
+			:clearable="!isMandatory(column)"
 			:reduce="(option) => option.id"
 			:loading="loading"
 			:aria-label-combobox="t('tables', 'Select relation value')"
 			:label-outside="true"
-			:disabled="column.readonly || isCardView" />
+			:disabled="readonly" />
 	</RowFormWrapper>
 </template>
 
@@ -21,8 +21,7 @@
 import { NcSelect } from '@nextcloud/vue'
 import { translate as t } from '@nextcloud/l10n'
 import { useDataStore } from '../../../../../store/data.js'
-import { useTablesStore } from '../../../../../store/store.js'
-import { mapState, mapActions } from 'pinia'
+import rowHelper from '../../mixins/rowHelper.js'
 import RowFormWrapper from './RowFormWrapper.vue'
 
 export default {
@@ -31,7 +30,16 @@ export default {
 		NcSelect,
 		RowFormWrapper,
 	},
+	mixins: [rowHelper],
 	props: {
+		source: {
+			type: Object,
+			required: true,
+		},
+		isNewRow: {
+			type: Boolean,
+			default: false,
+		},
 		column: {
 			type: Object,
 			required: true,
@@ -48,20 +56,22 @@ export default {
 	emits: [
 		'update:value',
 	],
+	data() {
+		return {
+			relationOptions: [],
+			loading: false,
+		}
+	},
 	computed: {
-		...mapState(useTablesStore, ['activeTable', 'activeView']),
-		loading() {
-			const dataStore = useDataStore()
-			const elementId = this.activeView?.id ?? this.activeTable?.id ?? this.column?.tableId
-			if (elementId) {
-				return dataStore.getRelationsLoading(!!this.activeView, elementId)
-			}
-			return false
+		readonly() {
+			return this.isCardView || this.column.readonly || this.column.viewColumnInformation?.readonly
 		},
-		relationOptions() {
-			const dataStore = useDataStore()
-			const columnRelations = dataStore.getRelations(this.column?.id)
-			return Object.values(columnRelations)
+		defaultRowId() {
+			if (this.isNewRow && !this.readonly && this.isMandatory(this.column)
+				&& this.localValue === null && this.relationOptions.length === 1) {
+				return this.relationOptions[0].id
+			}
+			return null
 		},
 		localValue: {
 			get() {
@@ -72,19 +82,33 @@ export default {
 			},
 		},
 	},
-	async mounted() {
-		const viewId = this.activeView?.id ?? null
-		const tableId = this.activeTable?.id ?? this.column?.tableId ?? null
-		if (viewId || tableId) {
-			await this.loadRelationsFromBE({
-				tableId,
-				viewId,
-				force: true,
-			})
-		}
+	watch: {
+		source: {
+			immediate: true,
+			async handler(source, previous, onCleanup) {
+				this.relationOptions = []
+				const store = useDataStore()
+				if (store.publicToken || !(source.viewId || source.tableId)) {
+					this.loading = false
+					return
+				}
+				let active = true
+				onCleanup(() => { active = false })
+				this.loading = true
+				const relations = await store.loadRelationsFromBE({ ...source, force: true })
+				if (active) {
+					this.relationOptions = Object.values(relations?.[this.column.id] ?? {})
+					this.loading = false
+				}
+			},
+		},
+		defaultRowId(id) {
+			if (id !== null) {
+				this.localValue = id
+			}
+		},
 	},
 	methods: {
-		...mapActions(useDataStore, ['loadRelationsFromBE']),
 		t,
 	},
 }

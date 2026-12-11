@@ -9,8 +9,7 @@ import Moment from '@nextcloud/moment'
 export default {
 	methods: {
 		isMandatory(column) {
-			const viewInfo = column?.viewColumnInformation ?? {}
-			return viewInfo.mandatory ?? column?.mandatory ?? false
+			return !!(column?.mandatory || column?.viewColumnInformation?.mandatory)
 		},
 		isValueValidForColumn(value, column) {
 			switch (column.type) {
