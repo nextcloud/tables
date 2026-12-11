@@ -629,7 +629,7 @@ export type paths = {
         readonly get?: never;
         /**
          * [api v2] Transfer table
-         * @description Transfer table from one user to another
+         * @description Transfer a table from one user to another. Team-owned tables can only be transferred to a member of that team.
          */
         readonly put: operations["api_tables-transfer"];
         readonly post?: never;
@@ -1545,6 +1545,7 @@ export type components = {
             readonly title: string;
             readonly emoji: string | null;
             readonly ownership: string;
+            readonly teamId: string | null;
             readonly ownerDisplayName: string;
             readonly createdBy: string;
             readonly createdAt: string;
@@ -5084,6 +5085,11 @@ export interface operations {
                      * @default custom
                      */
                     readonly template?: string;
+                    /**
+                     * @description Team to attach the table to
+                     * @default null
+                     */
+                    readonly teamId?: string | null;
                 };
             };
         };
@@ -5128,6 +5134,22 @@ export interface operations {
                         readonly ocs: {
                             readonly meta: components["schemas"]["OCSMeta"];
                             readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
                         };
                     };
                 };
