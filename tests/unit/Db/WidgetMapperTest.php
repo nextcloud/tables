@@ -49,8 +49,18 @@ class WidgetMapperTest extends DatabaseTestCase {
 			$inserted->getId(), self::PAGE, 'header', 'Welcome', 'star', 'What the team works on', 2, 3, 8, 4, '{"heading":"Projects","showTitle":false}',
 		], [
 			$widget->getId(), $widget->getPageId(), $widget->getType(), $widget->getTitle(), $widget->getIcon(), $widget->getDescription(),
-			$widget->getGridX(), $widget->getGridY(), $widget->getGridWidth(), $widget->getGridHeight(), json_encode($widget->getSettingsObject()),
+			$widget->getGridX(), $widget->getGridY(), $widget->getGridWidth(), $widget->getGridHeight(), json_encode($widget->getSettingsForResponse()),
 		]);
+	}
+
+	public function testMoreThanAThousandPagesAreLookedUpInChunks(): void {
+		$inserted = $this->insert(self::PAGE, 'text', null, 0, 0);
+
+		$found = $this->mapper->findByPageIds([...range(-1500, -1), self::PAGE]);
+
+		$this->assertSame([$inserted->getId()], array_map(static fn (Widget $widget): int => $widget->getId(), $found));
+		$this->mapper->deleteByIds([...range(-1500, -1), $inserted->getId()]);
+		$this->assertSame([], $this->mapper->findByPageIds([self::PAGE]));
 	}
 
 	public function testWidgetsAreFoundByPageInGridOrder(): void {

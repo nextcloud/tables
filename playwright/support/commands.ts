@@ -220,6 +220,7 @@ export async function ensureNavigationOpen(page: Page) {
 
 export async function openCreateRowModal(page: Page) {
 	await waitForAppToFinishLoading(page)
+	await expect(page.locator('[data-cy="createRowModal"]')).toBeHidden({ timeout: 10000 })
 
 	const createRowButton = page.locator('[data-cy="createRowBtn"]').filter({ hasText: 'Create row' }).first()
 	for (let attempt = 1; attempt <= 2; attempt++) {
@@ -677,22 +678,22 @@ export async function createTextLinkColumn(
 		.click()
 	await expect(page.getByText('Allowed types')).toBeVisible()
 
-	await setCheckboxState(
-		page.getByRole('switch', { name: /^URL$/i }),
-		false,
-	)
-	await setCheckboxState(
-		page.getByRole('switch', { name: /^Files$/i }),
-		false,
-	)
+	const providerSwitches = page.locator('.typeSelection').getByRole('switch')
+	await expect(providerSwitches.first()).toBeVisible()
+
+	const providerCount = await providerSwitches.count()
+	for (let index = 0; index < providerCount; index++) {
+		await providerSwitches.nth(index).setChecked(false, { force: true })
+	}
 
 	for (const provider of ressourceProvider) {
-		await setCheckboxState(
-			page.getByRole('switch', {
+		const providerSwitch = page
+			.locator('.typeSelection')
+			.getByRole('switch', {
 				name: new RegExp(`^${escapeRegExp(provider)}$`, 'i'),
-			}),
-			true,
-		)
+			})
+		await expect(providerSwitch).toHaveCount(1)
+		await providerSwitch.setChecked(true, { force: true })
 	}
 	await page
 		.locator('.modal-container button')

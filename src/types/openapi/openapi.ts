@@ -940,14 +940,26 @@ export type paths = {
             readonly path?: never;
             readonly cookie?: never;
         };
-        readonly get?: never;
+        /** [api v2] Get a page of an application with its widgets */
+        readonly get: operations["context_page-show"];
         /** [api v2] Update the order on a page of a context */
         readonly put: operations["context-update-content-order"];
         readonly post?: never;
-        readonly delete?: never;
+        /**
+         * [api v2] Delete a page with its widgets
+         * @description The start page of an application cannot be deleted.
+         */
+        readonly delete: operations["context_page-destroy"];
         readonly options?: never;
         readonly head?: never;
-        readonly patch?: never;
+        /**
+         * [api v2] Change a page or its widgets
+         * @description Fields left out keep their value; an empty icon or description removes it. A given `widgets` list replaces the widgets of the page, a grid page or the start page: listed widgets with an `id` are updated, others are added, and widgets not listed are deleted.
+         *     A widget has a `type`, `gridX`, `gridY`, `gridWidth` and `gridHeight` on a grid of 12 columns, `settings` following the schema of its type, and optionally an `id`, `title`, `icon` and `description`. A data widget's `source` is `{nodeRelId}` of a table or view of this application, or null.
+         *     A widget in a tab of a tabs widget names that tabs widget by `parentIndex`, its position in `widgets`, or by `parentId`, the `id` of a widget listed in the same request, so a page read from the API can be sent back as it is. `parentTab` is the `key` of the tab in the tabs widget's `tabs` setting. A widget in a tab is placed on the tab's own grid of 12 columns, with rows counted from the top of the tab. Tabs go one level deep: a tabs widget sits on the page itself and holds no tabs widget.
+         *     The response lists the widgets of the page and of all its tabs in one list, ordered by row, so a widget can come before its tabs widget.
+         */
+        readonly patch: operations["context_page-update"];
         readonly trace?: never;
     };
     readonly "/ocs/v2.php/apps/tables/api/2/config/table/{id}": {
@@ -1019,6 +1031,128 @@ export type paths = {
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ocs/v2.php/apps/tables/api/2/contexts/{contextId}/pages/{slug}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /** [api v2] Get a page of an application by its slug */
+        readonly get: operations["context_page-show-by-slug"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ocs/v2.php/apps/tables/api/2/contexts/{contextId}/pages": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /** [api v2] Add a grid page to an application */
+        readonly post: operations["context_page-create-grid-page"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ocs/v2.php/apps/tables/api/2/widget-types": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * [api v2] Get the widget types a page can hold
+         * @description Every type carries the schema of its settings and whether it shows a table or view.
+         */
+        readonly get: operations["context_page-widget-types"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ocs/v2.php/apps/tables/api/2/contexts/{contextId}/menu": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * [api v2] Get the menu of an application
+         * @description A flat list in display order; the items of a group carry its id as `parentId`. Readers who cannot manage the application do not get empty groups, nor items whose table or view the application does not let them read. The `ETag` is the version of the order, which a save of the order sends back as `If-Match`.
+         */
+        readonly get: operations["menu-index"];
+        readonly put?: never;
+        /**
+         * [api v2] Add an item to the end of the menu of an application
+         * @description The `target` is `{pageId}` of a page or `{nodeRelId}` of a table or view of the application, or `{url}` of an http or https link. Without a target the item is a group, which needs a title. Without a title an item shows the title of what it opens.
+         */
+        readonly post: operations["menu-create"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ocs/v2.php/apps/tables/api/2/contexts/{contextId}/menu/order": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * [api v2] Save the order and grouping of the menu of an application
+         * @description `items` lists every item of the menu exactly once, in display order, as `{id, parentId}`; `parentId` is a group at the top level listed earlier, or null. The `If-Match` header holds the `ETag` of the menu the list was built from. Either all of it is saved or nothing; the `ETag` of the answer is the new version.
+         */
+        readonly put: operations["menu-order"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/ocs/v2.php/apps/tables/api/2/contexts/{contextId}/menu/{itemId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * [api v2] Delete an item of a menu
+         * @description The items of a deleted group move to the top level. The only item that opens the start page cannot be deleted; it can be moved and renamed.
+         */
+        readonly delete: operations["menu-destroy"];
+        readonly options?: never;
+        readonly head?: never;
+        /**
+         * [api v2] Change an item of a menu
+         * @description Fields left out keep their value; an empty title, icon or description removes it. A target replaces the previous one, except on the only item that opens the start page. Position and group change only through the order.
+         */
+        readonly patch: operations["menu-update"];
         readonly trace?: never;
     };
     readonly "/ocs/v2.php/apps/tables/api/2/public/{token}/rows": {
@@ -1126,47 +1260,52 @@ export type components = {
         readonly Column: {
             /** Format: int64 */
             readonly id: number;
-            readonly uuid: string;
+            readonly uuid: string | null;
             readonly title: string;
-            readonly technicalName: string;
+            readonly technicalName: string | null;
             /** Format: int64 */
             readonly tableId: number;
             readonly createdBy: string;
-            readonly createdByDisplayName: string;
+            readonly createdByDisplayName: string | null;
             readonly createdAt: string;
             readonly lastEditBy: string;
-            readonly lastEditByDisplayName: string;
+            readonly lastEditByDisplayName: string | null;
             readonly lastEditAt: string;
             readonly type: string;
             readonly subtype: string;
-            readonly mandatory: boolean;
-            readonly description: string;
+            readonly mandatory: boolean | null;
+            readonly description: string | null;
+            /** Format: double */
+            readonly numberDefault: number | null;
+            /** Format: double */
+            readonly numberMin: number | null;
+            /** Format: double */
+            readonly numberMax: number | null;
             /** Format: int64 */
-            readonly orderWeight: number;
-            /** Format: double */
-            readonly numberDefault: number;
-            /** Format: double */
-            readonly numberMin: number;
-            /** Format: double */
-            readonly numberMax: number;
-            /** Format: int64 */
-            readonly numberDecimals: number;
+            readonly numberDecimals: number | null;
             readonly numberPrefix: string;
             readonly numberSuffix: string;
-            readonly textDefault: string;
-            readonly textAllowedPattern: string;
+            readonly textDefault: string | null;
+            readonly textAllowedPattern: string | null;
             /** Format: int64 */
-            readonly textMaxLength: number;
-            readonly textUnique: boolean;
-            readonly selectionOptions: string;
-            readonly selectionDefault: string;
-            readonly datetimeDefault: string;
-            readonly usergroupDefault: string;
-            readonly usergroupMultipleItems: boolean;
-            readonly usergroupSelectUsers: boolean;
-            readonly usergroupSelectGroups: boolean;
-            readonly usergroupSelectTeams: boolean;
-            readonly showUserStatus: boolean;
+            readonly textMaxLength: number | null;
+            readonly textUnique: boolean | null;
+            readonly selectionOptions: readonly {
+                /** Format: int64 */
+                readonly id: number;
+                readonly label: string;
+                readonly uuid?: string;
+            }[] | null;
+            readonly selectionDefault: string | null;
+            readonly datetimeDefault: string | null;
+            readonly usergroupDefault: readonly {
+                readonly [key: string]: Record<string, never>;
+            }[];
+            readonly usergroupMultipleItems: boolean | null;
+            readonly usergroupSelectUsers: boolean | null;
+            readonly usergroupSelectGroups: boolean | null;
+            readonly usergroupSelectTeams: boolean | null;
+            readonly showUserStatus: boolean | null;
             readonly viewColumnInformation: {
                 /** Format: int64 */
                 readonly columnId: number;
@@ -1187,7 +1326,7 @@ export type components = {
                 readonly targetId?: number;
                 /** Format: int64 */
                 readonly labelColumn?: number;
-            } | null;
+            };
         };
         readonly Context: {
             /** Format: int64 */
@@ -1232,6 +1371,28 @@ export type components = {
             readonly shareToken: string;
             readonly url: string;
         };
+        readonly MenuItem: {
+            /** Format: int64 */
+            readonly id: number;
+            /** Format: int64 */
+            readonly contextId: number;
+            /** Format: int64 */
+            readonly parentId: number | null;
+            readonly title: string | null;
+            readonly displayTitle: string;
+            readonly icon: string | null;
+            readonly description: string | null;
+            readonly target: components["schemas"]["MenuTarget"] | null;
+        };
+        readonly MenuTarget: {
+            /** Format: int64 */
+            readonly pageId: number;
+        } | {
+            /** Format: int64 */
+            readonly nodeRelId: number;
+        } | {
+            readonly url: string;
+        };
         readonly NotifyConfig: {
             readonly "notify-assigned": boolean;
             readonly "notify-column": boolean;
@@ -1243,6 +1404,20 @@ export type components = {
             readonly message?: string;
             readonly totalitems?: string;
             readonly itemsperpage?: string;
+        };
+        readonly Page: {
+            /** Format: int64 */
+            readonly id: number;
+            /** Format: int64 */
+            readonly contextId: number;
+            readonly pageType: string;
+            readonly slug: string;
+            readonly title: string | null;
+            readonly icon: string | null;
+            readonly description: string | null;
+            /** Format: int64 */
+            readonly version: number;
+            readonly widgets: readonly components["schemas"]["Widget"][];
         };
         readonly PublicColumn: {
             /** Format: int64 */
@@ -1350,18 +1525,20 @@ export type components = {
             readonly id: number;
             readonly sender: string;
             readonly receiver: string;
-            readonly receiverDisplayName: string;
+            readonly receiverDisplayName: string | null;
             readonly receiverType: string;
             /** Format: int64 */
             readonly nodeId: number;
             readonly nodeType: string;
-            readonly permissionRead: boolean;
-            readonly permissionCreate: boolean;
-            readonly permissionUpdate: boolean;
-            readonly permissionDelete: boolean;
-            readonly permissionManage: boolean;
+            readonly permissionRead: boolean | null;
+            readonly permissionCreate: boolean | null;
+            readonly permissionUpdate: boolean | null;
+            readonly permissionDelete: boolean | null;
+            readonly permissionManage: boolean | null;
+            readonly token: string | null;
+            readonly password: string | null;
             readonly createdAt: string;
-            readonly createdBy: string;
+            readonly lastEditAt: string;
         };
         readonly Table: {
             /** Format: int64 */
@@ -1409,7 +1586,7 @@ export type components = {
         readonly View: {
             /** Format: int64 */
             readonly id: number;
-            readonly uuid: string;
+            readonly uuid: string | null;
             readonly title: string;
             readonly technicalName: string | null;
             readonly emoji: string | null;
@@ -1418,13 +1595,6 @@ export type components = {
             readonly ownership: string;
             readonly ownerDisplayName: string | null;
             readonly createdBy: string;
-            readonly dataByAlias: {
-                readonly [key: string]: {
-                    /** Format: int64 */
-                    readonly columnId: number;
-                    readonly value: Record<string, never>;
-                };
-            };
             readonly createdAt: string;
             readonly lastEditBy: string;
             readonly lastEditAt: string;
@@ -1436,6 +1606,7 @@ export type components = {
                 /** Format: int64 */
                 readonly order: number;
                 readonly readonly: boolean;
+                readonly mandatory: boolean;
             }[];
             readonly sort: readonly {
                 /** Format: int64 */
@@ -1479,6 +1650,91 @@ export type components = {
             /** Format: int64 */
             readonly sidebarOrder: number | null;
         };
+        readonly Widget: {
+            /** Format: int64 */
+            readonly id: number;
+            readonly type: string;
+            readonly title: string | null;
+            readonly icon: string | null;
+            readonly description: string | null;
+            /** Format: int64 */
+            readonly gridX: number;
+            /** Format: int64 */
+            readonly gridY: number;
+            /** Format: int64 */
+            readonly gridWidth: number;
+            /** Format: int64 */
+            readonly gridHeight: number;
+            readonly settings: {
+                readonly [key: string]: components["schemas"]["WidgetValue"];
+            };
+            readonly source: {
+                /** Format: int64 */
+                readonly nodeRelId: number;
+            } | null;
+            /** Format: int64 */
+            readonly parentId: number | null;
+            readonly parentTab: string | null;
+        };
+        readonly WidgetInput: {
+            /** Format: int64 */
+            readonly id?: number;
+            readonly type: string;
+            readonly title?: string;
+            readonly icon?: string;
+            readonly description?: string;
+            /** Format: int64 */
+            readonly gridX: number;
+            /** Format: int64 */
+            readonly gridY: number;
+            /** Format: int64 */
+            readonly gridWidth: number;
+            /** Format: int64 */
+            readonly gridHeight: number;
+            readonly settings?: {
+                readonly [key: string]: components["schemas"]["WidgetValue"];
+            };
+            readonly source?: {
+                /** Format: int64 */
+                readonly nodeRelId: number;
+            };
+            /** Format: int64 */
+            readonly parentIndex?: number;
+            /** Format: int64 */
+            readonly parentId?: number;
+            readonly parentTab?: string;
+        };
+        readonly WidgetSettingSchema: {
+            /** @enum {string} */
+            readonly type: "string" | "text" | "enum" | "tabs";
+            readonly title: string;
+            readonly default: components["schemas"]["WidgetValue"];
+            readonly options?: readonly {
+                readonly value: string;
+                readonly label: string;
+            }[];
+            readonly required?: boolean;
+            /** Format: int64 */
+            readonly maxItems?: number;
+            readonly hint?: string;
+        };
+        readonly WidgetTab: {
+            readonly key: string;
+            readonly title: string;
+        };
+        readonly WidgetType: {
+            readonly type: string;
+            readonly title: string;
+            /** Format: int64 */
+            readonly defaultWidth: number;
+            /** Format: int64 */
+            readonly defaultHeight: number;
+            readonly hasSource: boolean;
+            readonly settings: {
+                readonly [key: string]: components["schemas"]["WidgetSettingSchema"];
+            };
+        };
+        readonly WidgetValue: string | readonly components["schemas"]["WidgetTab"][];
     };
     responses: never;
     parameters: never;
@@ -7095,7 +7351,7 @@ export interface operations {
                      */
                     readonly description?: string;
                     /**
-                     * @description optional nodes to be connected to this context. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.
+                     * @description optional nodes to be connected to this context. Each table or view must be listed only once. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.
                      * @default []
                      */
                     readonly nodes?: readonly {
@@ -7285,7 +7541,7 @@ export interface operations {
                     readonly iconName?: string | null;
                     /** @description provide this parameter to set a new description */
                     readonly description?: string | null;
-                    /** @description provide this parameter to set a new list of nodes. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read. */
+                    /** @description provide this parameter to set a new list of nodes. Each table or view must be listed only once. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read. */
                     readonly nodes?: readonly {
                         /** Format: int64 */
                         readonly id: number;
@@ -7951,6 +8207,84 @@ export interface operations {
             };
         };
     };
+    readonly "context_page-show": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+                /** @description ID of the page */
+                readonly pageId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Page returned */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["Page"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Not found, also when the user has no access to the application */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     readonly "context-update-content-order": {
         readonly parameters: {
             readonly query?: never;
@@ -8042,6 +8376,278 @@ export interface operations {
             };
             /** @description Not found */
             readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "context_page-destroy": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+                /** @description ID of the page */
+                readonly pageId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Page deleted */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["Page"];
+                        };
+                    };
+                };
+            };
+            /** @description The page is the start page */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "context_page-update": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+                /** @description ID of the page */
+                readonly pageId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: {
+            readonly content: {
+                readonly "application/json": {
+                    /**
+                     * @description New title
+                     * @default null
+                     */
+                    readonly title?: string | null;
+                    /**
+                     * @description Slug of the page; it never changes, so only the current slug is accepted
+                     * @default null
+                     */
+                    readonly slug?: string | null;
+                    /**
+                     * @description New icon name, empty to remove it
+                     * @default null
+                     */
+                    readonly icon?: string | null;
+                    /**
+                     * @description New description, empty to remove it
+                     * @default null
+                     */
+                    readonly description?: string | null;
+                    /**
+                     * @description All widgets of the page
+                     * @default null
+                     */
+                    readonly widgets?: readonly components["schemas"]["WidgetInput"][] | null;
+                    /**
+                     * Format: int64
+                     * @description The version of the page the widgets were edited from, needed with widgets
+                     * @default null
+                     */
+                    readonly version?: number | null;
+                };
+            };
+        };
+        readonly responses: {
+            /** @description Page updated */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["Page"];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid page field or widget, a slug other than the one of the page, a widget id that is not on the page, or too many widgets */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The page was saved by someone else since the given version */
+            readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
@@ -8325,6 +8931,850 @@ export interface operations {
                 };
             };
             /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "context_page-show-by-slug": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+                /** @description Slug of the page */
+                readonly slug: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Page returned */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["Page"];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Not found, also when the user has no access to the application */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "context_page-create-grid-page": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": {
+                    /** @description Title of the page */
+                    readonly title: string;
+                    /**
+                     * @description Slug of the page, unique in the application and never changed; `page_<id>` when left out, a form reserved for automatic names
+                     * @default null
+                     */
+                    readonly slug?: string | null;
+                    /**
+                     * @description Name of the icon shown with the title
+                     * @default null
+                     */
+                    readonly icon?: string | null;
+                    /**
+                     * @description Description of the page
+                     * @default null
+                     */
+                    readonly description?: string | null;
+                };
+            };
+        };
+        readonly responses: {
+            /** @description Page created */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["Page"];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid title, icon or description, or an invalid or taken slug */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "context_page-widget-types": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Widget types returned */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: readonly components["schemas"]["WidgetType"][];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "menu-index": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Menu returned */
+            readonly 200: {
+                headers: {
+                    readonly ETag?: string;
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: readonly components["schemas"]["MenuItem"][];
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description Not found, also when the user has no access to the application */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "menu-create": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: {
+            readonly content: {
+                readonly "application/json": {
+                    /**
+                     * @description Title of the item
+                     * @default null
+                     */
+                    readonly title?: string | null;
+                    /**
+                     * @description Name of the icon shown with the title
+                     * @default null
+                     */
+                    readonly icon?: string | null;
+                    /**
+                     * @description Description of the item
+                     * @default null
+                     */
+                    readonly description?: string | null;
+                    /**
+                     * @description What the item opens
+                     * @default null
+                     */
+                    readonly target?: components["schemas"]["MenuTarget"] | null;
+                };
+            };
+        };
+        readonly responses: {
+            /** @description Item created */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["MenuItem"];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid field, a target outside the application, or a full menu */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "menu-order": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The ETag of the menu the order was built from */
+                readonly "if-match"?: string;
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": {
+                    /** @description Every item of the menu */
+                    readonly items: readonly {
+                        /** Format: int64 */
+                        readonly id: number;
+                        /** Format: int64 */
+                        readonly parentId: number | null;
+                    }[];
+                };
+            };
+        };
+        readonly responses: {
+            /** @description Menu saved */
+            readonly 200: {
+                headers: {
+                    readonly ETag?: string;
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: readonly components["schemas"]["MenuItem"][];
+                        };
+                    };
+                };
+            };
+            /** @description No `If-Match`, an item missing or listed twice, or a parent that is not a group */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The menu changed since the version in `If-Match` */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "menu-destroy": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+                /** @description ID of the item */
+                readonly itemId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Item deleted */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["MenuItem"];
+                        };
+                    };
+                };
+            };
+            /** @description The only item that opens the start page */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "menu-update": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description ID of the application */
+                readonly contextId: number;
+                /** @description ID of the item */
+                readonly itemId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: {
+            readonly content: {
+                readonly "application/json": {
+                    /**
+                     * @description New title, empty to show the title of what the item opens
+                     * @default null
+                     */
+                    readonly title?: string | null;
+                    /**
+                     * @description New icon name, empty to remove it
+                     * @default null
+                     */
+                    readonly icon?: string | null;
+                    /**
+                     * @description New description, empty to remove it
+                     * @default null
+                     */
+                    readonly description?: string | null;
+                    /**
+                     * @description New target
+                     * @default null
+                     */
+                    readonly target?: components["schemas"]["MenuTarget"] | null;
+                };
+            };
+        };
+        readonly responses: {
+            /** @description Item updated */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["MenuItem"];
+                        };
+                    };
+                };
+            };
+            /** @description Invalid field, a target outside the application, or a new target for the only item that opens the start page */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
             readonly 500: {
                 headers: {
                     readonly [name: string]: unknown;

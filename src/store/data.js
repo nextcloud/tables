@@ -12,6 +12,7 @@ import { showError } from '@nextcloud/dialogs'
 import { emit } from '@nextcloud/event-bus'
 import { getCurrentUser } from '@nextcloud/auth'
 import { useTablesStore } from './store.js'
+import { translate as t } from '@nextcloud/l10n'
 
 function genStateKey(isView, elementId) {
 	elementId = elementId.toString()
@@ -215,9 +216,8 @@ export const useDataStore = defineStore('data', {
 
 			const stateId = genStateKey(isView, elementId)
 			if (stateId && this.columns[stateId]) {
-				const col = res.data
-				const index = this.columns[stateId].findIndex(c => c.id === col.id)
-				this.columns[stateId][index] = parseCol(col)
+				const col = parseCol(res.data)
+				this.columns[stateId] = this.columns[stateId].map(c => c.id === col.id ? col : c)
 			}
 
 			return true
@@ -363,8 +363,9 @@ export const useDataStore = defineStore('data', {
 				this.rows[stateId] = updatedRows
 				await this.removeRowIfNotInView({ rowId: row?.id, viewId, stateId })
 				this.syncElementRowsCount({ isView, elementId })
-				const parentTableId = row?.tableId ?? (isView ? useTablesStore().getView(elementId)?.tableId : elementId)
-				this.refreshTableViewCounts(parentTableId)
+				if (!isView) {
+					this.refreshTableViewCounts(elementId)
+				}
 			}
 
 			return true
@@ -381,8 +382,7 @@ export const useDataStore = defineStore('data', {
 			const stateId = 'public-' + token
 			if (this.rows[stateId]) {
 				const row = res?.data?.ocs?.data
-				const index = this.rows[stateId].findIndex(r => r.id === rowId)
-				this.rows[stateId][index] = row
+				this.rows[stateId] = this.rows[stateId].map(r => r.id === rowId ? row : r)
 			}
 			return true
 		},
@@ -411,7 +411,9 @@ export const useDataStore = defineStore('data', {
 				if (viewId && parentTableId) {
 					tablesStore.addToTableRowsCount({ tableId: parentTableId, delta: 1 })
 				}
-				this.refreshTableViewCounts(parentTableId)
+				if (!viewId) {
+					this.refreshTableViewCounts(tableId)
+				}
 			}
 
 			return true
@@ -462,7 +464,9 @@ export const useDataStore = defineStore('data', {
 				if (viewId && parentTableId) {
 					tablesStore.addToTableRowsCount({ tableId: parentTableId, delta: -1 })
 				}
-				this.refreshTableViewCounts(parentTableId)
+				if (!isView) {
+					this.refreshTableViewCounts(elementId)
+				}
 			}
 			return true
 		},
