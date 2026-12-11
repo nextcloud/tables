@@ -794,9 +794,40 @@ export default {
 			border: 1px solid var(--color-border-dark);
 		}
 
+		// Long content is cut off with a fade instead of scrolling inside the cell, editing shows all of it
 		td > div {
+			--cell-max-height: 7em;
+			position: relative;
+			max-height: var(--cell-max-height);
+			overflow: hidden;
+
+			// Sits below the content and is clipped away unless the content reaches the max height
+			&::after {
+				content: '';
+				position: absolute;
+				inset-inline: 0;
+				top: calc(var(--cell-max-height) - 1.5em);
+				height: 1.5em;
+				background: linear-gradient(to bottom, transparent, var(--cell-fade-color, var(--color-main-background)));
+				pointer-events: none;
+			}
+		}
+
+		td.is-editing > div {
 			max-height: 200px;
 			overflow-y: auto;
+
+			&::after {
+				content: none;
+			}
+		}
+
+		tr:hover {
+			--cell-fade-color: var(--color-background-dark);
+		}
+
+		tr.selected {
+			--cell-fade-color: var(--color-primary-light);
 		}
 
 		tr:active, tr:hover, tr:focus, tr:hover .editor-wrapper .editor {
