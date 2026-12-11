@@ -4,7 +4,7 @@
  */
 
 import { test, expect } from '../support/fixtures'
-import { createRandomUser } from '../support/api'
+import { createRandomUser, setUserDisplayName } from '../support/api'
 import { createTable, createUsergroupColumn, loadTable, openRowActionMenu } from '../support/commands'
 
 const columnTitle = 'usergroup'
@@ -87,5 +87,29 @@ test.describe('Test column ' + columnTitle, () => {
 
 		await expect(page.locator('[data-cy="ncTable"] table tr td .usergroup-entry', { hasText: user.userId })).toBeHidden()
 		await expect(page.locator('[data-cy="ncTable"] table tr td .usergroup-entry').filter({ hasText: nonLocalUser.userId }).first()).toBeVisible()
+	})
+
+	test('Search rows by display name', async ({ userPage: { page }, request }) => {
+		const namedUser = await createRandomUser(request)
+		const tableTitle = `${tableTitlePrefix} search`
+
+		await page.goto('/index.php/apps/tables')
+		await createTable(page, tableTitle)
+		await loadTable(page, tableTitle)
+		await createUsergroupColumn(page, columnTitle, true, false, false, false, [namedUser.userId], true)
+		await setUserDisplayName(request, namedUser.userId, 'Anna Hundert')
+
+		await page.locator('button').filter({ hasText: 'Create row' }).click()
+		await page.locator('[data-cy="createRowSaveButton"]').click()
+		const rows = page.locator('[data-cy="ncTable"] [data-cy="customTableRow"]')
+		await expect(rows).toHaveCount(1)
+
+		const search = page.locator('.searchAndFilter input')
+		for (const term of ['Hundert', 'anna hundert', namedUser.userId]) {
+			await search.fill('Tausend')
+			await expect(rows).toHaveCount(0)
+			await search.fill(term)
+			await expect(rows).toHaveCount(1)
+		}
 	})
 })
