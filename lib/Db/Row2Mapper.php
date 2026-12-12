@@ -428,13 +428,20 @@ class Row2Mapper {
 		// so we know if we shall include rows that have no entry in the column_TYPE tables upfront
 		$defaultValue = $this->getFormattedDefaultValue($column);
 
+		// The usergroup "is (not) equal" check reads the cells in its own subqueries
+		$isUsergroupEqualityFilter = is_array($value)
+			&& $column->getType() === Column::TYPE_USERGROUP
+			&& in_array($operator, ['is-equal', 'is-not-equal'], true);
+
 		$qb2 = $this->db->getQueryBuilder();
 		$qb2->selectAlias('sl.id', 'row_id')
-			->from('tables_row_sleeves', 'sl')
-			->leftJoin('sl', 'tables_row_cells_' . $column->getType(), 'v', $qb->expr()->andX(
+			->from('tables_row_sleeves', 'sl');
+		if (!$isUsergroupEqualityFilter) {
+			$qb2->leftJoin('sl', 'tables_row_cells_' . $column->getType(), 'v', $qb->expr()->andX(
 				$qb->expr()->eq('sl.id', 'v.row_id'),
 				$qb->expr()->eq('v.column_id', $qb->createNamedParameter($column->getId(), IQueryBuilder::PARAM_INT)),
 			));
+		}
 		$qb2->where(
 			$qb->expr()->eq('sl.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT))
 		);
@@ -582,7 +589,7 @@ class Row2Mapper {
 				$filterExpression = $this->notILike($qb, 'value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%', $paramType));
 				break;
 			case 'is-equal':
-				if (is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
+				if ($isUsergroupEqualityFilter) {
 					$includeDefault = false;
 					$filterExpression = $this->getUsergroupIsOnlyUserExpression($qb, $column, $value[UsergroupType::USER]);
 					break;
@@ -596,7 +603,7 @@ class Row2Mapper {
 				$filterExpression = $qb->expr()->eq('value', $qb->createNamedParameter($value, $paramType));
 				break;
 			case 'is-not-equal':
-				if (is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
+				if ($isUsergroupEqualityFilter) {
 					$includeDefault = false;
 					$filterExpression = 'NOT (' . $this->getUsergroupIsOnlyUserExpression($qb, $column, $value[UsergroupType::USER]) . ')';
 					break;
