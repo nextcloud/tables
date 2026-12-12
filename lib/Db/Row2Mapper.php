@@ -19,7 +19,6 @@ use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\DB\IResult;
-use OCP\DB\QueryBuilder\ICompositeExpression;
 use OCP\DB\QueryBuilder\IParameter;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
@@ -555,7 +554,19 @@ class Row2Mapper {
 
 					$qb2->andWhere($qb2->expr()->orX(...$filterExpressions));
 
-					return $this->getRowsNotMatchingQuery($qb, $column, $qb2, $rowIdParameter);
+					$emptyRowsQuery = $this->db->getQueryBuilder()
+						->selectAlias('sl3.id', 'row_id')
+						->from('tables_row_sleeves', 'sl3')
+						->where(
+							$qb->expr()->eq('sl3.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT))
+						)
+						->andWhere(
+							$qb->expr()->notIn('sl3.id', $qb->createFunction($qb2->getSQL()))
+						);
+					if ($rowIdParameter !== null) {
+						$emptyRowsQuery->andWhere($qb->expr()->eq('sl3.id', $rowIdParameter));
+					}
+					return $emptyRowsQuery;
 				}
 				$includeDefault = !str_contains((string)($defaultValue ?? ''), (string)$value);
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
@@ -586,8 +597,9 @@ class Row2Mapper {
 				break;
 			case 'is-not-equal':
 				if (is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
-					$qb2->andWhere($this->getUsergroupIsOnlyUserExpression($qb, $column, $value[UsergroupType::USER]));
-					return $this->getRowsNotMatchingQuery($qb, $column, $qb2, $rowIdParameter);
+					$includeDefault = false;
+					$filterExpression = 'NOT (' . $this->getUsergroupIsOnlyUserExpression($qb, $column, $value[UsergroupType::USER]) . ')';
+					break;
 				}
 				$includeDefault = $defaultValue === $value;
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
@@ -660,53 +672,45 @@ class Row2Mapper {
 	}
 
 	/**
-	 * Matches a usergroup cell that holds the given user and nothing else, as the
-	 * client-side "is equal" filter does. A row without a stored cell matches when
-	 * the column default is that user alone.
+	 * Matches a row (`sl.id`) whose usergroup cell holds the given user and nothing
+	 * else, as the client-side "is equal" filter does. A row without a stored cell
+	 * matches when the column default is that user alone.
+	 *
+	 * The subqueries are correlated with the row so they use the (column_id, row_id)
+	 * index; PostgreSQL cannot turn a NOT IN over all cells of the column into an anti-join.
 	 */
-	private function getUsergroupIsOnlyUserExpression(IQueryBuilder $qb, Column $column, string $userId): ICompositeExpression {
-		$otherEntriesQuery = $this->db->getQueryBuilder()
-			->select('row_id')
-			->from('tables_row_cells_usergroup')
-			->where($qb->expr()->eq('column_id', $qb->createNamedParameter($column->getId(), IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->orX(
-				$qb->expr()->neq('value', $qb->createNamedParameter($userId)),
-				$qb->expr()->neq('value_type', $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT)),
-			));
+	private function getUsergroupIsOnlyUserExpression(IQueryBuilder $qb, Column $column, string $userId): string {
+		$columnIdParameter = $qb->createNamedParameter($column->getId(), IQueryBuilder::PARAM_INT);
+		$userIdParameter = $qb->createNamedParameter($userId);
+		$userTypeParameter = $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT);
 
-		$isOnlyUserExpression = $qb->expr()->andX(
-			$qb->expr()->eq('value', $qb->createNamedParameter($userId)),
-			$qb->expr()->eq('value_type', $qb->createNamedParameter(UsergroupType::USER, IQueryBuilder::PARAM_INT)),
-			$qb->expr()->notIn('sl.id', $qb->createFunction($otherEntriesQuery->getSQL())),
-		);
+		$otherEntriesQuery = $this->db->getQueryBuilder()
+			->select('ugo.row_id')
+			->from('tables_row_cells_usergroup', 'ugo')
+			->where($qb->expr()->eq('ugo.column_id', $columnIdParameter))
+			->andWhere($qb->expr()->eq('ugo.row_id', 'sl.id'))
+			->andWhere($qb->expr()->orX(
+				$qb->expr()->neq('ugo.value', $userIdParameter),
+				$qb->expr()->neq('ugo.value_type', $userTypeParameter),
+			));
+		$hasNoOtherEntry = 'NOT EXISTS (' . $otherEntriesQuery->getSQL() . ')';
 
 		$default = $column->getUsergroupDefaultArray();
 		$isDefaultOnlyUser = count($default) === 1
 			&& ($default[0]['id'] ?? null) === $userId
 			&& ($default[0]['type'] ?? null) === UsergroupType::USER;
-		if (!$isDefaultOnlyUser) {
-			return $isOnlyUserExpression;
+		if ($isDefaultOnlyUser) {
+			return $hasNoOtherEntry;
 		}
-		return $qb->expr()->orX($isOnlyUserExpression, $qb->expr()->isNull('value'));
-	}
 
-	/**
-	 * Selects the rows of the column's table that the given row query does not return, empty cells included.
-	 */
-	private function getRowsNotMatchingQuery(IQueryBuilder $qb, Column $column, IQueryBuilder $matchingRowsQuery, ?IParameter $rowIdParameter): IQueryBuilder {
-		$notMatchingRowsQuery = $this->db->getQueryBuilder()
-			->selectAlias('sl3.id', 'row_id')
-			->from('tables_row_sleeves', 'sl3')
-			->where(
-				$qb->expr()->eq('sl3.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT))
-			)
-			->andWhere(
-				$qb->expr()->notIn('sl3.id', $qb->createFunction($matchingRowsQuery->getSQL()))
-			);
-		if ($rowIdParameter !== null) {
-			$notMatchingRowsQuery->andWhere($qb->expr()->eq('sl3.id', $rowIdParameter));
-		}
-		return $notMatchingRowsQuery;
+		$userEntryQuery = $this->db->getQueryBuilder()
+			->select('ugu.row_id')
+			->from('tables_row_cells_usergroup', 'ugu')
+			->where($qb->expr()->eq('ugu.column_id', $columnIdParameter))
+			->andWhere($qb->expr()->eq('ugu.row_id', 'sl.id'))
+			->andWhere($qb->expr()->eq('ugu.value', $userIdParameter))
+			->andWhere($qb->expr()->eq('ugu.value_type', $userTypeParameter));
+		return 'EXISTS (' . $userEntryQuery->getSQL() . ') AND ' . $hasNoOtherEntry;
 	}
 
 	/**
