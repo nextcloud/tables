@@ -71,6 +71,7 @@ class MenuServiceTest extends DatabaseTestCase {
 	private ViewMapper&MockObject $viewMapper;
 	private LoggerInterface&MockObject $logger;
 	private PermissionsService&MockObject $permissionsService;
+	private IL10N&MockObject $l10n;
 	private bool $canManage = true;
 	/** @var int[] */
 	private array $contextIds = [];
@@ -103,7 +104,9 @@ class MenuServiceTest extends DatabaseTestCase {
 		$otherTable->setUuid(self::OTHER_TABLE_UUID);
 		$tableMapper->method('findByUuid')->willReturnCallback(static fn (string $uuid): Table => [self::TABLE_UUID => $table, self::OTHER_TABLE_UUID => $otherTable][$uuid] ?? throw new DoesNotExistException('No table'));
 		$this->viewMapper = $viewMapper;
-		$this->menuService = new MenuService($contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $tableMapper, $this->viewMapper, $this->connectionAdapter);
+		$this->l10n = $this->createMock(IL10N::class);
+		$this->l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => vsprintf($text, $parameters));
+		$this->menuService = new MenuService($contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $tableMapper, $this->viewMapper, $this->connectionAdapter, $this->l10n);
 
 		$this->contextService = new ContextService(
 			$contextMapper,
@@ -529,7 +532,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$viewMapper = $this->createMock(ViewMapper::class);
 		$viewMapper->expects($this->once())->method('findMany')->with([])->willReturn([]);
 		$viewMapper->expects($this->never())->method('findIdToTitleMap');
-		$menuService = new MenuService($this->contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $tableMapper, $viewMapper, $this->connectionAdapter);
+		$menuService = new MenuService($this->contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $tableMapper, $viewMapper, $this->connectionAdapter, $this->l10n);
 
 		$exported = $menuService->export($this->contextService->findById($contextId, self::OWNER));
 
@@ -595,7 +598,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$imported = $this->contextService->importScheme($contextId, 'Sales', 'tables', '', [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]], ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu);
 
 		$this->assertSame(['Projects', 'Sales'], array_column($this->menu($contextId), 'displayTitle'));
-		$this->assertSame([['index' => 0, 'title' => 'Elsewhere', 'reason' => 'Its table ' . self::OTHER_TABLE_UUID . ' is not part of the application.']], $imported['menuSkipped']);
+		$this->assertSame([['index' => 0, 'title' => 'Elsewhere', 'reason' => 'Its table is not part of the application.']], $imported['menuSkipped']);
 	}
 
 	public function testASchemeImportFindsAViewAmongTheApplicationsOwnViews(): void {
@@ -782,19 +785,36 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->assertSame([['pageId' => (int)array_key_first($startPages)]], array_column($this->menu($moved->getId()), 'target'));
 	}
 
+	public function testThePreviewTranslatesWhyItSkipsAnItemOrRefusesTheMenuAndNamesNoUuid(): void {
+		[$contextId] = $this->createApplication();
+		$l10n = $this->createMock(IL10N::class);
+		$l10n->method('t')->willReturnCallback(static fn (string $text, array $parameters = []): string => '[' . vsprintf($text, $parameters) . ']');
+		$menuService = new MenuService($this->contextMapper, new ContextNodeRelationMapper($this->connectionAdapter), $this->menuItemMapper, $this->permissionsService, $this->createMock(TableMapper::class), $this->viewMapper, $this->connectionAdapter, $l10n);
+		$context = $this->contextService->findById($contextId, self::OWNER);
+		$menu = [
+			['title' => null, 'displayTitle' => 'Elsewhere', 'target' => ['table' => self::OTHER_TABLE_UUID]],
+			['title' => 'Site', 'target' => ['url' => 'https://nextcloud.com']],
+		];
+
+		$preview = $menuService->previewSchemeImport($context, $menu, $this->contextService->getPagesWithWidgets($context), []);
+
+		$this->assertSame([['index' => 0, 'title' => 'Elsewhere', 'reason' => '[Its table is not part of the application.]']], $preview['skipped']);
+		$this->assertSame('[The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.]', $preview['refusal']);
+	}
+
 	public static function unusableItems(): array {
 		$link = ['title' => 'Site', 'target' => ['url' => 'https://nextcloud.com']];
 		return [
-			'not an object' => [['Reports'], 'It is not an object.'],
+			'not an object' => [['Reports'], 'It is not a menu item.'],
 			'a page that did not come along' => [[['target' => ['page' => 'gone']]], 'The application has no page gone.'],
-			'a page id of the application' => [[['target' => ['pageId' => 999999999]]], 'Its target is not'],
-			'a page by id' => [[['target' => ['page' => 5]]], 'Its target is not'],
+			'a page id of the application' => [[['target' => ['pageId' => 999999999]]], 'It opens something other than a page, a table, a view or a link.'],
+			'a page by id' => [[['target' => ['page' => 5]]], 'It opens something other than a page, a table, a view or a link.'],
 			'a table that did not come along' => [[['target' => ['table' => 'f0000000-0000-4000-8000-000000000000']]], 'is not part of the application'],
-			'an unknown kind of target' => [[['title' => 'Row', 'target' => ['row' => 'x']]], 'Its target is not'],
-			'a link that is not http' => [[['target' => ['url' => 'ftp://nextcloud.com']]], 'A link is an http or https address'],
+			'an unknown kind of target' => [[['title' => 'Row', 'target' => ['row' => 'x']]], 'It opens something other than a page, a table, a view or a link.'],
+			'a link that is not http' => [[['target' => ['url' => 'ftp://nextcloud.com']]], 'Its link is not an http or https address of at most'],
 			'a group without a title' => [[['target' => null]], 'A group needs a title.'],
 			'a title that is not a text' => [[['title' => ['Site'], 'target' => ['url' => 'https://nextcloud.com']]], 'Its title is not a text.'],
-			'two targets' => [[['target' => ['url' => 'https://nextcloud.com', 'page' => 'dashboard']]], 'Its target is not'],
+			'two targets' => [[['target' => ['url' => 'https://nextcloud.com', 'page' => 'dashboard']]], 'It opens something other than a page, a table, a view or a link.'],
 			'one item past the limit' => [[['target' => ['page' => 'start']], ...array_fill(0, MenuItem::MAX_ITEMS_PER_APPLICATION, $link)], 'A menu holds at most 200 items.'],
 		];
 	}

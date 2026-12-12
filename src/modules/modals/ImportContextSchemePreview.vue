@@ -206,6 +206,9 @@
 						<li class="preview-card__meta-title">
 							{{ t('tables', 'To') }}:
 						</li>
+						<li v-if="menuPreview.to.length === 0" data-cy="importSchemeMenuUnchanged">
+							{{ t('tables', 'No item can be used here, so the menu stays as it is.') }}
+						</li>
 						<li v-for="entry in menuTree(menuPreview.to)" :key="entry.index" data-cy="importSchemeMenuTo">
 							<span class="preview-menu__title">{{ menuItemTitle(entry.item) }}</span>
 							<span class="preview-menu__target">{{ menuItemTarget(entry.item, importedNodes) }}</span>
@@ -218,6 +221,10 @@
 						</li>
 					</ul>
 				</div>
+				<NcNoteCard v-if="importMenu && menuPreview.refusal" type="error" data-cy="importSchemeMenuRefusal">
+					{{ t('tables', 'The import is refused with this menu. Turn the menu off to import the rest.') }}
+					{{ menuPreview.refusal }}
+				</NcNoteCard>
 				<ul v-if="importMenu && menuPreview.skipped.length > 0" class="preview-card__meta" data-cy="importSchemeMenuSkipped">
 					<li class="preview-card__meta-title">
 						{{ t('tables', 'Skipped, not available here') }}:
@@ -234,7 +241,7 @@
 
 <script>
 import { translate as t } from '@nextcloud/l10n'
-import { NcCheckboxRadioSwitch } from '@nextcloud/vue'
+import { NcCheckboxRadioSwitch, NcNoteCard } from '@nextcloud/vue'
 import ImportTableSchemePreview from './ImportTableSchemePreview.vue'
 import svgHelper from '../../shared/components/ncIconPicker/mixins/svgHelper.js';
 import { NODE_TYPE_TABLE, NODE_TYPE_VIEW } from '../../shared/constants.ts'
@@ -245,6 +252,7 @@ export default {
 	components: {
 		ImportTableSchemePreview,
 		NcCheckboxRadioSwitch,
+		NcNoteCard,
 	},
 
 	mixins: [svgHelper],
@@ -302,7 +310,7 @@ export default {
 		 * The menu the import saves: with the tables and views of the scheme, or with the
 		 * current ones of the application when those are not imported.
 		 *
-		 * @return {{to: Array, skipped: Array}|null}
+		 * @return {{to: Array, skipped: Array, refusal: (string|null|undefined)}|null}
 		 */
 		menuPreview() {
 			const menu = this.previewData.menu

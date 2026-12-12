@@ -34,6 +34,7 @@ use OCP\AppFramework\Db\MultipleObjectsReturnedException;
 use OCP\AppFramework\Db\TTransactional;
 use OCP\DB\Exception;
 use OCP\IDBConnection;
+use OCP\IL10N;
 
 /**
  * The menu of an application. Every item opens something inside the application, so
@@ -61,6 +62,7 @@ class MenuService {
 		private readonly TableMapper $tableMapper,
 		private readonly ViewMapper $viewMapper,
 		private readonly IDBConnection $dbc,
+		private readonly IL10N $l10n,
 	) {
 	}
 
@@ -357,7 +359,7 @@ class MenuService {
 		}
 		$refusal = $this->startPageRefusal($context, $items);
 		if ($refusal !== null) {
-			throw new BadRequestError($refusal);
+			throw new BadRequestError(self::START_PAGE_STAYS, 0, null, $refusal);
 		}
 
 		$this->atomic(function () use ($context, $items): void {
@@ -374,8 +376,8 @@ class MenuService {
 	}
 
 	/**
-	 * Why an import that keeps the given items is refused: when the application has a start
-	 * page and none of the items opens it. Null when the import may save them.
+	 * Why an import that keeps the given items is refused, translated: when the application
+	 * has a start page and none of the items opens it. Null when the import may save them.
 	 *
 	 * @param list<array{item: MenuItem, entry: array<array-key, mixed>, index: int, parent: ?int}> $items
 	 */
@@ -389,13 +391,13 @@ class MenuService {
 				return null;
 			}
 		}
-		return self::START_PAGE_STAYS;
+		return $this->l10n->t('The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.');
 	}
 
 	/**
 	 * Reads an exported menu for an application. Every item is checked like the API
 	 * checks it, and skipped, with the reason, when it fails or when its target did not
-	 * come along. An icon this instance does not have and a title or description that is
+	 * come along. The reason is translated. An icon this instance does not have and a title or description that is
 	 * too long are left out instead, except for the title of a group, which is cut short. Entries past the {@see MenuItem::MAX_ITEMS_PER_APPLICATION}th are not read
 	 * and are skipped with one record for all of them. `$pageIdOf`
 	 * gives the page of the application for the slug of an exported page, or null. `$nodeRelIdOf`
@@ -417,13 +419,16 @@ class MenuService {
 		foreach (array_slice($exported, 0, MenuItem::MAX_ITEMS_PER_APPLICATION) as $index => $entry) {
 			try {
 				if (!is_array($entry)) {
-					throw new BadRequestError('It is not an object.');
+					throw new BadRequestError('It is not an object.', 0, null, $this->l10n->t('It is not a menu item.'));
 				}
 				$target = ($entry['target'] ?? null) === null ? null : $this->importedTarget($entry['target'], $context, $pageIdOf, $nodeRelIdOf);
-				$title = self::importedOptional(self::importedText($entry, 'title'), TextHelper::TITLE_MAX_LENGTH, $target === null);
-				$item = $this->newItem($context, $title, self::importedIcon(self::importedText($entry, 'icon')), self::importedOptional(self::importedText($entry, 'description'), TextHelper::DESCRIPTION_MAX_LENGTH), $target);
+				$title = self::importedOptional($this->importedText($entry, 'title'), TextHelper::TITLE_MAX_LENGTH, $target === null);
+				if ($target === null && $title === null) {
+					throw new BadRequestError('A group needs a title.', 0, null, $this->l10n->t('A group needs a title.'));
+				}
+				$item = $this->newItem($context, $title, self::importedIcon($this->importedText($entry, 'icon')), self::importedOptional($this->importedText($entry, 'description'), TextHelper::DESCRIPTION_MAX_LENGTH), $target);
 			} catch (BadRequestError $e) {
-				$skipped[] = ['index' => $index, 'title' => is_array($entry) ? self::importedTitle($entry) : null, 'reason' => $e->getMessage()];
+				$skipped[] = ['index' => $index, 'title' => is_array($entry) ? self::importedTitle($entry) : null, 'reason' => $e->translatedMessage ?? $e->getMessage()];
 				continue;
 			}
 			$parent = $entry['parent'] ?? null;
@@ -435,7 +440,7 @@ class MenuService {
 		}
 		$leftOut = count($exported) - MenuItem::MAX_ITEMS_PER_APPLICATION;
 		if ($leftOut > 0) {
-			$skipped[] = ['index' => MenuItem::MAX_ITEMS_PER_APPLICATION, 'title' => null, 'reason' => 'A menu holds at most ' . MenuItem::MAX_ITEMS_PER_APPLICATION . ' items. ' . $leftOut . ' more were left out.'];
+			$skipped[] = ['index' => MenuItem::MAX_ITEMS_PER_APPLICATION, 'title' => null, 'reason' => $this->l10n->t('A menu holds at most %1$s items. %2$s more were left out.', [MenuItem::MAX_ITEMS_PER_APPLICATION, $leftOut])];
 		}
 		return ['items' => $items, 'skipped' => $skipped];
 	}
@@ -556,16 +561,22 @@ class MenuService {
 			$kind = (string)array_key_first($target);
 			$value = $target[$kind];
 			if ($kind === 'page' && is_string($value)) {
-				return ['pageId' => $pageIdOf($value) ?? throw new BadRequestError('The application has no page ' . $value . '.')];
+				return ['pageId' => $pageIdOf($value) ?? throw new BadRequestError('The application has no page ' . $value . '.', 0, null, $this->l10n->t('The application has no page %s.', [$value]))];
 			}
 			if (($kind === 'table' || $kind === 'view') && is_string($value)) {
-				return ['nodeRelId' => $nodeRelIdOf($kind, $value) ?? throw new BadRequestError('Its ' . $kind . ' ' . $value . ' is not part of the application.')];
+				return ['nodeRelId' => $nodeRelIdOf($kind, $value) ?? throw new BadRequestError('Its ' . $kind . ' ' . $value . ' is not part of the application.', 0, null, $kind === 'table'
+					? $this->l10n->t('Its table is not part of the application.')
+					: $this->l10n->t('Its view is not part of the application.'))];
 			}
 			if ($kind === 'url') {
-				return $this->validateTarget(MenuTarget::fromArray($target), $context);
+				try {
+					return $this->validateTarget(MenuTarget::fromArray($target), $context);
+				} catch (BadRequestError $e) {
+					throw new BadRequestError($e->getMessage(), 0, $e, $this->l10n->t('Its link is not an http or https address of at most %s characters.', [MenuItem::URL_MAX_LENGTH]));
+				}
 			}
 		}
-		throw new BadRequestError('Its target is not {page}, {table}, {view} or {url}.');
+		throw new BadRequestError('Its target is not {page}, {table}, {view} or {url}.', 0, null, $this->l10n->t('It opens something other than a page, a table, a view or a link.'));
 	}
 
 	/**
@@ -574,10 +585,14 @@ class MenuService {
 	 * @param array<array-key, mixed> $entry
 	 * @throws BadRequestError
 	 */
-	private static function importedText(array $entry, string $field): ?string {
+	private function importedText(array $entry, string $field): ?string {
 		$value = $entry[$field] ?? null;
 		if ($value !== null && !is_string($value)) {
-			throw new BadRequestError('Its ' . $field . ' is not a text.');
+			throw new BadRequestError('Its ' . $field . ' is not a text.', 0, null, match ($field) {
+				'title' => $this->l10n->t('Its title is not a text.'),
+				'icon' => $this->l10n->t('Its icon is not a text.'),
+				default => $this->l10n->t('Its description is not a text.'),
+			});
 		}
 		return $value;
 	}

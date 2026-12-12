@@ -8,6 +8,8 @@ const MENU_SWITCH = '[data-cy="importSchemeMenu"]'
 const SKIPPED = '[data-cy="importSchemeMenuSkipped"]'
 const NODES_SWITCH = '[data-cy="importSchemeNodes"]'
 const TO_ITEMS = '[data-cy="importSchemeMenuTo"]'
+const UNCHANGED = '[data-cy="importSchemeMenuUnchanged"]'
+const REFUSAL = '[data-cy="importSchemeMenuRefusal"]'
 
 const schemeMenu = [
 	{ parent: null, title: 'Reports', displayTitle: 'Reports', icon: null, description: null, target: null },
@@ -52,6 +54,33 @@ describe('Import application scheme preview', () => {
 		mountPreview({ from: [], to: [], skipped: [{ index: 0, title: 'Missing table', reason: 'Its table is not part of the application.' }, { index: 1, title: null, reason: 'It is not an object.' }] })
 
 		cy.get(SKIPPED).should('contain', 'Missing table').and('contain', 'Its table is not part of the application.').and('contain', 'Untitled item')
+	})
+
+	it('says that the menu stays as it is when the import keeps no item', () => {
+		mountPreview({ from: [{ displayTitle: 'Old item' }], to: [], skipped: [{ index: 0, title: 'Elsewhere', reason: 'Its table is not part of the application.' }] })
+			.then(({ wrapper }) => {
+				cy.get(UNCHANGED).should('contain', 'the menu stays as it is')
+				cy.get(TO_ITEMS).should('not.exist')
+				cy.wrap(null).then(() => {
+					expect(lastPayload(wrapper).menu).to.deep.equal([])
+				})
+			})
+	})
+
+	it('names the items it keeps instead of saying that the menu stays', () => {
+		mountPreview({ from: [], to: schemeMenu, skipped: [] })
+
+		cy.get(UNCHANGED).should('not.exist')
+		cy.get(REFUSAL).should('not.exist')
+	})
+
+	it('says why the import is refused with this menu', () => {
+		const refusal = 'The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.'
+		mountPreview({ from: [], to: [schemeMenu[1]], skipped: [], refusal })
+
+		cy.get(REFUSAL).should('contain', 'The import is refused with this menu').and('contain', refusal)
+		cy.get(MENU_SWITCH).click({ force: true })
+		cy.get(REFUSAL).should('not.exist')
 	})
 
 	it('shows what each item opens, with the items of a group in it', () => {
