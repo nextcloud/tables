@@ -56,14 +56,17 @@ class Version2200Date20260819000000 extends SimpleMigrationStep {
 		$qbSelect = $this->connection->getQueryBuilder();
 		$qbSelect->select('id')
 			->from('tables_tables');
+		// Read every row before writing: an open SQLite cursor can meet the rows the updates below move, and visit them again.
 		$select = $qbSelect->executeQuery();
+		$rows = $select->fetchAllAssociative();
+		$select->closeCursor();
 
 		$writeBatches = 250;
 		$updates = 0;
 
 		try {
 			$this->connection->beginTransaction();
-			while (($row = $select->fetchAssociative()) !== false) {
+			foreach ($rows as $row) {
 				$qb->setParameter('tableLocalId', $row['id']);
 				$qb->setParameter('uuid', Uuid::v7()->toRfc4122());
 				$qb->executeStatement();
