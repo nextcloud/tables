@@ -348,7 +348,7 @@ class ContextController extends AOCSController {
 	 * @return DataResponse<Http::STATUS_OK, array<string, mixed>, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_NOT_FOUND|Http::STATUS_FORBIDDEN|Http::STATUS_BAD_REQUEST, array{message: string}, array{}>
 	 *
 	 * 200: context updated successfully, with the menu items the import skipped, and the reason, under `menuSkipped`
-	 * 400: Bad request
+	 * 400: Bad request, or a menu that keeps items but none that opens the start page
 	 * 403: No permissions
 	 * 404: Not found
 	 */

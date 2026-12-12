@@ -340,18 +340,24 @@ class MenuService {
 	/**
 	 * Replaces the menu of an application with an exported one, as {@see self::readExported()}
 	 * reads it, and returns the items it skipped. A menu of which no item is kept leaves the
-	 * menu as it is. Callers check permissions.
+	 * menu as it is. A menu that keeps items but none that opens the start page is refused,
+	 * as the menu keeps such an item. Callers check permissions.
 	 *
 	 * @param list<mixed> $exported
 	 * @param \Closure(string, string): ?int $nodeRelIdOf
 	 * @param \Closure(string): ?int $pageIdOf
 	 * @return list<array{index: int, title: ?string, reason: string}>
+	 * @throws BadRequestError
 	 * @throws Exception
 	 */
 	public function import(Context $context, array $exported, \Closure $nodeRelIdOf, \Closure $pageIdOf): array {
 		['items' => $items, 'skipped' => $skipped] = $this->readExported($context, $exported, $nodeRelIdOf, $pageIdOf);
 		if ($items === []) {
 			return $skipped;
+		}
+		$refusal = $this->startPageRefusal($context, $items);
+		if ($refusal !== null) {
+			throw new BadRequestError($refusal);
 		}
 
 		$this->atomic(function () use ($context, $items): void {
@@ -365,6 +371,25 @@ class MenuService {
 		}, $this->dbc);
 
 		return $skipped;
+	}
+
+	/**
+	 * Why an import that keeps the given items is refused: when the application has a start
+	 * page and none of the items opens it. Null when the import may save them.
+	 *
+	 * @param list<array{item: MenuItem, entry: array<array-key, mixed>, index: int, parent: ?int}> $items
+	 */
+	private function startPageRefusal(Context $context, array $items): ?string {
+		$startPageId = $this->startPageId($context);
+		if ($items === [] || $startPageId === null) {
+			return null;
+		}
+		foreach ($items as ['item' => $item]) {
+			if ($item->getPageId() === $startPageId) {
+				return null;
+			}
+		}
+		return self::START_PAGE_STAYS;
 	}
 
 	/**
@@ -482,12 +507,12 @@ class MenuService {
 	 * as the import takes it back: page targets name the slug of the page of the application
 	 * they stand for and show the title they get there, an item names its group by the group's position among the
 	 * kept items, and only tables and views among the scheme's nodes count as having come
-	 * along.
+	 * along. `refusal` says why the import of the menu would be refused, or is null.
 	 *
 	 * @param list<mixed> $menu
 	 * @param array<array-key, mixed> $schemePages
 	 * @param array<array-key, mixed> $schemeNodes
-	 * @return array{to: list<array<array-key, mixed>>, skipped: list<array{index: int, title: ?string, reason: string}>}
+	 * @return array{to: list<array<array-key, mixed>>, skipped: list<array{index: int, title: ?string, reason: string}>, refusal: ?string}
 	 */
 	public function previewSchemeImport(Context $context, array $menu, array $schemePages, array $schemeNodes): array {
 		$schemeUuids = [];
@@ -513,7 +538,7 @@ class MenuService {
 			}
 			return $entry;
 		}, $items);
-		return ['to' => $entries, 'skipped' => $skipped];
+		return ['to' => $entries, 'skipped' => $skipped, 'refusal' => $this->startPageRefusal($context, $items)];
 	}
 
 	/**

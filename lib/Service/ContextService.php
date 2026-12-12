@@ -694,8 +694,9 @@ class ContextService {
 	 * Imports an application of a user's data that holds the given table. Its menu keeps
 	 * the links, the items for its pages and the items for the table, found by the uuid
 	 * it was exported with. Items for other tables and for views of the application are
-	 * left out, as each table brings its own copy of the application. Without a menu, or
-	 * when none of its items is kept, the menu gets the item that opens the start page.
+	 * left out, as each table brings its own copy of the application. Without a menu, when
+	 * none of its items is kept, or when none of the kept items opens the start page, the
+	 * menu gets only the item that opens the start page.
 	 *
 	 * @param Table $table
 	 * @param array $context
@@ -832,14 +833,18 @@ class ContextService {
 		$menuKept = false;
 		if (is_array($context['menu'] ?? null)) {
 			$tableRelation = reset($sourceRelMap);
-			$this->logSkippedMenuItems($this->menuService->import(
-				$this->contextMapper->findById($newContext->getId()),
-				$context['menu'],
-				static fn (string $kind, string $uuid): int => $kind === 'table' && $uuid === $tableOldUuid && $tableRelation !== false
-					? $tableRelation->getId()
-					: throw new BadRequestError('Its ' . $kind . ' ' . $uuid . ' is not the table of this copy: the account import brings one table per copy of the application.'),
-				static fn (string $slug): ?int => $pageIdsBySlug[$slug] ?? null,
-			));
+			try {
+				$this->logSkippedMenuItems($this->menuService->import(
+					$this->contextMapper->findById($newContext->getId()),
+					$context['menu'],
+					static fn (string $kind, string $uuid): int => $kind === 'table' && $uuid === $tableOldUuid && $tableRelation !== false
+						? $tableRelation->getId()
+						: throw new BadRequestError('Its ' . $kind . ' ' . $uuid . ' is not the table of this copy: the account import brings one table per copy of the application.'),
+					static fn (string $slug): ?int => $pageIdsBySlug[$slug] ?? null,
+				));
+			} catch (BadRequestError $e) {
+				$this->logger->warning('Skipping an imported menu: ' . $e->getMessage());
+			}
 			$menuKept = $this->menuItemMapper->findByContextId($newContext->getId()) !== [];
 		}
 		if (!$menuKept) {

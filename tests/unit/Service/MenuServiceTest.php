@@ -589,11 +589,12 @@ class MenuServiceTest extends DatabaseTestCase {
 		$menu = [
 			['title' => 'Elsewhere', 'target' => ['table' => self::OTHER_TABLE_UUID]],
 			['title' => 'Projects', 'target' => ['table' => self::TABLE_UUID]],
+			['title' => null, 'target' => ['page' => 'dashboard']],
 		];
 
 		$imported = $this->contextService->importScheme($contextId, 'Sales', 'tables', '', [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]], ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu);
 
-		$this->assertSame(['Projects'], array_column($this->menu($contextId), 'displayTitle'));
+		$this->assertSame(['Projects', 'Sales'], array_column($this->menu($contextId), 'displayTitle'));
 		$this->assertSame([['index' => 0, 'title' => 'Elsewhere', 'reason' => 'Its table ' . self::OTHER_TABLE_UUID . ' is not part of the application.']], $imported['menuSkipped']);
 	}
 
@@ -615,13 +616,16 @@ class MenuServiceTest extends DatabaseTestCase {
 		$menu = [
 			['title' => 'Shared', 'target' => ['view' => self::SHARED_VIEW_UUID]],
 			['title' => null, 'target' => ['view' => self::VIEW_UUID]],
+			['title' => null, 'target' => ['page' => 'dashboard']],
 		];
 
 		$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu);
 
 		$imported = $this->menu($contextId);
-		$viewRelations = array_keys(array_filter($this->contextService->findById($contextId, self::OWNER)->getNodes(), static fn (array $node): bool => $node['node_type'] === Application::NODE_TYPE_VIEW));
-		$this->assertSame([['Open projects', ['nodeRelId' => $viewRelations[0]]]], array_map(static fn (array $item): array => [$item['displayTitle'], $item['target']], $imported));
+		$withNodes = $this->contextService->findById($contextId, self::OWNER);
+		$viewRelations = array_keys(array_filter($withNodes->getNodes(), static fn (array $node): bool => $node['node_type'] === Application::NODE_TYPE_VIEW));
+		$startPages = array_keys(array_filter($withNodes->getPages(), static fn (array $page): bool => $page['page_type'] === Page::TYPE_STARTPAGE));
+		$this->assertSame([['Open projects', ['nodeRelId' => $viewRelations[0]]], ['Sales', ['pageId' => $startPages[0]]]], array_map(static fn (array $item): array => [$item['displayTitle'], $item['target']], $imported));
 	}
 
 	public function testTheMenuOfASchemePreviewImportsAsShown(): void {
@@ -730,6 +734,54 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->assertSame([['pageId' => $startPageId], ['pageId' => $pageId]], array_column($this->menu($contextId), 'target'));
 	}
 
+	public function testASchemeImportWhoseMenuOpensNoStartPageIsRefusedAndThePreviewSaysWhy(): void {
+		[$contextId] = $this->createApplication();
+		$before = $this->menu($contextId);
+		$context = $this->contextService->findById($contextId, self::OWNER);
+		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
+		$menu = [['title' => 'x', 'target' => ['url' => 'https://a.example']]];
+
+		$preview = $this->menuService->previewSchemeImport($context, $menu, $this->contextService->getPagesWithWidgets($context), $nodes);
+		try {
+			$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu);
+			$this->fail('The import saved a menu without an item that opens the start page.');
+		} catch (BadRequestError $e) {
+			$this->assertStringContainsString('opens the start page', $e->getMessage());
+		}
+
+		$this->assertStringContainsString('opens the start page', (string)$preview['refusal']);
+		$this->assertSame($before, $this->menu($contextId));
+	}
+
+	public function testTheExportOfAnApplicationKeepsItsStartPageItemThroughAnImport(): void {
+		[$contextId, $startPageId] = $this->createApplication();
+		$this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['url' => 'https://nextcloud.com']), self::OWNER);
+		$context = $this->contextService->findById($contextId, self::OWNER);
+		$exported = $this->menuService->export($context);
+		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
+
+		$preview = $this->menuService->previewSchemeImport($context, $exported, $this->contextService->getPagesWithWidgets($context), $nodes);
+		$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $preview['to']);
+
+		$this->assertNull($preview['refusal']);
+		$this->assertSame([['pageId' => $startPageId], ['url' => 'https://nextcloud.com']], array_column($this->menu($contextId), 'target'));
+	}
+
+	public function testAMovedUsersMenuThatOpensNoStartPageGetsTheStartPageItem(): void {
+		[$contextId] = $this->createApplication();
+		$context = $this->contextService->findById($contextId, self::OWNER);
+		$exported = json_decode(json_encode($context->jsonSerialize() + ['pages' => $this->contextService->getPagesWithWidgets($context), 'menu' => [['title' => 'Site', 'target' => ['url' => 'https://nextcloud.com']]]]), true);
+		$movedTable = new Table();
+		$movedTable->id = self::TABLE;
+		$movedTable->setOwnership(self::OWNER);
+
+		$moved = $this->contextService->importContext($movedTable, $exported, self::TABLE, self::TABLE_UUID);
+		$this->contextIds[] = $moved->getId();
+
+		$startPages = array_filter($this->contextService->findById($moved->getId(), self::OWNER)->getPages(), static fn (array $page): bool => $page['page_type'] === Page::TYPE_STARTPAGE);
+		$this->assertSame([['pageId' => (int)array_key_first($startPages)]], array_column($this->menu($moved->getId()), 'target'));
+	}
+
 	public static function unusableItems(): array {
 		$link = ['title' => 'Site', 'target' => ['url' => 'https://nextcloud.com']];
 		return [
@@ -743,7 +795,7 @@ class MenuServiceTest extends DatabaseTestCase {
 			'a group without a title' => [[['target' => null]], 'A group needs a title.'],
 			'a title that is not a text' => [[['title' => ['Site'], 'target' => ['url' => 'https://nextcloud.com']]], 'Its title is not a text.'],
 			'two targets' => [[['target' => ['url' => 'https://nextcloud.com', 'page' => 'dashboard']]], 'Its target is not'],
-			'one item past the limit' => [array_fill(0, MenuItem::MAX_ITEMS_PER_APPLICATION + 1, $link), 'A menu holds at most 200 items.'],
+			'one item past the limit' => [[['target' => ['page' => 'start']], ...array_fill(0, MenuItem::MAX_ITEMS_PER_APPLICATION, $link)], 'A menu holds at most 200 items.'],
 		];
 	}
 
@@ -751,10 +803,10 @@ class MenuServiceTest extends DatabaseTestCase {
 	 * @dataProvider unusableItems
 	 */
 	public function testAnImportSkipsTheItemsItCannotUseWithTheReason(array $exported, string $reason): void {
-		[$contextId] = $this->createApplication();
+		[$contextId, $startPageId] = $this->createApplication();
 		$before = $this->menu($contextId);
 
-		$skipped = $this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => null);
+		$skipped = $this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (string $slug): ?int => $slug === 'start' ? $startPageId : null);
 
 		$this->assertCount(1, $skipped);
 		$this->assertStringContainsString($reason, $skipped[0]['reason']);
@@ -777,21 +829,22 @@ class MenuServiceTest extends DatabaseTestCase {
 	}
 
 	public function testAnImportedItemLosesOnlyTheFieldsThisInstanceCannotUse(): void {
-		[$contextId] = $this->createApplication();
+		[$contextId, $startPageId] = $this->createApplication();
 		$exported = [
 			['title' => str_repeat('g', 250), 'icon' => 'no-such-icon', 'target' => null],
 			['title' => 'Site', 'parent' => 0, 'description' => str_repeat('d', 2500), 'target' => ['url' => 'https://nextcloud.com']],
 			['title' => str_repeat('t', 250), 'parent' => 0, 'icon' => 'star', 'target' => ['url' => 'https://docs.nextcloud.com']],
+			['title' => null, 'target' => ['page' => 'start']],
 		];
 
-		$skipped = $this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => null);
+		$skipped = $this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => $startPageId);
 
 		$menu = $this->menu($contextId);
 		$this->assertSame([], $skipped);
-		$this->assertSame([str_repeat('g', 200), 'Site', null], array_column($menu, 'title'));
-		$this->assertSame([null, null, 'star'], array_column($menu, 'icon'));
-		$this->assertSame([null, null, null], array_column($menu, 'description'));
-		$this->assertSame([null, $menu[0]['id'], $menu[0]['id']], array_column($menu, 'parentId'));
+		$this->assertSame([str_repeat('g', 200), 'Site', null, null], array_column($menu, 'title'));
+		$this->assertSame([null, null, 'star', null], array_column($menu, 'icon'));
+		$this->assertSame([null, null, null, null], array_column($menu, 'description'));
+		$this->assertSame([null, $menu[0]['id'], $menu[0]['id'], null], array_column($menu, 'parentId'));
 	}
 
 	public static function menusWithoutAUsableItem(): array {
@@ -816,18 +869,19 @@ class MenuServiceTest extends DatabaseTestCase {
 	}
 
 	public function testAnImportedItemMovesToTheTopWhenItsGroupDidNotComeFirst(): void {
-		[$contextId] = $this->createApplication();
+		[$contextId, $startPageId] = $this->createApplication();
 		$exported = [
 			['title' => 'Site', 'parent' => 1, 'target' => ['url' => 'https://nextcloud.com']],
 			['title' => 'Links', 'target' => null],
 			['title' => 'Docs', 'parent' => 1, 'target' => ['url' => 'https://docs.nextcloud.com']],
 			['title' => 'Help', 'parent' => 0, 'target' => ['url' => 'https://help.nextcloud.com']],
+			['title' => null, 'target' => ['page' => 'start']],
 		];
 
-		$this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => null);
+		$this->menuService->import($this->contextService->findById($contextId, self::OWNER), $exported, static fn (): ?int => null, static fn (): ?int => $startPageId);
 
 		$menu = $this->menu($contextId);
-		$this->assertSame([null, null, $menu[1]['id'], null], array_column($menu, 'parentId'));
+		$this->assertSame([null, null, $menu[1]['id'], null, null], array_column($menu, 'parentId'));
 	}
 
 	/**
