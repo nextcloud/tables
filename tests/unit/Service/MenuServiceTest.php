@@ -702,15 +702,32 @@ class MenuServiceTest extends DatabaseTestCase {
 		]));
 	}
 
-	public function testAnAutomaticSlugOfASchemePageStandsForNoPage(): void {
+	public function testAnAutomaticSlugOfASchemePageStandsForThePageWithThatSlugAndType(): void {
 		[$contextId, , $pageId] = $this->createApplication();
 		$context = $this->contextService->findById($contextId, self::OWNER);
 		$automatic = $context->getPages()[$pageId]['slug'];
 		$this->assertTrue(Page::isDefaultSlug($automatic));
 
-		$this->assertSame([], $this->menuService->schemePageIds($context, [
+		$this->assertSame([$automatic => $pageId], $this->menuService->schemePageIds($context, [
 			['id' => 12, 'page_type' => Page::TYPE_GRID, 'slug' => $automatic],
 		]));
+		$this->assertSame([], $this->menuService->schemePageIds($context, [
+			['id' => 12, 'page_type' => 'other', 'slug' => $automatic],
+		]));
+	}
+
+	public function testAPreviewOfTheApplicationsOwnExportKeepsTheItemOfAPageWithAnAutomaticSlug(): void {
+		[$contextId, $startPageId, $pageId] = $this->createApplication();
+		$this->menuService->create($contextId, 'Grid item', null, null, MenuTarget::fromArray(['pageId' => $pageId]), self::OWNER);
+		$context = $this->contextService->findById($contextId, self::OWNER);
+		$exported = $this->menuService->export($context);
+		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
+
+		$preview = $this->menuService->previewSchemeImport($context, $exported, $this->contextService->getPagesWithWidgets($context), $nodes);
+		$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $preview['to']);
+
+		$this->assertSame([], $preview['skipped']);
+		$this->assertSame([['pageId' => $startPageId], ['pageId' => $pageId]], array_column($this->menu($contextId), 'target'));
 	}
 
 	public static function unusableItems(): array {
