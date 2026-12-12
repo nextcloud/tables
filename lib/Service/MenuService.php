@@ -45,7 +45,8 @@ use OCP\IL10N;
  * view they cannot read.
  *
  * @psalm-import-type TablesMenuItem from ResponseDefinitions
- * @psalm-type TablesMenuExportItem = array{parent: ?int, title: ?string, displayTitle: string, icon: ?string, description: ?string, target: array{page: string}|array{table: string}|array{view: string}|array{url: string}|null}
+ * @psalm-import-type TablesMenuSchemeTarget from ResponseDefinitions
+ * @psalm-type TablesMenuExportItem = array{parent: ?int, title: ?string, displayTitle: string, icon: ?string, description: ?string, target: TablesMenuSchemeTarget|null}
  */
 class MenuService {
 	use TTransactional;

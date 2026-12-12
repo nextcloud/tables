@@ -326,6 +326,17 @@ namespace OCA\Tables;
  *   target: TablesMenuTarget|null,
  * }
  *
+ * @psalm-type TablesMenuSchemeTarget = array{page: string}|array{table: string}|array{view: string}|array{url: string}
+ *
+ * @psalm-type TablesMenuSchemeItem = array{
+ *   parent?: ?int,
+ *   title?: ?string,
+ *   displayTitle?: string,
+ *   icon?: ?string,
+ *   description?: ?string,
+ *   target?: TablesMenuSchemeTarget|null,
+ * }
+ *
  * @psalm-type TablesContextNavigation = array{
  *     id: int,
  *     shareId: int,

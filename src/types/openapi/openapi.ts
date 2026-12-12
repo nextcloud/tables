@@ -1387,6 +1387,24 @@ export type components = {
             readonly description: string | null;
             readonly target: components["schemas"]["MenuTarget"] | null;
         };
+        readonly MenuSchemeItem: {
+            /** Format: int64 */
+            readonly parent?: number | null;
+            readonly title?: string | null;
+            readonly displayTitle?: string;
+            readonly icon?: string | null;
+            readonly description?: string | null;
+            readonly target?: components["schemas"]["MenuSchemeTarget"] | null;
+        };
+        readonly MenuSchemeTarget: {
+            readonly page: string;
+        } | {
+            readonly table: string;
+        } | {
+            readonly view: string;
+        } | {
+            readonly url: string;
+        };
         readonly MenuTarget: {
             /** Format: int64 */
             readonly pageId: number;
@@ -7994,9 +8012,7 @@ export interface operations {
                      * @description Menu of the scheme, replacing the menu of the context: pages by slug, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is
                      * @default null
                      */
-                    readonly menu?: readonly {
-                        readonly [key: string]: Record<string, never>;
-                    }[] | null;
+                    readonly menu?: readonly components["schemas"]["MenuSchemeItem"][] | null;
                 };
             };
         };
@@ -8017,7 +8033,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Bad request */
+            /** @description Bad request, or a menu that keeps items but none that opens the start page */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;

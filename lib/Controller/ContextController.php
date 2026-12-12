@@ -37,6 +37,7 @@ use Psr\Log\LoggerInterface;
 /**
  * @psalm-import-type TablesContext from ResponseDefinitions
  * @psalm-import-type TablesTable from ResponseDefinitions
+ * @psalm-import-type TablesMenuSchemeItem from ResponseDefinitions
  */
 
 class ContextController extends AOCSController {
@@ -343,7 +344,7 @@ class ContextController extends AOCSController {
 	 * @param string $description Description of the context
 	 * @param list<array{node_type: int, node_uuid: string, permissions: int}> $nodes Ordered meta data of the related nodes
 	 * @psalm-param array{addTables: list<TablesTable>, modifyTables: list<TablesTable>} $tables Tables to be added or modified
-	 * @param list<array<string, mixed>>|null $menu Menu of the scheme, replacing the menu of the context: pages by slug, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is
+	 * @param list<TablesMenuSchemeItem>|null $menu Menu of the scheme, replacing the menu of the context: pages by slug, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is
 	 *
 	 * @return DataResponse<Http::STATUS_OK, array<string, mixed>, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_NOT_FOUND|Http::STATUS_FORBIDDEN|Http::STATUS_BAD_REQUEST, array{message: string}, array{}>
 	 *
