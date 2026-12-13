@@ -107,6 +107,7 @@
     "Grid" : "Rutenett",
     "Radio" : "Radioknapp",
     "ID" : "ID",
-    "seconds ago" : "sekund sidan"
+    "seconds ago" : "sekund sidan",
+    "Share not found" : "Fann ikkje delinga"
 },"pluralForm" :"nplurals=2; plural=(n != 1);"
 }

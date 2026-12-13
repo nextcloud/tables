@@ -109,6 +109,7 @@ OC.L10N.register(
     "Grid" : "Rutenett",
     "Radio" : "Radioknapp",
     "ID" : "ID",
-    "seconds ago" : "sekund sidan"
+    "seconds ago" : "sekund sidan",
+    "Share not found" : "Fann ikkje delinga"
 },
 "nplurals=2; plural=(n != 1);");
