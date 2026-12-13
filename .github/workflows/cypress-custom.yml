@@ -100,6 +100,7 @@ jobs:
         working-directory: apps/${{ env.APP_NAME }}
         run: |
           npm ci
+          node tests/fixtures/calculated-text-l10n.mjs
           TESTING=true npm run build --if-present
           composer i --no-dev
 

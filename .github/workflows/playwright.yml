@@ -81,7 +81,7 @@ jobs:
     permissions:
       contents: none
     runs-on: ubuntu-latest-low
-    needs: playwright
+    needs: [playwright, installed-update]
 
     if: always()
 
@@ -89,4 +89,75 @@ jobs:
 
     steps:
       - name: Summary status
-        run: if ${{ needs.playwright.result != 'success' && needs.playwright.result != 'skipped' }}; then exit 1; fi
+        run: if ${{ needs.playwright.result != 'success' && needs.playwright.result != 'skipped' || needs.installed-update.result != 'success' }}; then exit 1; fi
+
+  installed-update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      UPDATE_TEST_CONTAINER: tables-update-ci-${{ github.run_id }}
+      UPDATE_TEST_URL: http://127.0.0.1:8089/index.php
+      UPDATE_TEST_USER: admin
+      UPDATE_TEST_PASSWORD: update-test-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: mbstring, intl, gd, zip, dom, xml, curl
+      - name: Build both installable app trees
+        env:
+          CYPRESS_INSTALL_BINARY: 0
+          PUPPETEER_SKIP_DOWNLOAD: true
+        run: |
+          set -euxo pipefail
+          composer install --no-dev --no-interaction --prefer-dist
+          npm ci
+          node tests/fixtures/calculated-text-l10n.mjs
+          npm run build
+          for variant in old new; do
+            source="$GITHUB_WORKSPACE"
+            (
+              cd "$source"
+              target="$RUNNER_TEMP/$variant-package/tables"
+              mkdir -p "$target"
+              for entry in appinfo lib vendor js css img l10n templates COPYING LICENSES AUTHORS.md README.md CHANGELOG.md openapi.json; do
+                cp -a "$entry" "$target/"
+              done
+              # Use temporary versions only in disposable package copies.
+              if [[ "$variant" == old ]]; then version=3.0.0.900; else version=3.0.0.901; fi
+              php -r '$xml = simplexml_load_file($argv[1]); $xml->version = $argv[2]; $xml->asXML($argv[1]);' "$target/appinfo/info.xml" "$version"
+              bash "$GITHUB_WORKSPACE/scripts/test-package-fingerprints.sh" "$target"
+            )
+          done
+          npx playwright install --with-deps chromium
+      - name: Start disposable Nextcloud 35
+        run: |
+          set -euxo pipefail
+          docker run -d --name "$UPDATE_TEST_CONTAINER" -p 127.0.0.1:8089:80 -e NEXTCLOUD_ADMIN_USER="$UPDATE_TEST_USER" -e NEXTCLOUD_ADMIN_PASSWORD="$UPDATE_TEST_PASSWORD" -e SQLITE_DATABASE=nextcloud nextcloud:35-apache
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:8089/status.php | grep -Eq '"installed"[[:space:]]*:[[:space:]]*true'; then break; fi
+            sleep 3
+          done
+          curl -fsS http://127.0.0.1:8089/status.php | grep -Eq '"installed"[[:space:]]*:[[:space:]]*true'
+          docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ app:disable firstrunwizard
+          docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ config:system:set default_language --value=de_DE
+          docker exec -u www-data "$UPDATE_TEST_CONTAINER" php /var/www/html/occ user:setting "$UPDATE_TEST_USER" core lang de_DE
+      - name: Verify upgrade in unchanged browser profile
+        env:
+          UPDATE_TEST_OLD_APP: ${{ runner.temp }}/old-package/tables
+          UPDATE_TEST_NEW_APP: ${{ runner.temp }}/new-package/tables
+        run: node scripts/test-installed-update.mjs
+      - name: Container diagnostics
+        if: failure()
+        run: docker logs "$UPDATE_TEST_CONTAINER" || true
+      - name: Cleanup
+        if: always()
+        run: docker rm -fv "$UPDATE_TEST_CONTAINER" || true
