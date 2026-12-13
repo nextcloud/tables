@@ -82,4 +82,42 @@ final class ActivityManagerRecipientsTest extends TestCase {
 
 		$this->assertSame(['owner', '123', 'alice'], $this->affectedUsers);
 	}
+	public function testColumnActivityExcludesViewWithHiddenCalculatedSource(): void {
+		$source = new \OCA\Tables\Db\Column();
+		$source->setId(12);
+		$source->setTableId(1);
+		$source->setType('text');
+		$source->setSubtype('line');
+		$target = new \OCA\Tables\Db\Column();
+		$target->setId(14);
+		$target->setTableId(1);
+		$target->setType('text');
+		$target->setSubtype('template');
+		$target->setCustomSettings('{"template":"{Source}","bindings":{"Source":12}}');
+		$hidden = new \OCA\Tables\Db\View();
+		$hidden->setId(7);
+		$hidden->setTableId(1);
+		$hidden->setColumnsArray([14]);
+		$visible = new \OCA\Tables\Db\View();
+		$visible->setId(8);
+		$visible->setTableId(1);
+		$visible->setColumnsArray([12, 14]);
+		$views = $this->createMock(ViewMapper::class);
+		$views->method('findAll')->with(1)->willReturn([$hidden, $visible]);
+		$columns = $this->createMock(ColumnMapper::class);
+		$columns->method('findAllByTable')->with(1)->willReturn([$source, $target]);
+		$manager = new ActivityManager(
+			$this->createMock(IManager::class),
+			$this->createMock(IFactory::class),
+			$this->createMock(TableMapper::class),
+			$views,
+			$columns,
+			$this->createMock(RowVisibilityService::class),
+			$this->createMock(ShareService::class),
+			new CappedMemoryCache(),
+			'owner',
+		);
+		$this->assertSame([$visible], $manager->getAffectedViewsForColumn($target));
+	}
+
 }

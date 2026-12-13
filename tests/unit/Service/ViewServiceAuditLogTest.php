@@ -47,13 +47,16 @@ final class ViewServiceAuditLogTest extends TestCase {
 		$this->mapper = $this->createMock(ViewMapper::class);
 		$this->auditLogService = $this->createMock(AuditLogServiceInterface::class);
 
+		$rowService = $this->createMock(RowService::class);
+		$rowService->method('withTemplateWriteTransaction')->willReturnCallback(static fn (int $tableId, callable $operation) => $operation());
+
 		$this->service = new ViewService(
 			$this->permissionsService,
 			$this->createMock(LoggerInterface::class),
 			'alice',
 			$this->mapper,
 			$this->createMock(ShareService::class),
-			$this->createMock(RowService::class),
+			$rowService,
 			$this->createMock(UserHelper::class),
 			$this->createMock(FavoritesService::class),
 			$this->createMock(IEventDispatcher::class),

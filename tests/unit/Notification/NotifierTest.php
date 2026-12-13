@@ -66,6 +66,7 @@ final class NotifierTest extends TestCase {
 
 		$this->permissionsService = $this->createMock(PermissionsService::class);
 		$this->row2Mapper = $this->createMock(Row2Mapper::class);
+		$this->row2Mapper->method('getTableIdForRow')->willReturn(self::TABLE_ID);
 		$this->viewService = $this->createMock(ViewService::class);
 		$this->columnMapper = $this->createMock(ColumnMapper::class);
 		$this->rowVisibilityService = $this->createMock(RowVisibilityService::class);
@@ -257,6 +258,23 @@ final class NotifierTest extends TestCase {
 		$this->prepare(ActivityManager::SUBJECT_ROW_UPDATE, $params);
 	}
 
+	public function testCalculatedTitleWithHiddenSourceFallsBackToRowId(): void {
+		$this->permissionsService->method('canAccessNodeById')->willReturn(true);
+		$this->mockView([self::TITLE_COLUMN_ID]);
+		$title = $this->titleColumn();
+		$title->setSubtype('template');
+		$title->setCustomSettings('{"template":"{Source}","bindings":{"Source":12}}');
+		$source = new Column();
+		$source->setId(12);
+		$source->setTableId(self::TABLE_ID);
+		$source->setType('text');
+		$source->setSubtype('line');
+		$this->columnMapper->method('findAllByTable')->willReturn([$source, $title]);
+		$this->row2Mapper->expects($this->never())->method('find');
+		$this->prepare(ActivityManager::SUBJECT_ROW_UPDATE, $this->viewParams(self::TITLE_COLUMN_ID));
+		$this->assertSame('#42', $this->richParams['row']['name']);
+	}
+
 	private function prepare(string $subject, array $params): void {
 		$notification = $this->createMock(INotification::class);
 		$notification->method('getApp')->willReturn('tables');
@@ -298,6 +316,7 @@ final class NotifierTest extends TestCase {
 	private function mockView(array $columnIds): void {
 		$view = new View();
 		$view->setId(self::VIEW_ID);
+		$view->setTableId(self::TABLE_ID);
 		$view->setColumnsArray($columnIds);
 		$this->viewService->method('find')->willReturn($view);
 	}
@@ -305,6 +324,7 @@ final class NotifierTest extends TestCase {
 	private function titleColumn(): Column {
 		$column = new Column();
 		$column->setId(self::TITLE_COLUMN_ID);
+		$column->setTableId(self::TABLE_ID);
 		$column->setType(Column::TYPE_TEXT);
 		return $column;
 	}

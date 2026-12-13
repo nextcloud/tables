@@ -483,11 +483,26 @@ Cypress.Commands.add('getAppMenuEntry', (title) => {
 	return cy.get('body').then($body => {
 		if ($body.find('.app-menu__waffle').length > 0) {
 			// NC34+: open the waffle popover if not already open, then check the grid
-			return cy.get('.app-menu__waffle').then($btn => {
-				if ($btn.attr('aria-expanded') !== 'true') {
-					return cy.wrap($btn).click()
+			return cy.get('body', { timeout: 20000 }).should($page => {
+				const button = $page.find('.app-menu__waffle')[0]
+				const warning = $page.find('button:contains("Continue with this unsupported browser"):visible')
+				if (warning.length) {
+					return
 				}
-			}).then(() => cy.get(`.app-menu__grid .app-item[title="${title}"]`))
+				expect(button, 'app menu button').to.exist
+				const rect = button.getBoundingClientRect()
+				const hit = button.ownerDocument.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+				expect(button.contains(hit), 'app menu is not covered by a dialog').to.equal(true)
+			}).then($page => {
+				if ($page.find('button:contains("Continue with this unsupported browser"):visible').length) {
+					cy.contains('button', 'Continue with this unsupported browser').click()
+					cy.contains('button', 'Continue with this unsupported browser').should('not.exist')
+				}
+			}).then(() => cy.get('.app-menu__waffle', { timeout: 20000 }).then($btn => {
+				if ($btn.attr('aria-expanded') !== 'true') {
+					return cy.wrap($btn).click({ timeout: 20000 })
+				}
+			})).then(() => cy.get(`.app-menu__grid .app-item[title="${title}"]`))
 		}
 		// NC33: entries are always visible inline in the header
 		return cy.get(`#header .app-menu-entry [title="${title}"]`)
