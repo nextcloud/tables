@@ -98,7 +98,7 @@ export default {
 	},
 	computed: {
 		nonMetaColumns() {
-			return this.columns.filter(col => col.id >= 0)
+			return this.columns.filter(col => col.id >= 0 && !this.isCalculatedColumn(col))
 		},
 		hasEmptyMandatoryRows() {
 			return this.checkMandatoryFields(this.row)
@@ -161,9 +161,13 @@ export default {
 				this.reset()
 			}
 		},
+		isCalculatedColumn(column) {
+			return column.type === 'text-template' || (column.type === 'text' && column.subtype === 'template')
+		},
 		buildRowData() {
 			const data = {}
 			for (const [key, value] of Object.entries(this.row)) {
+				if (this.columns.some(col => String(col.id) === key && this.isCalculatedColumn(col))) continue
 				data[key] = value
 			}
 

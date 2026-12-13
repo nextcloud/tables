@@ -107,9 +107,7 @@ class ColumnMapper extends QBMapper {
 		// Cache the new results
 		foreach ($dbResults as $column) {
 			$key = $this->getCacheKey($column->getId());
-			if (!$this->cacheColumn->hasKey($key)) {
-				$this->cacheColumn->set($key, $column);
-			}
+			$this->cacheColumn->set($key, $column);
 			$result[] = $column;
 		}
 		return $result;
@@ -203,6 +201,11 @@ class ColumnMapper extends QBMapper {
 		}
 
 		$this->findAll(array_unique($columnIds));
+	}
+
+	/** Drop request-local schema snapshots after a transaction boundary. */
+	public function clearSchemaCache(): void {
+		$this->cacheColumn->clear();
 	}
 
 	private function getCacheKey(int $id): string {

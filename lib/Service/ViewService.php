@@ -273,59 +273,7 @@ class ViewService extends SuperService {
 				throw new PermissionError('PermissionError: can not update view with id ' . $id);
 			}
 
-			$cardSourcesRequested = false;
-			// Resolved at most once: the column check and the card source rules both need it,
-			// and it costs a query.
-			$managedColumnIds = null;
-			$columnSelectionChanged = false;
-			$changedDataScope = [];
-			foreach ($data->updateDetail() as $parameter => $value) {
-				if (in_array($parameter, [ViewUpdatableParameters::FILTER, ViewUpdatableParameters::COLUMN_SETTINGS, ViewUpdatableParameters::VIEW_SETTINGS], true)) {
-					$changedDataScope[] = $parameter->value;
-				}
-
-				if ($parameter === ViewUpdatableParameters::COLUMN_SETTINGS
-					&& $value instanceof ColumnSettings
-				) {
-					$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
-					$this->assertInputColumnsAreValid($value, $managedColumnIds);
-					$columnSelectionChanged = true;
-				}
-
-				if ($parameter === ViewUpdatableParameters::VIEW_SETTINGS) {
-					$cardSourcesRequested = true;
-				}
-
-				if ($parameter === ViewUpdatableParameters::TECHNICAL_NAME) {
-					$this->assertTechnicalNameValid($value);
-				}
-
-				$insertableValue = $value instanceof JsonSerializable
-					? json_encode($value)
-					: $value;
-
-				$setterMethod = 'set' . ucfirst((string)$parameter->value);
-				$view->$setterMethod($insertableValue);
-			}
-
-			if ($cardSourcesRequested || $columnSelectionChanged) {
-				$candidateIds = $view->getColumnIds();
-				if (empty($candidateIds)) {
-					$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
-					$candidateIds = $managedColumnIds;
-				}
-
-				if ($cardSourcesRequested) {
-					$this->assertCardSourceColumnsAreValid($view, $candidateIds);
-				} else {
-					$this->dropOrphanedCardSources($view, $candidateIds);
-				}
-			}
-
-			$time = new DateTime();
-			$view->setLastEditBy($userId);
-			$view->setLastEditAt($time->format('Y-m-d H:i:s'));
-			$view = $this->mapper->update($view);
+			[$view, $changes, $changedDataScope] = $this->rowService->withTemplateWriteTransaction($view->getTableId(), fn (): array => $this->persistViewUpdate($id, $data, $userId));
 
 			// notify federated shares about view metadata update
 			$this->federationService->notifyNodeUpdate($view, 'view');
@@ -355,6 +303,74 @@ class ViewService extends SuperService {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError($e->getMessage());
 		}
+	}
+
+	/**
+	 * Caller owns the table transaction; no notifications are sent here.
+	 * @return array{View, ChangeSet, array}
+	 */
+	private function persistViewUpdate(int $id, ViewUpdateInput $data, string $userId): array {
+		$view = $this->mapper->find($id);
+		if (!$this->permissionsService->canManageView($view, $userId)) {
+			throw new PermissionError('PermissionError: can not update view with id ' . $id);
+		}
+		$changes = new ChangeSet($view);
+		$cardSourcesRequested = false;
+		// Resolved at most once: the column check and the card source rules both need it,
+		// and it costs a query.
+		$managedColumnIds = null;
+		$columnSelectionChanged = false;
+		$changedDataScope = [];
+		foreach ($data->updateDetail() as $parameter => $value) {
+			if (in_array($parameter, [ViewUpdatableParameters::FILTER, ViewUpdatableParameters::COLUMN_SETTINGS, ViewUpdatableParameters::VIEW_SETTINGS], true)) {
+				$changedDataScope[] = $parameter->value;
+			}
+
+			if ($parameter === ViewUpdatableParameters::COLUMN_SETTINGS
+				&& $value instanceof ColumnSettings
+			) {
+				$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
+				$this->assertInputColumnsAreValid($value, $managedColumnIds);
+				$columnSelectionChanged = true;
+			}
+
+			if ($parameter === ViewUpdatableParameters::VIEW_SETTINGS) {
+				$cardSourcesRequested = true;
+			}
+
+			if ($parameter === ViewUpdatableParameters::TECHNICAL_NAME) {
+				$this->assertTechnicalNameValid($value);
+			}
+
+			$insertableValue = $value instanceof JsonSerializable
+				? json_encode($value)
+				: $value;
+
+			$setterMethod = 'set' . ucfirst((string)$parameter->value);
+			$view->$setterMethod($insertableValue);
+		}
+
+		if ($cardSourcesRequested || $columnSelectionChanged) {
+			$candidateIds = $view->getColumnIds();
+			if (empty($candidateIds)) {
+				$managedColumnIds ??= $this->findManagedColumnIds($view, $userId);
+				$candidateIds = $managedColumnIds;
+			}
+
+			if ($cardSourcesRequested) {
+				$this->assertCardSourceColumnsAreValid($view, $candidateIds);
+			} else {
+				$this->dropOrphanedCardSources($view, $candidateIds);
+			}
+		}
+
+		$time = new DateTime();
+		$view->setLastEditBy($userId);
+		$view->setLastEditAt($time->format('Y-m-d H:i:s'));
+		$this->rowService->assertTemplateView($view);
+		$view = $this->mapper->update($view);
+
+		return [$view, $changes, $changedDataScope];
 	}
 
 	/**
@@ -456,16 +472,19 @@ class ViewService extends SuperService {
 			throw new PermissionError('PermissionError: can not delete view with id ' . $id);
 		}
 
-		// notify federated shares about view deletion
-		$this->federationService->notifyNodeDelete($view, 'view');
-
-		$this->shareService->deleteAllForView($view);
-
-		// delete node relations if view is in any context
-		$this->contextService->deleteNodeRel($id, Application::NODE_TYPE_VIEW);
-
 		try {
-			$deletedView = $this->mapper->delete($view);
+			$deletedView = $this->rowService->withTemplateWriteTransaction($view->getTableId(), function () use ($id, $userId): View {
+				$view = $this->mapper->find($id);
+				if (!$this->permissionsService->canManageView($view, $userId)) {
+					throw new PermissionError('PermissionError: can not delete view with id ' . $id);
+				}
+				$this->shareService->deleteAllForView($view);
+				$this->contextService->deleteNodeRel($id, Application::NODE_TYPE_VIEW);
+				return $this->mapper->delete($view);
+			});
+			$view = $deletedView;
+			// Notify remote recipients only after the local transaction commits.
+			$this->federationService->notifyNodeDelete($view, 'view');
 
 			$event = new ViewDeletedEvent(view: $view);
 
@@ -500,13 +519,16 @@ class ViewService extends SuperService {
 			if (!$this->permissionsService->canManageView($view, $userId)) {
 				throw new PermissionError('PermissionError: can not delete view with id ' . $view->getId());
 			}
-			// delete all shares for that table
-			$this->shareService->deleteAllForView($view);
-
-			// delete node relations if view is in any context
-			$this->contextService->deleteNodeRel($view->getId(), Application::NODE_TYPE_VIEW);
-
-			$this->mapper->delete($view);
+			$view = $this->rowService->withTemplateWriteTransaction($view->getTableId(), function () use ($view, $userId): View {
+				$view = $this->mapper->find($view->getId());
+				if (!$this->permissionsService->canManageView($view, $userId)) {
+					throw new PermissionError('PermissionError: can not delete view with id ' . $view->getId());
+				}
+				$this->shareService->deleteAllForView($view);
+				$this->contextService->deleteNodeRel($view->getId(), Application::NODE_TYPE_VIEW);
+				$this->mapper->delete($view);
+				return $view;
+			});
 
 			$event = new ViewDeletedEvent(view: $view);
 
@@ -648,6 +670,14 @@ class ViewService extends SuperService {
 	 * @throws PermissionError
 	 */
 	public function deleteColumnDataFromViews(int $columnId, Table $table): void {
+		$updates = $this->rowService->withTemplateWriteTransaction($table->getId(), fn () => $this->removeColumnFromViewsInTransaction($columnId, $table));
+		$this->notifyColumnRemovalFromViews($updates);
+	}
+
+	/** Internal operation: caller owns the table transaction. */
+	public function removeColumnFromViewsInTransaction(int $columnId, Table $table): array {
+		$userId = $this->permissionsService->preCheckUserId(null);
+		$updates = [];
 		try {
 			$views = $this->mapper->findAll($table->getId());
 		} catch (\OCP\DB\Exception $e) {
@@ -671,7 +701,18 @@ class ViewService extends SuperService {
 				viewSettings: $this->removeColumnFromViewSettings($view->getViewSettingsObject(), $columnId),
 			);
 
-			$this->update($view->getId(), $viewUpdateInput);
+			$updates[] = $this->persistViewUpdate($view->getId(), $viewUpdateInput, $userId);
+		}
+		return $updates;
+	}
+
+	/** Publish side effects only after the caller has committed. */
+	public function notifyColumnRemovalFromViews(array $updates): void {
+		foreach ($updates as [$view, $changes, $changedDataScope]) {
+			$this->federationService->notifyNodeUpdate($view, 'view');
+			$changes->setAfter($view);
+			$this->activityManager->triggerUpdateEvents(objectType: ActivityManager::TABLES_OBJECT_VIEW, changeSet: $changes, subject: ActivityManager::SUBJECT_VIEW_UPDATE);
+			$this->auditLogService->log(Operation::ViewUpdated, 'View with ID: %s of table with ID: %s was updated', ['viewId' => $view->getId(), 'tableId' => $view->getTableId(), 'changedSettings' => $changedDataScope]);
 		}
 	}
 
@@ -752,6 +793,24 @@ class ViewService extends SuperService {
 		}
 	}
 
+	/** Add a calculated column under the caller's table lock, without publishing events. */
+	public function addCalculatedColumnToViewInTransaction(int $viewId, Column $column, ?string $userId): array {
+		$userId = $this->permissionsService->preCheckUserId($userId);
+		$view = $this->mapper->find($viewId);
+		if ($view->getTableId() !== $column->getTableId() || !$this->permissionsService->canManageView($view, $userId)) {
+			throw new PermissionError('Cannot add calculated column to this view.');
+		}
+		$settings = $view->getColumnsSettingsArray();
+		$orders = array_map(fn (ViewColumnInformation $setting) => $setting->getOrder(), $settings);
+		$settings[] = new ViewColumnInformation($column->getId(), $orders ? max($orders) + 1 : 0);
+		return $this->persistViewUpdate($viewId, new ViewUpdateInput(columnSettings: new ColumnSettings($settings)), $userId);
+	}
+
+	/** Publish committed view updates using the existing notification path. */
+	public function notifyCalculatedColumnAddedToViews(array $updates): void {
+		$this->notifyColumnRemovalFromViews($updates);
+	}
+
 	/**
 	 * @param int $tableId
 	 * @param array $view
@@ -790,12 +849,15 @@ class ViewService extends SuperService {
 		$item->setLayout(ViewLayout::tryFromMixed($view['layout'] ?? null)?->value);
 		$item->setViewSettings(json_encode($this->createImportedViewSettings($view)));
 		try {
-			$importedView = $this->mapper->insert($item);
-			if ($item->getTechnicalName() === null || $item->getTechnicalName() === '') {
-				$item->setTechnicalName($this->buildDefaultTechnicalName($item->getId()));
-				$importedView = $this->mapper->update($item);
-			}
-			return $importedView;
+			return $this->rowService->withTemplateWriteTransaction($tableId, function () use ($item): View {
+				$this->rowService->assertTemplateView($item);
+				$importedView = $this->mapper->insert($item);
+				if ($item->getTechnicalName() === null || $item->getTechnicalName() === '') {
+					$item->setTechnicalName($this->buildDefaultTechnicalName($item->getId()));
+					$importedView = $this->mapper->update($item);
+				}
+				return $importedView;
+			});
 		} catch (\OCP\DB\Exception $e) {
 			$this->handleViewPersistDbException($e, 'importView insert error');
 		} catch (\Exception $e) {

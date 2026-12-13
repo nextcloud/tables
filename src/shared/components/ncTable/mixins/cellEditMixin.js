@@ -46,6 +46,9 @@ export default {
 		...mapActions(useDataStore, ['updateRow', 'updatePublicRow']),
 
 		canEditCell() {
+			if (this.column.type === 'text-template' || (this.column.type === 'text' && this.column.subtype === 'template')) {
+				return false
+			}
 			// Prevent editing if row editing is globally disabled
 			if (!this.canEdit) {
 				return false

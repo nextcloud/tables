@@ -35,7 +35,7 @@
 			</div>
 
 			<div v-if="activeTabId === 'edit' && localRow" class="row">
-				<div v-for="column in nonMetaColumns" :key="column.id">
+				<div v-for="column in nonMetaColumns" :key="column.id" :data-cy="column.title">
 					<ColumnFormComponent
 						v-model:value="localRow[column.id]"
 						:column="column" />
@@ -156,7 +156,7 @@ export default {
 			return this.canDeleteData(this.element) && !this.localLoading
 		},
 		nonMetaColumns() {
-			return this.columns.filter(col => col.id >= 0)
+			return this.columns.filter(col => col.id >= 0 && !this.isCalculatedColumn(col))
 		},
 		hasEmptyMandatoryRows() {
 			return this.checkMandatoryFields(this.localRow)
@@ -230,9 +230,13 @@ export default {
 			}
 			this.actionCancel()
 		},
+		isCalculatedColumn(column) {
+			return column.type === 'text-template' || (column.type === 'text' && column.subtype === 'template')
+		},
 		buildRowData() {
 			const data = []
 			for (const [key, value] of Object.entries(this.localRow)) {
+				if (this.columns.some(col => String(col.id) === key && this.isCalculatedColumn(col))) continue
 				data.push({
 					columnId: key,
 					value: value ?? '',

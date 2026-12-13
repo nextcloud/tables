@@ -50,20 +50,13 @@ class Row2Mapper {
 	 * @throws Exception
 	 */
 	public function delete(Row2 $row): Row2 {
-		$this->db->beginTransaction();
-		try {
+		return $this->withTemplateWriteTransaction($row->getTableId(), function () use ($row): Row2 {
 			foreach ($this->columnsHelper->columns as $columnType) {
 				$this->getCellMapperFromType($columnType)->deleteAllForRow($row->getId());
 			}
 			$this->rowSleeveMapper->deleteById($row->getId());
-			$this->db->commit();
-		} catch (Throwable $e) {
-			$this->db->rollBack();
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			throw new Exception(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-		}
-
-		return $row;
+			return $row;
+		});
 	}
 
 	/**
@@ -815,6 +808,11 @@ class Row2Mapper {
 		}
 
 		try {
+			try {
+				(new \OCA\Tables\Service\TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+			} catch (\OCA\Tables\Errors\TemplatePermissionError $e) {
+				throw new \OCA\Tables\Errors\PermissionError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+			}
 			$filter = $view->getFilterArray();
 			if ($filter === []) {
 				return $userIds;
@@ -909,6 +907,60 @@ class Row2Mapper {
 		}
 
 		return $row;
+	}
+
+	/**
+	 * Execute a table write in a database transaction. A no-op UPDATE on
+	 * the parent table row acquires the database write lock, including on
+	 * SQLite where SELECT FOR UPDATE is not available.
+	 *
+	 * Callers must acquire this lock before reading source values or schema.
+	 * All competing writers must participate in this protocol.
+	 *
+	 * @template T
+	 * @param callable(): T $operation
+	 * @return T
+	 */
+	public function withTemplateWriteTransaction(int $tableId, callable $operation): mixed {
+		$this->db->beginTransaction();
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->update('tables_tables')
+				->set('id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT))
+				->where($qb->expr()->eq('id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT)));
+			$qb->executeStatement();
+			$this->columnMapper->clearSchemaCache();
+			$result = $operation();
+			$this->db->commit();
+			return $result;
+		} catch (Throwable $e) {
+			$this->db->rollBack();
+			throw $e;
+		} finally {
+			$this->columnMapper->clearSchemaCache();
+		}
+	}
+
+	/**
+	 * Refresh one calculated column in bounded batches. Only derived cells
+	 * are written; ordinary source cells and row sleeve metadata are untouched.
+	 * The caller must authorize the schema change and serialize competing writes.
+	 */
+	public function recalculateTemplateColumn(Column $column, array $tableColumns, string $userId): void {
+		$calculator = new \OCA\Tables\Service\TemplateCalculationService();
+		$settings = $calculator->validatedSettings($column, $tableColumns);
+		$sourceIds = array_values(array_unique(array_values($settings['bindings'])));
+		$ids = array_values(array_unique(array_merge($sourceIds, [$column->getId()])));
+		$this->setUserId($userId);
+		$offset = 0;
+		do {
+			$rows = $this->findAll($ids, $column->getTableId(), 200, $offset, userId: $userId);
+			foreach ($rows as $row) {
+				$value = $calculator->calculateFromCells($settings['template'], $settings['bindings'], $row->getData() ?? [], $tableColumns);
+				$this->insertOrUpdateCell($row->getId(), $column->getId(), $value);
+			}
+			$offset += count($rows);
+		} while (count($rows) === 200);
 	}
 
 	/**

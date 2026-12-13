@@ -127,7 +127,7 @@ class Row2 implements JsonSerializable {
 		$value = $entry['value'];
 		foreach ($this->data as &$cell) {
 			if ($cell['columnId'] === $columnId) {
-				if ($cell['value'] != $value) { // yes, no type safety here
+				if ($cell['value'] != $value || (is_string($cell['value']) && is_string($value) && $cell['value'] !== $value)) {
 					$cell['value'] = $value;
 					$this->addChangedColumnId($columnId);
 				}

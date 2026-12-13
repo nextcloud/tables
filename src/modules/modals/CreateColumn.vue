@@ -43,6 +43,11 @@
 							<NcCheckboxRadioSwitch v-if="textAppAvailable" v-model="column.subtype" value="rich" name="textTypeSelection" type="radio">
 								{{ t('tables', 'Rich text') }}
 							</NcCheckboxRadioSwitch>
+							<div data-cy="createColumnCalculatedTextSwitch">
+								<NcCheckboxRadioSwitch v-model="column.subtype" value="template" name="textTypeSelection" type="radio">
+									{{ t('tables', 'Calculated text') }}
+								</NcCheckboxRadioSwitch>
+							</div>
 						</div>
 					</div>
 
@@ -85,6 +90,7 @@
 					</div>
 					<div class="row no-padding-on-mobile space-L" :data-cy="getColumnForm">
 						<component :is="getColumnForm" :column="column"
+							v-bind="column.subtype === 'template' ? { columns: sourceColumns } : {}"
 							@update:custom-settings="onUpdateCustomSettings" />
 					</div>
 				</div>
@@ -109,6 +115,7 @@
 import NumberForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberForm.vue'
 import NumberStarsForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberStarsForm.vue'
 import NumberProgressForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberProgressForm.vue'
+import TextTemplateForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextTemplateForm.vue'
 import TextLineForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLineForm.vue'
 import TextLinkForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLinkForm.vue'
 import TextLongForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLongForm.vue'
@@ -144,6 +151,7 @@ export default {
 		NcDialog,
 		NumberForm,
 		TextLineForm,
+		TextTemplateForm,
 		TextLinkForm,
 		TextLongForm,
 		TextRichForm,
@@ -252,6 +260,9 @@ export default {
 				}
 			},
 		},
+		sourceColumns() {
+			return useDataStore().getColumns(this.isView, this.element?.id)
+		},
 		getColumnForm() {
 			const form = this.snakeToCamel(this.combinedType) + 'Form'
 			if (this.$options.components && this.$options.components[form]) {
@@ -331,6 +342,8 @@ export default {
 				this.titleMissingError = false
 				showInfo(t('tables', 'You need to select a type for the new column.'))
 				this.typeMissingError = true
+			} else if (this.column.subtype === 'template' && !this.column.customSettings?.template?.trim()) {
+				showInfo(t('tables', 'Please enter a text template.'))
 			} else if (this.column.type === ColumnTypes.Relation && !this.column.customSettings?.relationType) {
 				showInfo(t('tables', 'Please select a relation type.'))
 			} else if (this.column.type === ColumnTypes.Relation && !this.column.customSettings?.targetId) {
@@ -374,6 +387,10 @@ export default {
 				viewId: this.isView ? this.element.id : null,
 				tableId: !this.isView ? this.element.id : null,
 				customSettings: { width: this.column.customSettings.width },
+			}
+			if (this.column.subtype === 'template') {
+				data.customSettings.template = this.column.customSettings.template
+				data.mandatory = false
 			}
 			if (this.combinedType === ColumnTypes.TextLine) {
 				data.textUnique = this.column.textUnique
