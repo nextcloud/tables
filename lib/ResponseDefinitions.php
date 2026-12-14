@@ -86,6 +86,7 @@ namespace OCA\Tables;
  *
  * @psalm-type TablesRow = array{
  * 	id: int,
+ *    uuid: ?string,
  * 	tableId: int,
  * 	createdBy: string,
  * 	createdAt: string,
@@ -97,6 +98,7 @@ namespace OCA\Tables;
  *
  * @psalm-type TablesPublicRow = array{
  *    id: int,
+ *    uuid: ?string,
  *    createdAt: string,
  *    lastEditAt: string,
  *    data: ?array{columnId: int, value: mixed},
