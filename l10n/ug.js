@@ -610,6 +610,7 @@ OC.L10N.register(
     "Pasta" : "Pasta",
     "Pizza" : "Pizza",
     "Puzzle" : "تېپىشماق",
+    "Radio" : "رادىئو",
     "Scanner" : "سايىلىغۇچ",
     "Scooter" : "Scooter",
     "Snowmobile" : "قار ماشىنىسى",
