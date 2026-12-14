@@ -273,6 +273,12 @@ class Row2Mapper {
 	 * @throws InternalError
 	 */
 	private function addFilterToQuery(IQueryBuilder $qb, array $filters, string $userId, ?int $rowId = null): void {
+		// A malformed stored filter must never broaden access to a shared view.
+		if (!ColumnsHelper::areFilterValuesValid($filters)) {
+			$qb->andWhere('1 = 0');
+			return;
+		}
+
 		// TODO move this into service
 		$this->replacePlaceholderValues($filters, $userId);
 

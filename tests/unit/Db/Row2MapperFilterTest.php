@@ -80,6 +80,21 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	 */
 	public static function filterDataProvider(): array {
 		return [
+			'stored selection list with scalar operator' => [
+				[['columnId' => 'status', 'operator' => 'contains', 'value' => [['id' => 1, 'label' => 'open']]]],
+				[],
+				'An incompatible selection filter must not expose rows'
+			],
+			'stored invalid creation date' => [
+				[['columnId' => 'created_at', 'operator' => 'is-equal', 'value' => 'garbage']],
+				[],
+				'An invalid creation date must not expose rows'
+			],
+			'stored invalid update date' => [
+				[['columnId' => 'updated_at', 'operator' => 'is-equal', 'value' => '@datetime-exact-date:garbage']],
+				[],
+				'An invalid update date must not expose rows'
+			],
 			// Text filters
 			'begins-with matching' => [
 				[['columnId' => 'name', 'operator' => 'begins-with', 'value' => 'Al']],
