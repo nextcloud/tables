@@ -41,8 +41,12 @@ export default class UsergroupColumn extends AbstractUsergroupColumn {
 		return objects
 	}
 
+	getDisplayNameString(valueObject) {
+		return this.getObjects(valueObject?.value).map(obj => obj.displayName ?? obj.id).join(', ')
+	}
+
 	isSearchStringFound(cell, searchString) {
-		return super.isSearchStringFound(this.getValueString(cell), cell, searchString)
+		return super.isSearchStringFound(this.getValueString(cell) + '\n' + this.getDisplayNameString(cell), cell, searchString)
 	}
 
 	isFilterFound(cell, filter) {

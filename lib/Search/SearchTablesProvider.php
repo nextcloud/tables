@@ -114,7 +114,7 @@ class SearchTablesProvider implements IProvider {
 	 */
 	protected function getInternalLink(int $nodeId, string $nodeType = 'table'): string {
 		$allowedNodeTypes = ['table', 'view'];
-		if (in_array($nodeType, $allowedNodeTypes)) {
+		if (in_array($nodeType, $allowedNodeTypes, true)) {
 			return $this->urlGenerator->linkToRouteAbsolute(Application::APP_ID . '.page.index')
 				. '#/' . $nodeType . '/' . $nodeId;
 		} else {

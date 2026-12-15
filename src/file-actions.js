@@ -7,12 +7,14 @@ import { spawnDialog } from '@nextcloud/vue/functions/dialog'
 import tablesIcon from '@mdi/svg/svg/table-large.svg?raw'
 
 import '@nextcloud/dialogs/style.css'
+import { translate as t } from '@nextcloud/l10n'
 
 const validMimeTypes = [
 	'text/csv',
 	'text/html',
 	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 	'application/vnd.ms-excel',
+	'application/vnd.oasis.opendocument.spreadsheet',
 ]
 
 registerFileAction({
