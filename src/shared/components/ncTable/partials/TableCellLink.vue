@@ -381,7 +381,7 @@ export default {
 		addUrlResult(term) {
 			this.results.push({
 				title: term,
-				subline: t('tables', 'Url'),
+				subline: t('tables', 'URL'),
 				providerId: 'url',
 				value: term,
 			})
