@@ -15,6 +15,8 @@ use OCA\Tables\Db\Context;
 use OCA\Tables\Db\ContextMapper;
 use OCA\Tables\Db\ContextNodeRelation;
 use OCA\Tables\Db\ContextNodeRelationMapper;
+use OCA\Tables\Db\MenuItem;
+use OCA\Tables\Db\MenuItemMapper;
 use OCA\Tables\Db\Page;
 use OCA\Tables\Db\PageContent;
 use OCA\Tables\Db\PageContentMapper;
@@ -33,6 +35,7 @@ use OCA\Tables\Model\ContextScheme;
 use OCA\Tables\Model\FilterSet;
 use OCA\Tables\Model\SortRuleSet;
 use OCA\Tables\Model\ViewSettings;
+use OCA\Tables\Model\WidgetInput;
 use OCA\Tables\Service\Support\AuditLogServiceInterface;
 use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\AppFramework\Db\DoesNotExistException;
@@ -65,6 +68,9 @@ class ContextService {
 		protected IURLGenerator $urlGenerator,
 		private TableMapper $tableMapper,
 		private ViewMapper $viewMapper,
+		private WidgetService $widgetService,
+		private GridWidgetTypes $gridWidgetTypes,
+		private MenuItemMapper $menuItemMapper,
 	) {
 	}
 
@@ -75,7 +81,7 @@ class ContextService {
 	 * @throws Exception
 	 * @throws InternalError
 	 */
-	public function findAll(?string $userId): array {
+	public function findAll(?string $userId, bool $withAllPages = true): array {
 		if ($userId !== null && trim($userId) === '') {
 			$userId = null;
 		}
@@ -84,7 +90,7 @@ class ContextService {
 			$this->logger->warning($error);
 			throw new InternalError($error);
 		}
-		return $this->contextMapper->findAll($userId);
+		return $this->contextMapper->findAll($userId, $withAllPages);
 	}
 
 	public function findForNavigation(string $userId): array {
@@ -119,7 +125,7 @@ class ContextService {
 	 * @throws InternalError
 	 * @throws NotFoundError
 	 */
-	public function findById(int $id, ?string $userId): Context {
+	public function findById(int $id, ?string $userId, bool $withAllPages = true): Context {
 		if ($userId !== null && trim($userId) === '') {
 			$userId = null;
 		}
@@ -129,10 +135,13 @@ class ContextService {
 			throw new InternalError($error);
 		}
 
-		return $this->contextMapper->findById($id, $userId);
+		return $this->contextMapper->findById($id, $userId, $withAllPages);
 	}
 
 	/**
+	 * Creates an application with its start page and a menu of one item, without a
+	 * title, opening the start page.
+	 *
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes
 	 * @param ?string $slug unique among the owner's applications; application_{id} when null
 	 * @throws Exception|PermissionError|InvalidArgumentException|BadRequestError
@@ -160,6 +169,8 @@ class ContextService {
 				$this->insertNodesFromArray($context, $nodes);
 			}
 			$this->insertPage($context);
+
+			$this->menuItemMapper->insert(MenuItem::forStartPage($context->getId(), (int)array_key_first($context->getPages())));
 		}, $this->dbc);
 		$this->auditLogService->log(Operation::ContextCreated, 'Tables application with ID %s was created for user %s', [
 			'contextId' => $context->getId(),
@@ -183,6 +194,19 @@ class ContextService {
 	 * @throws PermissionError|MultipleObjectsReturnedException|BadRequestError
 	 */
 	public function update(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes): Context {
+		// a refused or failing request changes nothing
+		[$context, $changes] = $this->atomic(fn (): array => $this->updateInTransaction($contextId, $userId, $name, $iconName, $description, $nodes), $this->dbc);
+		$this->auditLogService->log(Operation::ContextUpdated, 'Tables application with ID %s was updated', ['contextId' => $contextId] + $changes);
+		return $context;
+	}
+
+	/**
+	 * @return array{Context, array{addedNodes: list<array{nodeType: int, nodeId: int, permissions: int}>, removedNodes: list<array{nodeType: int, nodeId: int}>, updatedNodes: list<array{nodeType: int, nodeId: int, previousPermissions: int, permissions: int}>}} the saved application and what changed, for the audit log
+	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}>|null $nodes
+	 * @throws Exception|PermissionError|NotFoundError|BadRequestError
+	 */
+	private function updateInTransaction(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes): array {
+		$this->contextMapper->lock($contextId);
 		$context = $this->contextMapper->findById($contextId, $userId);
 
 		if ($name !== null) {
@@ -199,18 +223,174 @@ class ContextService {
 			$this->assertNodeSlugsAfterUpdate($context, $nodes);
 		}
 
-		/** @var array{0: Context, 1: list<array{nodeType: int, nodeId: int}>, 2: list<array{nodeType: int, nodeId: int}>, 3: list<array{nodeType: int, nodeId: int, previousPermissions: int, permissions: int}>} $result */
-		$result = $this->atomic(fn (): array => $this->writeUpdate($context, $userId, $nodes), $this->dbc);
-		[$context, $addedNodes, $removedNodes, $updatedNodes] = $result;
+		$hasUpdatedNodeInformation = false;
+		$addedNodes = [];
+		$removedNodes = [];
+		$updatedNodes = [];
+		if ($nodes !== null) {
+			$currentNodes = $context->getNodes();
+			$currentPages = $context->getPages();
 
-		$this->auditLogService->log(Operation::ContextUpdated, 'Tables application with ID %s was updated', [
-			'contextId' => $contextId,
+			$nodesBeingRemoved = [];
+			$nodesBeingAdded = [];
+			$nodesBeingKept = [];
+			$nodeOrders = [];
+
+			// new node relationships do not have an ID. We can recognize them
+			// through their nodeType and nodeIds. For this we need to transform
+			// the known relationships` keys to a compatible format.
+			$oldNodeResolvableIdMapper = [];
+			foreach ($currentNodes as $i => $oldNode) {
+				$key = sprintf('t%di%d', $oldNode['node_type'], $oldNode['node_id']);
+				$oldNodeResolvableIdMapper[$key] = $i;
+			}
+
+			foreach ($nodes as $index => $node) {
+				$key = sprintf('t%di%d', $node['type'], $node['id']);
+				$nodeOrders[$key] = isset($node['order']) ? (int)$node['order'] : ($index + 1) * 10;
+				if (isset($oldNodeResolvableIdMapper[$key])) {
+					$nodesBeingKept[$key] = $node;
+					// a node that is kept without permissions keeps the ones it has
+					if (isset($node['permissions']) && $node['permissions'] !== $currentNodes[$oldNodeResolvableIdMapper[$key]]['permissions']) {
+						$nodeRel = $this->contextNodeRelMapper->findById($currentNodes[$oldNodeResolvableIdMapper[$key]]['id']);
+						$updatedNodes[] = [
+							'nodeType' => $nodeRel->getNodeType(),
+							'nodeId' => $nodeRel->getNodeId(),
+							'previousPermissions' => $nodeRel->getPermissions(),
+							'permissions' => (int)$node['permissions'],
+						];
+						$nodeRel->setPermissions($node['permissions']);
+						$this->contextNodeRelMapper->update($nodeRel);
+						$currentNodes[$oldNodeResolvableIdMapper[$key]]['permissions'] = $nodeRel->getPermissions();
+						$hasUpdatedNodeInformation = true;
+					}
+					unset($oldNodeResolvableIdMapper[$key]);
+					continue;
+				}
+				$nodesBeingAdded[$key] = $node;
+			}
+
+			foreach (array_diff_key($oldNodeResolvableIdMapper, $nodesBeingAdded, $nodesBeingKept) as $toRemoveId) {
+				$nodesBeingRemoved[$toRemoveId] = $currentNodes[$toRemoveId];
+			}
+			unset($nodesBeingKept);
+
+			$hasUpdatedNodeInformation = $hasUpdatedNodeInformation || !empty($nodesBeingAdded) || !empty($nodesBeingRemoved);
+
+			foreach ($nodesBeingAdded as $node) {
+				if (!$this->permissionsService->canManageNodeById((int)$node['type'], (int)$node['id'], $userId)) {
+					throw new PermissionError(sprintf('Owner cannot manage node %d (type %d)', (int)$node['id'], (int)$node['type']));
+				}
+			}
+
+			// removals go first, so their slugs are free for the nodes that are added
+			foreach ($nodesBeingRemoved as $node) {
+				$removedNodes[] = ['nodeType' => (int)$node['node_type'], 'nodeId' => (int)$node['node_id']];
+				/** @var ContextNodeRelation $removedNode */
+				/** @var PageContent[] $removedContents */
+				[$removedNode, $removedContents] = $this->removeNodeFromContextAndPages($node['id']);
+				foreach ($removedContents as $removedContent) {
+					unset($currentPages[$removedContent->getPageId()]['content'][$removedContent->getId()]);
+				}
+				unset($currentNodes[$removedNode->getId()]);
+			}
+			unset($nodesBeingRemoved);
+
+			// a default slug must not take a slug that a later node of this request asks for
+			$requestedSlugs = self::requestedSlugs($nodesBeingAdded);
+			foreach ($nodesBeingAdded as $key => $node) {
+				$nodeType = (int)($node['type']);
+				$nodeId = (int)($node['id']);
+				$permissions = (int)($node['permissions'] ?? Application::PERMISSION_READ);
+				$addedNodes[] = ['nodeType' => $nodeType, 'nodeId' => $nodeId, 'permissions' => $permissions];
+
+				/** @var ContextNodeRelation $addedNode */
+				/** @var PageContent $updatedContent */
+				[$addedNode, $updatedContent] = $this->addNodeToContextAndStartpage(
+					$contextId,
+					$node['id'],
+					$node['type'],
+					$permissions,
+					$nodeOrders[$key],
+					$userId,
+					$node['slug'] ?? null,
+					$requestedSlugs,
+				);
+				// The same shape as the nodes and contents the mapper loads
+				$currentNodes[$addedNode->getId()] = [
+					'id' => $addedNode->getId(),
+					'node_id' => $addedNode->getNodeId(),
+					'node_type' => $addedNode->getNodeType(),
+					'permissions' => $addedNode->getPermissions(),
+					'slug' => $addedNode->getSlug(),
+				];
+				$currentPages[$updatedContent->getPageId()]['content'][$updatedContent->getId()] = [
+					'order' => $updatedContent->getOrder(),
+					'node_rel_id' => $updatedContent->getNodeRelId(),
+				];
+			}
+			unset($nodesBeingAdded);
+
+			// Update order of nodes
+			$startPageId = null;
+			foreach ($currentPages as $page) {
+				if ($page['page_type'] === Page::TYPE_STARTPAGE) {
+					$startPageId = $page['id'];
+					break;
+				}
+			}
+
+			if ($startPageId !== null && isset($currentPages[$startPageId]['content'])) {
+				$nodeTypeIdToRelId = [];
+				foreach ($currentNodes as $relId => $nodeData) {
+					$key = sprintf('t%di%d', $nodeData['node_type'], $nodeData['node_id']);
+					$nodeTypeIdToRelId[$key] = $relId;
+				}
+
+				$relIdToContentId = [];
+				foreach ($currentPages[$startPageId]['content'] as $contentId => $content) {
+					$relIdToContentId[$content['node_rel_id']] = $contentId;
+				}
+
+				$contentsToUpdate = [];
+				foreach ($nodes as $node) {
+					$key = sprintf('t%di%d', $node['type'], $node['id']);
+					if (isset($nodeTypeIdToRelId[$key])) {
+						$relId = $nodeTypeIdToRelId[$key];
+						if (isset($relIdToContentId[$relId])) {
+							$contentId = $relIdToContentId[$relId];
+							$newOrder = $nodeOrders[$key];
+
+							if ($currentPages[$startPageId]['content'][$contentId]['order'] !== $newOrder) {
+								$contentsToUpdate[] = [
+									'id' => $contentId,
+									'order' => $newOrder
+								];
+								$currentPages[$startPageId]['content'][$contentId]['order'] = $newOrder;
+								$hasUpdatedNodeInformation = true;
+							}
+						}
+					}
+				}
+
+				// a failed write fails the update, so the answer never shows an order that was not saved
+				foreach ($contentsToUpdate as $content) {
+					$this->updatePageContent($startPageId, $content['id'], $content['order']);
+				}
+			}
+		}
+
+		$context = $this->contextMapper->update($context);
+		if (isset($currentNodes, $currentPages) && $hasUpdatedNodeInformation) {
+			$context->setNodes($currentNodes);
+			$context->setPages($currentPages);
+		}
+
+		return [$context, [
 			'addedNodes' => $addedNodes,
 			'removedNodes' => $removedNodes,
 			'updatedNodes' => $updatedNodes,
-		]);
-
-		return $context;
+		]];
 	}
 
 	/**
@@ -254,170 +434,6 @@ class ContextService {
 	}
 
 	/**
-	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}>|null $nodes
-	 * @return array{0: Context, 1: list<array{nodeType: int, nodeId: int}>, 2: list<array{nodeType: int, nodeId: int}>, 3: list<array{nodeType: int, nodeId: int, previousPermissions: int, permissions: int}>}
-	 * @throws Exception
-	 * @throws DoesNotExistException
-	 * @throws PermissionError|MultipleObjectsReturnedException|BadRequestError
-	 */
-	private function writeUpdate(Context $context, string $userId, ?array $nodes): array {
-		$contextId = $context->getId();
-		$hasUpdatedNodeInformation = false;
-		$addedNodes = [];
-		$removedNodes = [];
-		$updatedNodes = [];
-		if ($nodes !== null) {
-			$currentNodes = $context->getNodes();
-			$currentPages = $context->getPages();
-
-			$nodesBeingRemoved = [];
-			$nodesBeingAdded = [];
-			$nodesBeingKept = [];
-
-			// new node relationships do not have an ID. We can recognize them
-			// through their nodeType and nodeIds. For this we need to transform
-			// the known relationships` keys to a compatible format.
-			$oldNodeResolvableIdMapper = [];
-			foreach ($currentNodes as $i => $oldNode) {
-				$key = sprintf('t%di%d', $oldNode['node_type'], $oldNode['node_id']);
-				$oldNodeResolvableIdMapper[$key] = $i;
-			}
-
-			foreach ($nodes as $node) {
-				$key = sprintf('t%di%d', $node['type'], $node['id']);
-				if (isset($oldNodeResolvableIdMapper[$key])) {
-					$nodesBeingKept[$key] = $node;
-					continue;
-				}
-				$nodesBeingAdded[$key] = $node;
-			}
-
-			foreach (array_diff_key($oldNodeResolvableIdMapper, $nodesBeingAdded, $nodesBeingKept) as $toRemoveId) {
-				$nodesBeingRemoved[$toRemoveId] = $currentNodes[$toRemoveId];
-			}
-
-			// removals go first, so their slugs are free for the nodes that are added
-			foreach ($nodesBeingRemoved as $node) {
-				$removedNodes[] = ['nodeType' => (int)$node['node_type'], 'nodeId' => (int)$node['node_id']];
-				/** @var ContextNodeRelation $removedNode */
-				/** @var PageContent[] $removedContents */
-				[$removedNode, $removedContents] = $this->removeNodeFromContextAndPages($node['id']);
-				foreach ($removedContents as $removedContent) {
-					unset($currentPages[$removedContent->getPageId()]['content'][$removedContent->getId()]);
-				}
-				unset($currentNodes[$removedNode->getId()]);
-			}
-			unset($nodesBeingRemoved);
-
-			foreach ($nodesBeingKept as $key => $node) {
-				$currentNode = $currentNodes[$oldNodeResolvableIdMapper[$key]];
-				// a node that is kept without permissions keeps the ones it has
-				if (!isset($node['permissions']) || $node['permissions'] === $currentNode['permissions']) {
-					continue;
-				}
-				$nodeRel = $this->contextNodeRelMapper->findById($currentNode['id']);
-				$updatedNodes[] = [
-					'nodeType' => $nodeRel->getNodeType(),
-					'nodeId' => $nodeRel->getNodeId(),
-					'previousPermissions' => $nodeRel->getPermissions(),
-					'permissions' => (int)$node['permissions'],
-				];
-				$nodeRel->setPermissions($node['permissions']);
-				$this->contextNodeRelMapper->update($nodeRel);
-				$currentNodes[$oldNodeResolvableIdMapper[$key]]['permissions'] = $nodeRel->getPermissions();
-				$hasUpdatedNodeInformation = true;
-			}
-			unset($nodesBeingKept);
-
-			$hasUpdatedNodeInformation = $hasUpdatedNodeInformation || !empty($nodesBeingAdded) || !empty($removedNodes);
-
-			// a default slug must not take a slug that a later node of this request asks for
-			$requestedSlugs = self::requestedSlugs($nodesBeingAdded);
-			foreach ($nodesBeingAdded as $node) {
-				$nodeType = (int)($node['type']);
-				$nodeId = (int)($node['id']);
-				if (!$this->permissionsService->canManageNodeById($nodeType, $nodeId, $userId)) {
-					throw new PermissionError(sprintf('Owner cannot manage node %d (type %d)', $nodeId, $nodeType));
-				}
-				$addedNodes[] = ['nodeType' => $nodeType, 'nodeId' => $nodeId];
-
-				/** @var ContextNodeRelation $addedNode */
-				/** @var PageContent $updatedContent */
-				[$addedNode, $updatedContent] = $this->addNodeToContextAndStartpage(
-					$contextId,
-					$node['id'],
-					$node['type'],
-					$node['permissions'] ?? Application::PERMISSION_READ,
-					$node['order'] ?? 100,
-					$userId,
-					$node['slug'] ?? null,
-					$requestedSlugs,
-				);
-				$currentNodes[$addedNode->getId()] = $addedNode->jsonSerialize();
-				$currentPages[$updatedContent->getPageId()]['content'][$updatedContent->getId()] = $updatedContent->jsonSerialize();
-			}
-			unset($nodesBeingAdded);
-
-			// Update order of nodes
-			$startPageId = null;
-			foreach ($currentPages as $page) {
-				if ($page['page_type'] === Page::TYPE_STARTPAGE) {
-					$startPageId = $page['id'];
-					break;
-				}
-			}
-
-			if ($startPageId !== null && isset($currentPages[$startPageId]['content'])) {
-				$nodeTypeIdToRelId = [];
-				foreach ($currentNodes as $relId => $nodeData) {
-					$key = sprintf('t%di%d', $nodeData['node_type'], $nodeData['node_id']);
-					$nodeTypeIdToRelId[$key] = $relId;
-				}
-
-				$relIdToContentId = [];
-				foreach ($currentPages[$startPageId]['content'] as $contentId => $content) {
-					$relIdToContentId[$content['node_rel_id']] = $contentId;
-				}
-
-				$contentsToUpdate = [];
-				foreach ($nodes as $index => $node) {
-					$key = sprintf('t%di%d', $node['type'], $node['id']);
-					if (isset($nodeTypeIdToRelId[$key])) {
-						$relId = $nodeTypeIdToRelId[$key];
-						if (isset($relIdToContentId[$relId])) {
-							$contentId = $relIdToContentId[$relId];
-							$newOrder = ($index + 1) * 10;
-
-							// Optimistic check: if order is already correct in memory, we might skip?
-							// However, simpler to just add to update list, updateContentOrder should handle exceptions.
-							// But to avoid DB writes if nothing changed:
-							if ($currentPages[$startPageId]['content'][$contentId]['order'] !== $newOrder) {
-								$contentsToUpdate[] = [
-									'id' => $contentId,
-									'order' => $newOrder
-								];
-								$currentPages[$startPageId]['content'][$contentId]['order'] = $newOrder;
-								$hasUpdatedNodeInformation = true;
-							}
-						}
-					}
-				}
-
-				if (!empty($contentsToUpdate)) {
-					$this->updateContentOrder($startPageId, $contentsToUpdate);
-				}
-			}
-		}
-
-		$context = $this->contextMapper->update($context);
-		if (isset($currentNodes, $currentPages) && $hasUpdatedNodeInformation) {
-			$context->setNodes($currentNodes);
-			$context->setPages($currentPages);
-		}
-		return [$context, $addedNodes, $removedNodes, $updatedNodes];
-	}
-
-	/**
 	 * @throws NotFoundError
 	 * @throws Exception
 	 */
@@ -425,13 +441,20 @@ class ContextService {
 		$context = $this->contextMapper->findById($contextId, $userId);
 
 		$this->atomic(function () use ($context): void {
+			// a page added in the meantime waits for this and then finds no application,
+			// and a delete that waited for another one finds it gone
+			if (!$this->contextMapper->lock($context->getId())) {
+				throw new NotFoundError('Application ' . $context->getId() . ' does not exist');
+			}
 			$this->shareService->deleteAllForContext($context);
 			$this->contextNodeRelMapper->deleteAllByContextId($context->getId());
 			$pageIds = $this->pageMapper->getPageIdsForContext($context->getId());
+			$this->widgetService->deleteByPageIds($pageIds);
 			foreach ($pageIds as $pageId) {
 				$this->pageContentMapper->deleteByPageId($pageId);
 				$this->pageMapper->deleteByPageId($pageId);
 			}
+			$this->menuItemMapper->deleteByContextId($context->getId());
 			$this->contextMapper->delete($context);
 		}, $this->dbc);
 		$this->auditLogService->log(Operation::ContextDeleted, 'Tables application with ID %s was deleted', [
@@ -443,9 +466,12 @@ class ContextService {
 
 	public function deleteNodeRel(int $nodeId, int $nodeType): void {
 		try {
-			$nodeRelIds = $this->contextNodeRelMapper->getRelIdsForNode($nodeId, $nodeType);
-			$this->atomic(function () use ($nodeRelIds): void {
+			$this->atomic(function () use ($nodeId, $nodeType): void {
+				$this->lockContexts($this->contextNodeRelMapper->getContextIdsForNode($nodeId, $nodeType));
+				$nodeRelIds = $this->contextNodeRelMapper->getRelIdsForNode($nodeId, $nodeType);
+				$this->widgetService->deleteSourcesByNodeRelIds($nodeRelIds);
 				$this->pageContentMapper->deleteByNodeRelIds($nodeRelIds);
+				$this->menuItemMapper->deleteByNodeRelIds($nodeRelIds);
 				$this->contextNodeRelMapper->deleteByNodeRelIds($nodeRelIds);
 			}, $this->dbc);
 		} catch (Exception $e) {
@@ -514,7 +540,7 @@ class ContextService {
 	 * @throws Exception
 	 */
 	public function addNodeToContextById(int $contextId, int $nodeId, int $nodeType, int $permissions, ?string $userId, ?string $slug = null, array $reservedSlugs = []): ContextNodeRelation {
-		$context = $this->contextMapper->findById($contextId, $userId);
+		$context = $this->contextMapper->findById($contextId, $userId, false);
 		return $this->addNodeToContext($context, $nodeId, $nodeType, $permissions, $slug, $reservedSlugs);
 	}
 
@@ -552,9 +578,34 @@ class ContextService {
 	 * @throws Exception
 	 */
 	public function removeNodeFromContextAndPages(int $nodeRelationId): array {
-		$nodeRelation = $this->removeNodeFromContextById($nodeRelationId);
-		$contents = $this->removeNodeRelFromAllPages($nodeRelation);
-		return [$nodeRelation, $contents];
+		return $this->atomic(function () use ($nodeRelationId): array {
+			// the order of deleteNodeRel(): application, widget sources, page contents, menu items, relation
+			$nodeRelation = $this->contextNodeRelMapper->findById($nodeRelationId);
+			$this->lockContexts([$nodeRelation->getContextId()]);
+			$this->widgetService->deleteSourcesByNodeRelIds([$nodeRelationId]);
+			$contents = $this->pageContentMapper->findByNodeRelation($nodeRelationId);
+			$this->pageContentMapper->deleteByNodeRelIds([$nodeRelationId]);
+			$this->menuItemMapper->deleteByNodeRelIds([$nodeRelationId]);
+			$nodeRelation = $this->removeNodeFromContext($nodeRelation);
+			return [$nodeRelation, $contents];
+		}, $this->dbc);
+	}
+
+	/**
+	 * Locks application rows until the transaction ends, in ascending id order. A write
+	 * that removes tables or views from applications takes them before it touches widgets,
+	 * contents or relations, the order of a page save and of an application delete, so
+	 * neither waits for the other while holding what the other needs.
+	 *
+	 * @param list<int> $contextIds
+	 * @throws Exception
+	 */
+	private function lockContexts(array $contextIds): void {
+		$contextIds = array_values(array_unique($contextIds));
+		sort($contextIds);
+		foreach ($contextIds as $contextId) {
+			$this->contextMapper->lock($contextId);
+		}
 	}
 
 	/**
@@ -590,7 +641,7 @@ class ContextService {
 	public function addNodeRelToPage(ContextNodeRelation $nodeRel, ?int $order = null, ?int $pageId = null): PageContent {
 		if ($pageId === null) {
 			// when no page is given, find the startpage to add it to
-			$context = $this->contextMapper->findById($nodeRel->getContextId());
+			$context = $this->contextMapper->findById($nodeRel->getContextId(), null, false);
 			$pages = $context->getPages();
 			foreach ($pages as $page) {
 				if ($page['page_type'] === 'startpage') {
@@ -611,22 +662,6 @@ class ContextService {
 			$pageContent = $this->pageContentMapper->insert($pageContent);
 		}
 		return $pageContent;
-	}
-
-	public function removeNodeRelFromAllPages(ContextNodeRelation $nodeRelation): array {
-		$contents = $this->pageContentMapper->findByNodeRelation($nodeRelation->getId());
-		/** @var PageContent $content */
-		foreach ($contents as $content) {
-			try {
-				$this->pageContentMapper->delete($content);
-			} catch (Exception $e) {
-				$this->logger->warning('Failed to delete Contexts page content with ID {pcId}', [
-					'pcId' => $content->getId(),
-					'exception' => $e,
-				]);
-			}
-		}
-		return $contents;
 	}
 
 	public function updateContentOrder(int $pageId, array $contents): array {
@@ -831,6 +866,8 @@ class ContextService {
 			}
 		}
 
+		$this->insertStartPageWidgets($page->getId());
+
 		$context->setPages([$addedPage['id'] => $addedPage]);
 	}
 
@@ -859,7 +896,7 @@ class ContextService {
 					'ntype' => $node['type'],
 					'nid' => $node['id'],
 					'permissions' => $node['permissions'] ?? '',
-					'cid' => $context['id'],
+					'cid' => $context->getId(),
 					'exception' => $e,
 				]);
 			}
@@ -918,15 +955,16 @@ class ContextService {
 			return null;
 		}
 
-		return $this->atomic(fn (): Context => $this->insertImportedContext($table, $context), $this->dbc);
+		return $this->atomic(fn (): Context => $this->insertImportedContext($table, $context, $tableOldId), $this->dbc);
 	}
 
 	/**
-	 * Inserts an exported application with its node relations, pages and page contents.
+	 * Inserts an exported application with its node relations, pages and page contents,
+	 * and a menu that opens its start page.
 	 *
 	 * @throws Exception
 	 */
-	private function insertImportedContext(Table $table, array $context): Context {
+	private function insertImportedContext(Table $table, array $context, int $tableOldId): Context {
 		$newContext = new Context();
 		$newContext->setName($context['name'] ?? '');
 		$newContext->setIcon($context['iconName'] ?? '');
@@ -940,6 +978,8 @@ class ContextService {
 
 		// insert nodes
 		$nodeRelMap = [];
+		// the relations of the table being imported, the only node a widget source can keep
+		$sourceRelMap = [];
 		if (!empty($context['nodes'])) {
 			$takenNodeSlugs = [];
 			$requestedSlugs = self::requestedSlugs($context['nodes']);
@@ -956,7 +996,15 @@ class ContextService {
 				$contextNodeRel->setPermissions($nodeArr['permissions'] ?? 0);
 				$contextNodeRel->setSlug($slug);
 				$contextNodeRel = $this->contextNodeRelMapper->insert($contextNodeRel);
-				$nodeRelMap[$nodeArr['id'] ?? null] = $contextNodeRel;
+				$oldRelId = self::importedKey($nodeArr['id'] ?? null);
+				if ($oldRelId === null) {
+					continue;
+				}
+				$nodeRelMap[$oldRelId] = $contextNodeRel;
+				$oldNodeId = $nodeArr['node_id'] ?? $nodeArr['nodeId'] ?? null;
+				if (is_numeric($nodeType) && (int)$nodeType === Application::NODE_TYPE_TABLE && is_numeric($oldNodeId) && (int)$oldNodeId === $tableOldId) {
+					$sourceRelMap[$oldRelId] = $contextNodeRel;
+				}
 			}
 		}
 
@@ -964,7 +1012,7 @@ class ContextService {
 		$pageMap = [];
 		$pages = $this->importablePages(is_array($context['pages'] ?? null) ? $context['pages'] : []);
 		$slugs = $this->importedPageSlugs($pages);
-		$hasStartPage = false;
+		$startPageId = null;
 		foreach ($pages as $pageKey => $pageArr) {
 			$page = new Page();
 			$page->setContextId($newContext->getId());
@@ -978,54 +1026,55 @@ class ContextService {
 				$page->setSlug($slugs[$pageKey]);
 				$page = $this->pageMapper->insert($page);
 			}
-			$hasStartPage = $hasStartPage || $page->getPageType() === Page::TYPE_STARTPAGE;
+			if ($startPageId === null && $page->getPageType() === Page::TYPE_STARTPAGE) {
+				$startPageId = $page->getId();
+			}
 			if ($page->getPageType() === Page::TYPE_GRID && trim((string)$page->getTitle()) === '') {
 				// a grid page is named by its title, so it never stays without one
 				$page->resetUpdatedFields();
 				$page->setTitle((string)$page->getSlug());
-				$page = $this->pageMapper->update($page);
+				$this->pageMapper->update($page);
 			}
-			$pageMap[$pageArr['id'] ?? null] = $page;
+			$exportedPageId = self::importedKey($pageArr['id'] ?? null);
+			if ($exportedPageId !== null) {
+				$pageMap[$exportedPageId] = $page;
+			}
 
 			// insert page conten
 			if (!empty($pageArr['content'])) {
 				foreach ($pageArr['content'] as $contentArr) {
+					$oldNodeRelId = self::importedKey($contentArr['node_rel_id'] ?? $contentArr['nodeRelId'] ?? null);
+					$newNodeRel = $oldNodeRelId !== null ? ($nodeRelMap[$oldNodeRelId] ?? null) : null;
+					if ($newNodeRel === null) {
+						continue;
+					}
 					$pageContent = new PageContent();
 					$pageContent->setPageId($page->getId());
-					$oldNodeRelId = $contentArr['node_rel_id'] ?? $contentArr['nodeRelId'] ?? null;
-					$newNodeRel = $nodeRelMap[$oldNodeRelId] ?? null;
-					$pageContent->setNodeRelId($newNodeRel ? $newNodeRel->getId() : null);
+					$pageContent->setNodeRelId($newNodeRel->getId());
 					$pageContent->setOrder($contentArr['order'] ?? 100);
 					$this->pageContentMapper->insert($pageContent);
 				}
 			}
+
+			// A start page exported before pages held widgets starts filled, like a new one
+			if ($page->getPageType() === Page::TYPE_STARTPAGE && !array_key_exists('widgets', $pageArr)) {
+				$this->insertStartPageWidgets($page->getId());
+			}
+
+			$widgets = is_array($pageArr['widgets'] ?? null) ? array_values($pageArr['widgets']) : [];
+			if (count($widgets) > GridWidgetTypes::MAX_WIDGETS_PER_PAGE) {
+				$this->logger->warning('Skipping ' . (count($widgets) - GridWidgetTypes::MAX_WIDGETS_PER_PAGE) . ' imported widgets: a page holds at most ' . GridWidgetTypes::MAX_WIDGETS_PER_PAGE . '.');
+			}
+			$this->importWidgets($page->getId(), array_slice($widgets, 0, GridWidgetTypes::MAX_WIDGETS_PER_PAGE), $sourceRelMap);
 		}
 
-		if (!$hasStartPage) {
+		if ($startPageId === null) {
 			$this->logger->warning('An imported application had no start page; it gets a new one.');
-			$this->insertImportedStartPage($newContext->getId(), in_array(Page::START_PAGE_SLUG, $slugs, true), array_values($nodeRelMap));
+			$startPageId = $this->insertImportedStartPage($newContext->getId(), in_array(Page::START_PAGE_SLUG, $slugs, true), array_values($nodeRelMap));
 		}
+		$this->menuItemMapper->insert(MenuItem::forStartPage($newContext->getId(), $startPageId));
 
 		return $newContext;
-	}
-
-	/**
-	 * An exported text, trimmed, or null when it is empty, not a text or too long.
-	 */
-	private function importedText(mixed $text, int $maxLength, string $what): ?string {
-		try {
-			return TextHelper::optional($text, $maxLength);
-		} catch (\InvalidArgumentException $e) {
-			$this->logger->warning('Dropping an imported ' . $what . ': it is ' . $e->getMessage() . '.');
-			return null;
-		}
-	}
-
-	/**
-	 * An exported icon name, or null when this instance has no such icon.
-	 */
-	private function importedIcon(mixed $icon): ?string {
-		return is_string($icon) && IconHelper::isValid($icon) ? $icon : null;
 	}
 
 	/**
@@ -1033,9 +1082,10 @@ class ContextService {
 	 * tables and views. It is named `dashboard` unless an imported page took that name.
 	 *
 	 * @param list<ContextNodeRelation> $nodeRelations
+	 * @return int the id of the start page
 	 * @throws Exception
 	 */
-	private function insertImportedStartPage(int $contextId, bool $startPageNameTaken, array $nodeRelations): void {
+	private function insertImportedStartPage(int $contextId, bool $startPageNameTaken, array $nodeRelations): int {
 		$page = new Page();
 		$page->setContextId($contextId);
 		$page->setPageType(Page::TYPE_STARTPAGE);
@@ -1052,6 +1102,18 @@ class ContextService {
 			$pageContent->setOrder(10 * ($i + 1));
 			$this->pageContentMapper->insert($pageContent);
 		}
+		$this->insertStartPageWidgets($page->getId());
+		return $page->getId();
+	}
+
+	/**
+	 * Fills a new start page with a widget that lists the tables and views of its application.
+	 *
+	 * @throws Exception
+	 * @throws \JsonException
+	 */
+	private function insertStartPageWidgets(int $pageId): void {
+		$this->widgetService->insertAll($pageId, $this->gridWidgetTypes->startPageWidgets());
 	}
 
 	/**
@@ -1082,6 +1144,129 @@ class ContextService {
 			}
 		}
 		return $names;
+	}
+
+	/**
+	 * The pages of an application, each with its widgets.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 * @throws Exception
+	 */
+	public function getPagesWithWidgets(Context $context): array {
+		$pages = $context->getPages() ?? [];
+		$widgets = $this->widgetService->findByPageIds(array_keys($pages));
+		foreach ($pages as $pageId => $page) {
+			$pages[$pageId]['widgets'] = $widgets[$pageId] ?? [];
+		}
+		return $pages;
+	}
+
+	/**
+	 * Gives every page of the applications its widgets, with one query for all of them.
+	 *
+	 * @param Context[] $contexts
+	 * @throws Exception
+	 */
+	public function addWidgetsToPages(array $contexts): void {
+		$pageIds = [];
+		foreach ($contexts as $context) {
+			array_push($pageIds, ...array_keys($context->getPages() ?? []));
+		}
+		$widgets = $this->widgetService->findByPageIds($pageIds);
+		foreach ($contexts as $context) {
+			$pages = $context->getPages() ?? [];
+			foreach ($pages as $pageId => $page) {
+				$pages[$pageId]['widgets'] = $widgets[$pageId] ?? [];
+			}
+			$context->setPages($pages);
+		}
+	}
+
+	/**
+	 * Imports the widgets of a page the way the API would save them: a widget that does
+	 * not pass is skipped with the reason, and a data widget keeps its source only when
+	 * that table or view came along. A widget in a tab goes into the imported tabs widget
+	 * it was in, and onto the page when that tabs widget or tab did not come along.
+	 *
+	 * @param list<mixed> $widgets
+	 * @param array<array-key, ContextNodeRelation> $nodeRelMap new node relations by exported id
+	 * @throws Exception
+	 * @throws \JsonException
+	 */
+	private function importWidgets(int $pageId, array $widgets, array $nodeRelMap): void {
+		$inputs = [];
+		foreach ($widgets as $index => $widgetArr) {
+			// an unknown icon, or a source on a type that shows none, is dropped, not the widget
+			if (is_array($widgetArr) && isset($widgetArr['icon']) && (!is_string($widgetArr['icon']) || !IconHelper::isValid($widgetArr['icon']))) {
+				$widgetArr['icon'] = null;
+			}
+			if (is_array($widgetArr) && is_string($widgetArr['type'] ?? null) && !($this->gridWidgetTypes->all()[$widgetArr['type']]['hasSource'] ?? true)) {
+				$widgetArr['source'] = null;
+			}
+			if (is_array($widgetArr)) {
+				// an export names the tabs widget by its id
+				unset($widgetArr['parentIndex']);
+			}
+			try {
+				$input = $this->gridWidgetTypes->readWidget($index, $widgetArr);
+			} catch (BadRequestError $e) {
+				$this->logger->warning('Skipping an imported widget: ' . $e->getMessage());
+				continue;
+			}
+			$newNodeRel = $input->nodeRelId !== null ? ($nodeRelMap[$input->nodeRelId] ?? null) : null;
+			$inputs[] = $input->withNodeRelId($newNodeRel?->getId());
+		}
+
+		// a widget whose tabs widget or tab did not come along keeps its content on the page
+		$exportedIds = array_filter(array_map(static fn (WidgetInput $input): ?int => $input->id, $inputs), static fn (?int $id): bool => $id !== null);
+		foreach ($inputs as $position => $input) {
+			if ($input->parentId !== null && !in_array($input->parentId, $exportedIds, true)) {
+				$this->logger->warning('Putting imported widget ' . $position . ' on the page: its tabs widget did not come along.');
+				$inputs[$position] = $input->withParent(null, null);
+			}
+		}
+		$inputs = GridWidgetTypes::resolveParents($inputs);
+		// tabs widgets first: one that moves to the page can still hold the widgets of its tabs
+		foreach ([true, false] as $tabsWidgets) {
+			foreach ($inputs as $position => $input) {
+				if (($input->type === GridWidgetTypes::TYPE_TABS) !== $tabsWidgets) {
+					continue;
+				}
+				try {
+					GridWidgetTypes::validateParent($position, $inputs);
+				} catch (BadRequestError $e) {
+					$this->logger->warning('Putting imported widget ' . $position . ' on the page: ' . $e->getMessage());
+					$inputs[$position] = $input->withParent(null, null);
+				}
+			}
+		}
+		$this->widgetService->insertAll($pageId, array_map(static fn (WidgetInput $input): WidgetInput => $input->withId(null), $inputs));
+	}
+
+	/**
+	 * An exported id usable as an array key, or null for a value of another type.
+	 */
+	private static function importedKey(mixed $id): int|string|null {
+		return is_int($id) || is_string($id) ? $id : null;
+	}
+
+	/**
+	 * An exported text, trimmed, or null when it is empty, not a text or too long.
+	 */
+	private function importedText(mixed $text, int $maxLength, string $what): ?string {
+		try {
+			return TextHelper::optional($text, $maxLength);
+		} catch (\InvalidArgumentException $e) {
+			$this->logger->warning('Dropping an imported ' . $what . ': it is ' . $e->getMessage() . '.');
+			return null;
+		}
+	}
+
+	/**
+	 * An exported icon name, or null when this instance has no such icon.
+	 */
+	private function importedIcon(mixed $icon): ?string {
+		return is_string($icon) && IconHelper::isValid($icon) ? $icon : null;
 	}
 
 	/**
@@ -1133,7 +1318,7 @@ class ContextService {
 			$context->getIcon(),
 			$context->getDescription(),
 			array_values($nodes),
-			$context->getPages(),
+			$this->getPagesWithWidgets($context),
 			array_values($tables),
 			$context->getSlug(),
 		);

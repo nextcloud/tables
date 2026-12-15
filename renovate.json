@@ -8,7 +8,7 @@
   "minimumReleaseAge": "7 days",
   "rebaseWhen": "conflicted",
   "ignoreUnstable": true,
-  "baseBranches": ["main", "stable1.0"],
+  "baseBranches": ["main", "stable1.0", "stable2"],
   "useBaseBranchConfig": "merge",
   "enabledManagers": ["npm", "composer", "github-actions"],
   "ignoreDeps": ["node", "npm"],
@@ -46,6 +46,11 @@
     {
       "groupName": "tiptap",
       "matchPackagePrefixes": ["@tiptap/", "prosemirror-"]
+    },
+    {
+      "description": "nextcloud/rector pins a minimum rector/rector, so bump them together",
+      "groupName": "rector",
+      "matchPackageNames": ["rector/rector", "nextcloud/rector"]
     },
     {
       "matchBaseBranches": ["/^stable1.0$/"],

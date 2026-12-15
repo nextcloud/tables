@@ -12,11 +12,11 @@ namespace OCA\Tables\Db;
 use OCP\AppFramework\Db\Entity;
 
 /**
- * A widget on a grid page: its type, optional title, icon and description, its place
+ * A widget on a page: its type, optional title, icon and description, its place
  * on the grid, its settings, stored as one JSON object, and for a data widget the node
  * relation of the table or view it shows.
  *
- * @psalm-type TablesWidgetSettingValue = string|int|float|bool|null
+ * @psalm-type TablesWidgetSettingValue = string|list<array{key: string, title: string}>
  *
  * @method getPageId(): int
  * @method setPageId(int $value): void
@@ -40,8 +40,15 @@ use OCP\AppFramework\Db\Entity;
  * @method setSettings(?string $value): void
  * @method getNodeRelId(): ?int
  * @method setNodeRelId(?int $value): void
+ * @method getParentId(): ?int
+ * @method setParentId(?int $value): void
+ * @method getParentTab(): ?string
+ * @method setParentTab(?string $value): void
  */
 class Widget extends Entity {
+	/** Non-ASCII text and slashes are stored as written, so limits count the text itself. */
+	public const SETTINGS_JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
+
 	protected ?int $pageId = null;
 	protected ?string $type = null;
 	protected ?string $title = null;
@@ -53,6 +60,8 @@ class Widget extends Entity {
 	protected ?int $gridHeight = null;
 	protected ?string $settings = null;
 	protected ?int $nodeRelId = null;
+	protected ?int $parentId = null;
+	protected ?string $parentTab = null;
 
 	public function __construct() {
 		$this->addType('id', 'integer');
@@ -62,6 +71,7 @@ class Widget extends Entity {
 		$this->addType('gridWidth', 'integer');
 		$this->addType('gridHeight', 'integer');
 		$this->addType('nodeRelId', 'integer');
+		$this->addType('parentId', 'integer');
 	}
 
 	/**
@@ -84,16 +94,18 @@ class Widget extends Entity {
 	 * @throws \JsonException
 	 */
 	public function setSettingsArray(array $settings): void {
-		$this->setSettings(json_encode((object)$settings, JSON_THROW_ON_ERROR));
+		$this->setSettings(json_encode((object)$settings, self::SETTINGS_JSON_FLAGS | JSON_THROW_ON_ERROR));
 	}
 
 	/**
-	 * The settings as an object, so they serialise as a JSON object also when empty,
-	 * ordered by name: a JSON column does not keep the stored order on every database.
+	 * The settings for a response, ordered by name: an array, which OCS also renders as
+	 * XML, or an empty object when there are none, so JSON shows `{}` and not `[]`.
+	 *
+	 * @return array<string, TablesWidgetSettingValue>|\stdClass
 	 */
-	public function getSettingsObject(): \stdClass {
+	public function getSettingsForResponse(): array|\stdClass {
 		$settings = $this->getSettingsArray();
 		ksort($settings);
-		return (object)$settings;
+		return $settings === [] ? new \stdClass() : $settings;
 	}
 }
