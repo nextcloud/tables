@@ -17,6 +17,7 @@ use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Service\ValueObject\Emoji;
 use OCA\Tables\Service\ValueObject\Title;
 use OCA\Tables\Service\ValueObject\ViewColumnInformation;
+use OCP\L10N\IFactory;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 
@@ -111,7 +112,8 @@ class ViewUpdateInput {
 
 		$filterSet = isset($data['filter']) ? FilterSet::createFromInputArray($data['filter'], $columnsMap) : null;
 		if ($filterSet !== null && !ColumnsHelper::areFilterValuesValid($filterSet->jsonSerialize())) {
-			throw new \InvalidArgumentException('Invalid filter value for the selected column or operator.');
+			$l = Server::get(IFactory::class)->get(Application::APP_ID);
+			throw new \InvalidArgumentException($l->t('Invalid filter value for the selected column or operator.'));
 		}
 
 		return new self(
