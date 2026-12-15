@@ -24,9 +24,8 @@ use Override;
  * after Version3000Date20261215000000 filled them in. An application's slug is
  * unique for its owner, a node's slug within its application.
  *
- * Development builds ran this step as Version2500Date20261026000001; it changes
- * the columns and adds the indexes only when they are not there yet, so it does
- * nothing there.
+ * Changes the columns and adds the indexes only when they are not there yet,
+ * so running it again changes nothing.
  */
 #[ModifyColumn(table: 'tables_contexts_context', name: 'slug', type: ColumnType::STRING, description: 'set to NOT NULL')]
 #[ModifyColumn(table: 'tables_contexts_rel_context_node', name: 'slug', type: ColumnType::STRING, description: 'set to NOT NULL')]
