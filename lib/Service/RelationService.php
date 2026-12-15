@@ -169,7 +169,8 @@ class RelationService {
 			$targetColumn = $this->columnMapper->find($settings[Column::RELATION_LABEL_COLUMN]);
 			if ($isView) {
 				$view = $this->viewMapper->find($targetId);
-				if (!in_array($targetColumn->getId(), $view->getColumnIds(), true)) {
+				(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+				if ($targetColumn->getTableId() !== $view->getTableId() || !in_array($targetColumn->getId(), $view->getColumnIds(), true)) {
 					$this->cacheRelationData[$cacheKey] = [];
 					return [];
 				}
@@ -183,6 +184,10 @@ class RelationService {
 					$this->userId
 				);
 			} else {
+				if ($targetColumn->getTableId() !== (int)$targetId) {
+					$this->cacheRelationData[$cacheKey] = [];
+					return [];
+				}
 				$rows = $this->row2Mapper->findAll(
 					[$targetColumn->getId()],
 					$targetId,
@@ -193,7 +198,7 @@ class RelationService {
 					$this->userId
 				);
 			}
-		} catch (DoesNotExistException) {
+		} catch (DoesNotExistException|PermissionError) {
 			$this->cacheRelationData[$cacheKey] = [];
 			return [];
 		}

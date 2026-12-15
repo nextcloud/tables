@@ -81,6 +81,10 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: TypeScript check
+        if: always() && steps.versions.outcome == 'success'
+        run: npm run typescript:check
+
   summary:
     permissions:
       contents: none

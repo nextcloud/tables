@@ -198,6 +198,9 @@ export const useDataStore = defineStore('data', {
 			if (stateId) {
 				this.columns[stateId].push(parseCol(res.data))
 				this.loading[stateId] = false
+				if (res.data.subtype === 'template') {
+					await this.loadRowsFromBE({ viewId: isView ? elementId : null, tableId: isView ? null : elementId })
+				}
 			}
 			return true
 		},
@@ -215,10 +218,31 @@ export const useDataStore = defineStore('data', {
 			}
 
 			const stateId = genStateKey(isView, elementId)
-			if (stateId && this.columns[stateId]) {
-				const col = parseCol(res.data)
-				this.columns[stateId] = this.columns[stateId].map(c => c.id === col.id ? col : c)
+			const tableId = res.data.tableId ?? (isView ? useTablesStore().getView(Number(elementId))?.tableId : elementId)
+			const refresh = []
+			// A column belongs to the table, not just the view that edited it.
+			// Keep each loaded projection independent, including its view settings.
+			for (const [key, columns] of Object.entries(this.columns)) {
+				if (key.startsWith('public-')) continue
+				const viewId = key.startsWith('view-') ? Number(key.slice(5)) : null
+				const sameTable = key === stateId || (tableId != null && (
+					(!viewId && key === String(tableId))
+					|| (viewId && String(useTablesStore().getView(viewId)?.tableId) === String(tableId))
+					|| columns.some(column => String(column.tableId) === String(tableId))
+				))
+				if (!sameTable) continue
+
+				this.columns[key] = columns.map(column => String(column.id) === String(id)
+					? parseCol({ ...res.data, viewColumnInformation: column.viewColumnInformation })
+					: column)
+				if (key === stateId || Object.hasOwn(this.rows, key)) {
+					refresh.push(this.loadRowsFromBE({ viewId, tableId: viewId ? null : Number(key) }))
+				}
 			}
+			if (!this.columns[stateId]) {
+				refresh.push(this.loadRowsFromBE({ viewId: isView ? elementId : null, tableId: isView ? null : elementId }))
+			}
+			await Promise.all(refresh)
 
 			return true
 		},
@@ -308,6 +332,7 @@ export const useDataStore = defineStore('data', {
 					res = await axios.get(generateUrl('/apps/tables/row/table/' + tableId))
 				}
 			} catch (e) {
+				this.loading[stateId] = false
 				displayError(e, t('tables', 'Could not load rows.'))
 				return false
 			}

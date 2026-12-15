@@ -130,6 +130,7 @@ class RowService extends SuperService {
 		try {
 			if ($this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)) {
 				$view = $this->viewMapper->find($viewId);
+				$this->assertTemplateView($view);
 
 				$rows = $this->row2Mapper->findAll(
 					$view->getColumnIds(),
@@ -235,6 +236,7 @@ class RowService extends SuperService {
 				throw new PermissionError('create row at the view id = ' . $viewId . ' is not allowed.');
 			}
 
+			$this->assertTemplateView($view);
 			$columns = $this->columnMapper->findAll($view->getColumnIds());
 		}
 		if ($tableId) {
@@ -260,17 +262,32 @@ class RowService extends SuperService {
 			throw new InternalError('Cannot create row without table or view in context');
 		}
 
+		if ($view !== null && $tableId !== null && $tableId !== $view->getTableId()) {
+			throw new PermissionError('View does not belong to the requested table.');
+		}
 		$tableId ??= $view->getTableId();
 
-		$data = $data instanceof RowDataInput ? $data : RowDataInput::fromArray($data);
-		$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId);
-		$data = $this->enhanceWithViewDefaults($view, $data);
-
-		$row2 = new Row2();
-		$row2->setTableId($tableId);
-		$row2->setData($data);
 		try {
-			$insertedRow = $this->row2Mapper->insert($row2, $this->userId);
+			$insertedRow = $this->withTemplateWriteTransaction($tableId, function () use ($data, $tableId, $viewId, &$view, &$columns): Row2 {
+				if ($viewId) {
+					$view = $this->viewMapper->find($viewId);
+					if ($view->getTableId() !== $tableId || !$this->permissionsService->canCreateRows($view, 'view', $this->userId)) {
+						throw new PermissionError('Create row in view is not allowed.');
+					}
+					$this->assertTemplateView($view);
+					$columns = $this->columnMapper->findAll($view->getColumnIds());
+				} else {
+					$columns = $this->columnMapper->findAllByTable($tableId);
+				}
+				$data = $data instanceof RowDataInput ? $data : RowDataInput::fromArray($data);
+				$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId);
+				$data = $this->enhanceWithViewDefaults($view, $data);
+				$row2 = new Row2();
+				$row2->setTableId($tableId);
+				$row2->setData($data);
+				$this->calculateTemplateColumns($row2);
+				return $this->row2Mapper->insert($row2, $this->userId);
+			});
 			$this->attachAliasPayload($insertedRow, $columns);
 
 			$this->eventDispatcher->dispatchTyped(new RowAddedEvent($insertedRow));
@@ -295,6 +312,16 @@ class RowService extends SuperService {
 			if (isset($insertedRow)) {
 				$this->rowVisibility->forget($insertedRow->getId());
 			}
+		}
+	}
+
+	/** Recalculate from the complete table row, not just the edited view. */
+	private function calculateTemplateColumns(Row2 $row): void {
+		$columns = $this->columnMapper->findAllByTable($row->getTableId());
+		try {
+			(new TemplateCalculationService())->calculateRow($row, $columns);
+		} catch (\OCA\Tables\Errors\TemplateCalculationError $e) {
+			throw new InternalError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
 		}
 	}
 
@@ -396,6 +423,10 @@ class RowService extends SuperService {
 			}
 
 			$column = $this->getColumnFromColumnsArray($columnId, $columns);
+
+			if ($column && $column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+				continue; // Calculated values are never accepted from the client.
+			}
 
 			if ($column) {
 				$this->validateColumnValueLimits($column, $entry['value']);
@@ -614,6 +645,7 @@ class RowService extends SuperService {
 			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
 
+		$view = null;
 		if ($viewId) {
 			// security
 			if (!$this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)) {
@@ -637,6 +669,7 @@ class RowService extends SuperService {
 				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 
+			$this->assertTemplateView($view);
 			// is row in view?
 			if (!$this->row2Mapper->isRowInViewPresent($id, $view, $userId)) {
 				$e = new \Exception('Update row is not allowed.');
@@ -678,21 +711,41 @@ class RowService extends SuperService {
 			}
 		}
 
-		$previousData = $item->getData();
-		$data = RowDataInput::fromArray($data);
-		$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
-
-		foreach ($data as $entry) {
-			// Check whether the column of which the value should change is part of the table / view
-			$column = $this->getColumnFromColumnsArray($entry['columnId'], $columns);
-			if ($column) {
-				$item->insertOrUpdateCell($entry);
+		[$updatedRow, $previousData] = $this->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $data, &$columns, $viewId, &$view, $userId): array {
+			unset($this->tmpRows[$id]);
+			$item = $this->getRowById($id);
+			if ($viewId) {
+				$view = $this->viewMapper->find($viewId);
+				if ($view->getTableId() !== $item->getTableId()
+					|| !$this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)
+					|| !$this->permissionsService->canUpdateRowsByViewId($viewId, $userId)) {
+					throw new PermissionError('Update row in view is not allowed.');
+				}
+				$this->assertTemplateView($view);
+				if (!$this->row2Mapper->isRowInViewPresent($id, $view, $userId)) {
+					throw new PermissionError('Row is no longer visible in the view.');
+				}
+				$columns = $this->columnMapper->findAll($view->getColumnIds());
 			} else {
-				$this->logger->warning('Column to update row not found, will continue and ignore this.');
+				$columns = $this->columnMapper->findAllByTable($item->getTableId());
 			}
-		}
+			$previousData = $item->getData();
+			$data = RowDataInput::fromArray($data);
+			$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
 
-		$updatedRow = $this->row2Mapper->update($item, $this->userId);
+			foreach ($data as $entry) {
+				// Check whether the column of which the value should change is part of the table / view
+				$column = $this->getColumnFromColumnsArray($entry['columnId'], $columns);
+				if ($column) {
+					$item->insertOrUpdateCell($entry);
+				} else {
+					$this->logger->warning('Column to update row not found, will continue and ignore this.');
+				}
+			}
+
+			$this->calculateTemplateColumns($item);
+			return [$this->row2Mapper->update($item, $this->userId), $previousData];
+		});
 		$this->attachAliasPayload($updatedRow, $columns);
 
 		try {
@@ -767,6 +820,7 @@ class RowService extends SuperService {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
+			$this->assertTemplateView($view);
 			if (!$this->row2Mapper->isRowInViewPresent($id, $view, $userId)) {
 				$e = new \Exception('Update row is not allowed.');
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
@@ -838,9 +892,11 @@ class RowService extends SuperService {
 			throw new PermissionError('delete all rows for table id = ' . $tableId . ' is not allowed.');
 		}
 
-		$columns = $this->columnMapper->findAllByTable($tableId);
-
-		$this->row2Mapper->deleteAllForTable($tableId, $columns);
+		$this->withTemplateWriteTransaction($tableId, function () use ($tableId): void {
+			$columns = $this->columnMapper->findAllByTable($tableId);
+			$this->row2Mapper->deleteAllForTable($tableId, $columns);
+		});
+		$this->tmpRows = [];
 	}
 
 	/**
@@ -902,6 +958,7 @@ class RowService extends SuperService {
 	public function getViewRowsCount(View $view, string $userId): int {
 		if ($this->permissionsService->canReadRowsByElementId($view->getId(), 'view', $userId)) {
 			try {
+				$this->assertTemplateView($view);
 				return $this->row2Mapper->countRowsForView($view, $userId);
 			} catch (Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
@@ -928,7 +985,38 @@ class RowService extends SuperService {
 		}
 
 		$view = $this->viewMapper->find($viewId);
+		$this->assertTemplateView($view);
 		return $this->row2Mapper->isRowInViewPresent($rowId, $view, $userId);
+	}
+
+	/** Validate dependencies before exposing a view or running its query. */
+	public function assertTemplateView(View $view): void {
+		try {
+			(new TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
+		} catch (\OCA\Tables\Errors\TemplatePermissionError $e) {
+			throw new PermissionError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+		}
+	}
+
+	/**
+	 * Internal coordination primitive for authorized schema and row operations.
+	 *
+	 * @template T
+	 * @param callable(): T $operation
+	 * @return T
+	 */
+	public function withTemplateWriteTransaction(int $tableId, callable $operation): mixed {
+		return $this->row2Mapper->withTemplateWriteTransaction($tableId, $operation);
+	}
+
+	/** Internal schema operation; caller owns authorization and transaction. */
+	public function recalculateTemplateColumn(Column $column, string $userId): void {
+		try {
+			$this->row2Mapper->recalculateTemplateColumn($column, $this->columnMapper->findAllByTable($column->getTableId()), $userId);
+		} catch (\OCA\Tables\Errors\TemplateCalculationError $e) {
+			throw new InternalError($e->localize(\OCP\Server::get(\OCP\IL10N::class)), 0, $e);
+		}
+		$this->tmpRows = [];
 	}
 
 	private function filterRowResult(?View $view, Row2 $row): Row2 {
@@ -936,6 +1024,7 @@ class RowService extends SuperService {
 			return $row;
 		}
 
+		$this->assertTemplateView($view);
 		$columnIds = $view->getColumnIds();
 		$row->filterDataByColumns($columnIds);
 		$row->filterDataByAliasByColumns($columnIds);

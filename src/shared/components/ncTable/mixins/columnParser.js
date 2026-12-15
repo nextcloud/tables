@@ -13,6 +13,7 @@ import SelectionCheckColumn from './columnsTypes/selectionCheck.js'
 import SelectionColumn from './columnsTypes/selection.js'
 import SelectionMutliColumn from './columnsTypes/selectionMulti.js'
 import TextLineColumn from './columnsTypes/textLine.js'
+import TextTemplateColumn from './columnsTypes/textTemplate.js'
 import TextLinkColumn from './columnsTypes/textLink.js'
 import TextLongColumn from './columnsTypes/textLong.js'
 import TextRichColumn from './columnsTypes/textRich.js'
@@ -23,6 +24,7 @@ export function parseCol(col) {
 	const columnType = col.type + (col.subtype === '' ? '' : '-' + col.subtype)
 	switch (columnType) {
 	case ColumnTypes.TextLine: return new TextLineColumn(col)
+	case ColumnTypes.TextTemplate: return new TextTemplateColumn(col)
 	case ColumnTypes.TextLink: return new TextLinkColumn(col)
 	case ColumnTypes.TextLong: return new TextLongColumn(col)
 	case ColumnTypes.TextRich: return new TextRichColumn(col)

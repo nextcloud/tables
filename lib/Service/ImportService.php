@@ -645,6 +645,9 @@ class ImportService extends SuperService {
 
 				/** @var Column $column */
 				$column = $this->columns[$i];
+				if ($column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+					continue; // Derived values are recalculated by RowService, never imported.
+				}
 
 				// if cell is empty
 				if (!$cell || $cell->getValue() === null) {

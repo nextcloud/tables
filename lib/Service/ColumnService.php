@@ -149,6 +149,7 @@ class ColumnService extends SuperService {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
+		$this->rowService->assertTemplateView($view);
 		$viewColumns = $this->mapper->findAll($view->getColumnIds());
 
 		return $this->enhanceColumns($viewColumns, $view);
@@ -298,10 +299,27 @@ class ColumnService extends SuperService {
 		$item->setTitle($newTitle);
 		$item->setTableId($table->getId());
 		$item->setCustomSettings($this->authorizeRelationTarget($item->getCustomSettings(), $userId));
+		$this->compileTemplateColumn($item, $columns);
 		$this->updateMetadata($item, $userId, true);
 
 		try {
-			$entity = $this->mapper->insert($item);
+			$viewUpdates = [];
+			$entity = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($item, $userId, $viewId, $selectedViewIds, &$viewUpdates): Column {
+				$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()));
+				$entity = $this->mapper->insert($item);
+				if ($entity->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+					$this->rowService->recalculateTemplateColumn($entity, (string)($userId ?? $this->userId));
+					if ($entity->getTechnicalName() === null || $entity->getTechnicalName() === '') {
+						$entity->setTechnicalName($this->buildDefaultTechnicalName($entity->getId()));
+						$entity = $this->mapper->update($entity);
+					}
+					$targetViews = array_unique(array_map(intval(...), array_merge($viewId ? [$viewId] : [], $selectedViewIds)));
+					foreach ($targetViews as $targetViewId) {
+						$viewUpdates[] = $this->viewService->addCalculatedColumnToViewInTransaction($targetViewId, $entity, $userId);
+					}
+				}
+				return $entity;
+			});
 		} catch (\OCP\DB\Exception $e) {
 			$this->handleColumnPersistDbException($e, static::class . ' - ' . __FUNCTION__);
 		}
@@ -316,24 +334,28 @@ class ColumnService extends SuperService {
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 		}
-		if (isset($view) && $view) {
-			// Add columns to view(s)
-			$this->viewService->addColumnToView($view, $entity, $userId);
-		}
-		foreach ($selectedViewIds as $viewId) {
-			try {
-				$view = $this->viewService->find($viewId);
-			} catch (InternalError|MultipleObjectsReturnedException $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-			} catch (PermissionError) {
-				throw new PermissionError('Can not add column to view, no permission.');
-			} catch (DoesNotExistException $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		if ($entity->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+			$this->viewService->notifyCalculatedColumnAddedToViews($viewUpdates);
+		} else {
+			if (isset($view) && $view) {
+				// Add columns to view(s)
+				$this->viewService->addColumnToView($view, $entity, $userId);
 			}
+			foreach ($selectedViewIds as $viewId) {
+				try {
+					$view = $this->viewService->find($viewId);
+				} catch (InternalError|MultipleObjectsReturnedException $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				} catch (PermissionError) {
+					throw new PermissionError('Can not add column to view, no permission.');
+				} catch (DoesNotExistException $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				}
 
-			$this->viewService->addColumnToView($view, $entity, $userId);
+				$this->viewService->addColumnToView($view, $entity, $userId);
+			}
 		}
 
 		$this->activityManager->triggerEvent(
@@ -375,63 +397,93 @@ class ColumnService extends SuperService {
 			if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
 				throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
 			}
-			$this->columnDtoValidator->validate($columnDto);
-			$title = $this->normalizeTitle($columnDto->getTitle(), false);
-
-			if ($title !== null) {
-				$item->setTitle($title);
-			}
-			if ($columnDto->getTechnicalName() !== null) {
-				$item->setTechnicalName($columnDto->getTechnicalName());
-			}
-			if ($columnDto->getType() !== null) {
-				$item->setType($columnDto->getType());
-			}
-			if ($columnDto->getSubtype() !== null) {
-				$item->setSubtype($columnDto->getSubtype());
-			}
-			if ($columnDto->getNumberPrefix() !== null) {
-				$item->setNumberPrefix($columnDto->getNumberPrefix());
-			}
-			if ($columnDto->getNumberSuffix() !== null) {
-				$item->setNumberSuffix($columnDto->getNumberSuffix());
-			}
-			if ($columnDto->isMandatory() !== null) {
-				$item->setMandatory($columnDto->isMandatory());
-			}
-			$item->setDescription($columnDto->getDescription());
-			$item->setTextDefault($columnDto->getTextDefault());
-			$item->setTextAllowedPattern($columnDto->getTextAllowedPattern());
-			$item->setTextMaxLength($columnDto->getTextMaxLength());
-			$item->setTextUnique($columnDto->getTextUnique());
-			$item->setNumberDefault($columnDto->getNumberDefault());
-			$item->setNumberMin($columnDto->getNumberMin());
-			$item->setNumberMax($columnDto->getNumberMax());
-			$item->setNumberDecimals($columnDto->getNumberDecimals());
-			if ($columnDto->getSelectionOptions() !== null || $columnDto->getSelectionDefault() !== null) {
-				$selectionOptions = SelectionOptions::createFromInputJsonString(
-					$columnDto->getSelectionOptions(),
-					$columnDto->getSelectionDefault(),
-				);
-				$selectionOptions->assignServerManagedUuids($item->getSelectionOptionsCollection());
-				$item->setSelectionOptionsCollection($selectionOptions);
-			}
-			$item->setDatetimeDefault($columnDto->getDatetimeDefault());
-
-			if ($columnDto->getUsergroupDefault() !== null) {
-				$item->setUsergroupDefault($columnDto->getUsergroupDefault());
-			}
-			$item->setUsergroupMultipleItems($columnDto->getUsergroupMultipleItems());
-			$item->setUsergroupSelectUsers($columnDto->getUsergroupSelectUsers());
-			$item->setUsergroupSelectGroups($columnDto->getUsergroupSelectGroups());
-			$item->setUsergroupSelectTeams($columnDto->getUsergroupSelectTeams());
-			$item->setShowUserStatus($columnDto->getShowUserStatus());
-			$this->validateCustomSettings($columnDto->getCustomSettings());
-			$item->setCustomSettings($this->authorizeRelationTarget($columnDto->getCustomSettings(), $userId, $item->getCustomSettings()));
-
-			$this->updateMetadata($item, $userId);
 			try {
-				$updatedColumn = $this->mapper->update($item);
+				$updatedColumn = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($columnId, $columnDto, $userId): Column {
+					$item = $this->mapper->find($columnId);
+					if (!$this->permissionsService->canUpdateColumnsByTableId($item->getTableId())) {
+						throw new PermissionError('update column id = ' . $columnId . ' is not allowed.');
+					}
+					$calculator = new TemplateCalculationService();
+					$previousDefault = $calculator->sourceDefault($item);
+					// Initially support creation and template editing, not conversion of existing columns.
+					$wasTemplate = $item->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE;
+					$willBeTemplate = ($columnDto->getSubtype() ?? $item->getSubtype()) === Column::SUBTYPE_TEXT_TEMPLATE;
+					if ($wasTemplate !== $willBeTemplate || ($wasTemplate && $columnDto->getType() !== null && $columnDto->getType() !== Column::TYPE_TEXT)) {
+						throw new BadRequestError($this->l->t('Conversion to or from calculated text columns is not supported.'));
+					}
+					$this->columnDtoValidator->validate($columnDto);
+					if (($columnDto->getType() !== null && $columnDto->getType() !== $item->getType())
+						|| ($columnDto->getSubtype() !== null && $columnDto->getSubtype() !== $item->getSubtype())) {
+						$this->assertTemplateSourceUnused($item);
+					}
+					$title = $this->normalizeTitle($columnDto->getTitle(), false);
+
+					if ($title !== null) {
+						$item->setTitle($title);
+					}
+					if ($columnDto->getTechnicalName() !== null) {
+						$item->setTechnicalName($columnDto->getTechnicalName());
+					}
+					if ($columnDto->getType() !== null) {
+						$item->setType($columnDto->getType());
+					}
+					if ($columnDto->getSubtype() !== null) {
+						$item->setSubtype($columnDto->getSubtype());
+					}
+					if ($columnDto->getNumberPrefix() !== null) {
+						$item->setNumberPrefix($columnDto->getNumberPrefix());
+					}
+					if ($columnDto->getNumberSuffix() !== null) {
+						$item->setNumberSuffix($columnDto->getNumberSuffix());
+					}
+					if ($columnDto->isMandatory() !== null) {
+						$item->setMandatory($columnDto->isMandatory());
+					}
+					$item->setDescription($columnDto->getDescription());
+					$item->setTextDefault($columnDto->getTextDefault());
+					$item->setTextAllowedPattern($columnDto->getTextAllowedPattern());
+					$item->setTextMaxLength($columnDto->getTextMaxLength());
+					$item->setTextUnique($columnDto->getTextUnique());
+					$item->setNumberDefault($columnDto->getNumberDefault());
+					$item->setNumberMin($columnDto->getNumberMin());
+					$item->setNumberMax($columnDto->getNumberMax());
+					$item->setNumberDecimals($columnDto->getNumberDecimals());
+					if ($columnDto->getSelectionOptions() !== null || $columnDto->getSelectionDefault() !== null) {
+						$selectionOptions = SelectionOptions::createFromInputJsonString(
+							$columnDto->getSelectionOptions(),
+							$columnDto->getSelectionDefault(),
+						);
+						$selectionOptions->assignServerManagedUuids($item->getSelectionOptionsCollection());
+						$item->setSelectionOptionsCollection($selectionOptions);
+					}
+					$item->setDatetimeDefault($columnDto->getDatetimeDefault());
+
+					if ($columnDto->getUsergroupDefault() !== null) {
+						$item->setUsergroupDefault($columnDto->getUsergroupDefault());
+					}
+					$item->setUsergroupMultipleItems($columnDto->getUsergroupMultipleItems());
+					$item->setUsergroupSelectUsers($columnDto->getUsergroupSelectUsers());
+					$item->setUsergroupSelectGroups($columnDto->getUsergroupSelectGroups());
+					$item->setUsergroupSelectTeams($columnDto->getUsergroupSelectTeams());
+					$item->setShowUserStatus($columnDto->getShowUserStatus());
+					$this->validateCustomSettings($columnDto->getCustomSettings());
+					$previousSettings = $item->getCustomSettingsArray();
+					$item->setCustomSettings($this->authorizeRelationTarget($columnDto->getCustomSettings(), $userId, $item->getCustomSettings()));
+					$this->compileTemplateColumn($item, $this->mapper->findAllByTable($item->getTableId()), $previousSettings);
+
+					$this->updateMetadata($item, $userId);
+					$updatedColumn = $this->mapper->update($item);
+					if ($updatedColumn->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE) {
+						$this->rowService->recalculateTemplateColumn($updatedColumn, (string)($userId ?? $this->userId));
+					} elseif ($previousDefault !== $calculator->sourceDefault($updatedColumn)) {
+						foreach ($this->mapper->findAllByTable($updatedColumn->getTableId()) as $candidate) {
+							if ($candidate->getSubtype() === Column::SUBTYPE_TEXT_TEMPLATE && in_array($updatedColumn->getId(), $candidate->getCustomSettingsArray()['bindings'] ?? [], true)) {
+								$this->rowService->recalculateTemplateColumn($candidate, (string)($userId ?? $this->userId));
+							}
+						}
+					}
+					return $updatedColumn;
+				});
 
 				$this->activityManager->triggerEvent(
 					objectType: ActivityManager::TABLES_OBJECT_COLUMN,
@@ -455,6 +507,40 @@ class ColumnService extends SuperService {
 		} catch (Exception $e) {
 			$this->logger->error($e->getMessage());
 			throw new InternalError($e->getMessage());
+		}
+	}
+
+	/** Reject removal or incompatible type changes of a referenced source. */
+	private function assertTemplateSourceUnused(Column $source): void {
+		foreach ($this->mapper->findAllByTable($source->getTableId()) as $candidate) {
+			if ($candidate->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE) {
+				continue;
+			}
+			$bindings = $candidate->getCustomSettingsArray()['bindings'] ?? [];
+			if (in_array($source->getId(), $bindings, true)) {
+				throw new BadRequestError($this->l->t('Column is referenced by calculated column "%s".', [$candidate->getTitle()]));
+			}
+		}
+	}
+
+	/** Compile only template subtype settings; never persist supplied binding IDs. */
+	private function compileTemplateColumn(Column $column, array $columns, array $previous = []): void {
+		if ($column->getSubtype() !== Column::SUBTYPE_TEXT_TEMPLATE) {
+			return;
+		}
+		if ($column->getType() !== Column::TYPE_TEXT || $column->getMandatory() || $column->getTextUnique()) {
+			throw new BadRequestError($this->l->t('Calculated columns must be optional, non-unique text columns.'));
+		}
+		try {
+			$settings = (new TemplateCalculationService())->compileSettings(
+				$column->getCustomSettingsArray(),
+				$columns,
+				$column->getId(),
+				$previous,
+			);
+			$column->setCustomSettings(json_encode($settings, JSON_THROW_ON_ERROR));
+		} catch (\InvalidArgumentException $e) {
+			throw new BadRequestError($e instanceof \OCA\Tables\Errors\TemplateCalculationError ? $e->localize($this->l) : $e->getMessage(), 0, $e);
 		}
 	}
 
@@ -672,27 +758,38 @@ class ColumnService extends SuperService {
 			throw new PermissionError('delete column id = ' . $id . ' is not allowed.');
 		}
 
-		if (!$skipRowCleanup) {
-			try {
-				$this->rowService->deleteColumnDataFromRows($item);
-			} catch (InternalError $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		[$item, $viewUpdates] = $this->rowService->withTemplateWriteTransaction($item->getTableId(), function () use ($id, $skipRowCleanup, $userId): array {
+			$item = $this->mapper->find($id);
+			if (!$this->permissionsService->canDeleteColumnsByTableId($item->getTableId(), $userId)) {
+				throw new PermissionError('delete column id = ' . $id . ' is not allowed.');
 			}
-			try {
-				$table = $this->tableMapper->find($item->getTableId());
-			} catch (DoesNotExistException|MultipleObjectsReturnedException|\OCP\DB\Exception $e) {
-				$this->logger->error($e->getMessage(), ['exception' => $e]);
-				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			$table = null;
+			if (!$skipRowCleanup) {
+				$this->assertTemplateSourceUnused($item);
+				try {
+					$this->rowService->deleteColumnDataFromRows($item);
+				} catch (InternalError $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				}
+				try {
+					$table = $this->tableMapper->find($item->getTableId());
+				} catch (DoesNotExistException|MultipleObjectsReturnedException|\OCP\DB\Exception $e) {
+					$this->logger->error($e->getMessage(), ['exception' => $e]);
+					throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+				}
 			}
-		}
 
-		try {
-			$this->mapper->delete($item);
-		} catch (\OCP\DB\Exception $e) {
-			$this->logger->error($e->getMessage(), ['exception' => $e]);
-			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
-		}
+			try {
+				$this->mapper->delete($item);
+			} catch (\OCP\DB\Exception $e) {
+				$this->logger->error($e->getMessage(), ['exception' => $e]);
+				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			}
+
+			$viewUpdates = $skipRowCleanup ? [] : $this->viewService->removeColumnFromViewsInTransaction($id, $table);
+			return [$item, $viewUpdates];
+		});
 
 		$this->activityManager->triggerEvent(
 			objectType: ActivityManager::TABLES_OBJECT_COLUMN,
@@ -708,7 +805,7 @@ class ColumnService extends SuperService {
 		);
 
 		if (!$skipRowCleanup) {
-			$this->viewService->deleteColumnDataFromViews($id, $table);
+			$this->viewService->notifyColumnRemovalFromViews($viewUpdates);
 			$this->auditLogService->log(Operation::ColumnDeleted, 'Column with ID: %s of table with ID: %s was deleted', [
 				'columnId' => $id,
 				'tableId' => $item->getTableId(),
@@ -840,6 +937,9 @@ class ColumnService extends SuperService {
 	 * @throws InternalError
 	 */
 	public function importColumn(Table $table, array $column): int {
+		if (($column['subtype'] ?? null) === Column::SUBTYPE_TEXT_TEMPLATE) {
+			throw new BadRequestError($this->l->t('Import of calculated text columns is not supported yet.'));
+		}
 		$item = new Column();
 		if (isset($column['uuid'])) {
 			$uuid = (string)$column['uuid'];

@@ -23,6 +23,7 @@
 				<div class="col-2 space-LR space-T">
 					<component :is="getColumnForm" v-model:can-save="canSave"
 						:column="editColumn"
+						v-bind="isTemplateColumn ? { columns: sourceColumns } : {}"
 						@update:custom-settings="onUpdateCustomSettings" />
 				</div>
 			</div>
@@ -58,6 +59,7 @@ import ColumnInfoPopover from '../main/partials/ColumnInfoPopover.vue'
 import NumberForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberForm.vue'
 import NumberStarsForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberStarsForm.vue'
 import NumberProgressForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/NumberProgressForm.vue'
+import TextTemplateForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextTemplateForm.vue'
 import TextLineForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLineForm.vue'
 import TextLinkForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLinkForm.vue'
 import TextLongForm from '../../shared/components/ncTable/partials/columnTypePartials/forms/TextLongForm.vue'
@@ -93,6 +95,7 @@ export default {
 		NumberStarsForm,
 		NumberProgressForm,
 		TextLineForm,
+		TextTemplateForm,
 		TextLongForm,
 		TextRichForm,
 		TextLinkForm,
@@ -140,7 +143,14 @@ export default {
 		otherActionPerformed() {
 			return !!(this.editColumn !== null || this.deleteId !== null)
 		},
+		isTemplateColumn() {
+			return this.column.type === 'text-template' || (this.column.type === 'text' && this.column.subtype === 'template')
+		},
+		sourceColumns() {
+			return useDataStore().getColumns(this.isView, this.elementId)
+		},
 		getColumnForm() {
+			if (this.isTemplateColumn) return 'TextTemplateForm'
 			const form = this.snakeToCamel(this.column.type) + 'Form'
 			if (this.$options.components && this.$options.components[form]) {
 				return form
@@ -196,6 +206,13 @@ export default {
 				return
 			}
 
+			if (this.isTemplateColumn) {
+				if (!this.editColumn.customSettings?.template?.trim()) {
+					showError(t('tables', 'Please enter a text template.'))
+					return
+				}
+				this.editColumn.mandatory = false
+			}
 			await this.updateLocalColumn()
 			this.reset()
 			this.$emit('close')

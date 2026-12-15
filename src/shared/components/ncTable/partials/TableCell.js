@@ -20,6 +20,7 @@ import TableCellUsergroup from './TableCellUsergroup.vue'
 
 const COMPONENT_BY_COLUMN_TYPE = {
 	[ColumnTypes.TextLine]: TableCellTextLine,
+	[ColumnTypes.TextTemplate]: TableCellTextLine,
 	[ColumnTypes.TextLink]: TableCellLink,
 	[ColumnTypes.TextRich]: TableCellTextRich,
 	[ColumnTypes.Number]: TableCellNumber,
@@ -36,5 +37,5 @@ const COMPONENT_BY_COLUMN_TYPE = {
 }
 
 export function getTableCellComponent(column) {
-	return COMPONENT_BY_COLUMN_TYPE[column?.type] || TableCellHtml
+	return COMPONENT_BY_COLUMN_TYPE[column?.subtype === 'template' && column?.type === 'text' ? ColumnTypes.TextTemplate : column?.type] || TableCellHtml
 }

@@ -43,14 +43,19 @@ final class ColumnServiceAuditLogTest extends TestCase {
 		$this->mapper = $this->createMock(ColumnMapper::class);
 		$this->auditLogService = $this->createMock(AuditLogServiceInterface::class);
 
+		$rowService = $this->createMock(RowService::class);
+		$rowService->method('withTemplateWriteTransaction')->willReturnCallback(static fn (int $tableId, callable $operation) => $operation());
+		$viewService = $this->createMock(ViewService::class);
+		$viewService->method('removeColumnFromViewsInTransaction')->willReturn([]);
+
 		$this->service = new ColumnService(
 			$permissionsService,
 			$this->createMock(LoggerInterface::class),
 			'alice',
 			$this->mapper,
 			$tableMapper,
-			$this->createMock(ViewService::class),
-			$this->createMock(RowService::class),
+			$viewService,
+			$rowService,
 			$this->createMock(ActivityManager::class),
 			$this->createMock(NotificationHelper::class),
 			$this->createMock(IL10N::class),

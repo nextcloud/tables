@@ -4,6 +4,7 @@
  */
 export const ColumnTypes = {
 	TextLine: 'text-line',
+	TextTemplate: 'text-template',
 	TextLong: 'text-long',
 	TextRich: 'text-rich',
 	Selection: 'selection',

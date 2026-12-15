@@ -403,7 +403,8 @@ class Notifier implements INotifier {
 		}
 
 		try {
-			$view = $this->viewService->find($params['view']['id']);
+			$view = $this->viewService->find($params['view']['id'], true, $userId);
+			(new \OCA\Tables\Service\TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($view->getTableId()));
 
 			$columns = $view->getColumnIds();
 			if (!in_array($params['view']['labelColumnId'], $columns, true)) {
@@ -416,6 +417,9 @@ class Notifier implements INotifier {
 			}
 
 			$column = $this->columnMapper->find($params['view']['labelColumnId']);
+			if ($column->getTableId() !== $view->getTableId() || $this->row2Mapper->getTableIdForRow($params['row']['id']) !== $view->getTableId()) {
+				return $defaultName;
+			}
 			$row = $this->row2Mapper->find($params['row']['id'], [$column]);
 
 			$rowName = trim(strip_tags((string)($row->getData()[0]['value'] ?? '')));

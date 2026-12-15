@@ -421,6 +421,11 @@ class ActivityManager {
 
 		foreach ($this->viewMapper->findAll($column->getTableId()) as $view) {
 			if (in_array($column->getId(), $view->getColumnIds(), true)) {
+				try {
+					(new \OCA\Tables\Service\TemplateCalculationService())->assertView($view, $this->columnMapper->findAllByTable($column->getTableId()));
+				} catch (\OCA\Tables\Errors\PermissionError) {
+					continue;
+				}
 				$affectedViews[] = $view;
 			}
 		}

@@ -158,6 +158,8 @@ jobs:
         # Only run if phpunit config file exists
         if: steps.check_phpunit.outcome == 'success'
         working-directory: apps/${{ env.APP_NAME }}
+        env:
+          TABLES_LOCK_TEST_DB: mysql
         run: composer run test:unit
 
       - name: Check PHPUnit integration script is defined
