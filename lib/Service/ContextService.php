@@ -403,7 +403,7 @@ class ContextService {
 			$currentSlugs[sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id'])] = $currentNode['slug'] ?? null;
 		}
 
-		// like the update itself, the last entry wins for a node listed more than once
+		// the API refuses a node listed more than once; for any other caller the last entry counts
 		$nodesByKey = [];
 		foreach ($nodes as $node) {
 			$nodesByKey[sprintf('t%di%d', $node['type'], $node['id'])] = $node;
@@ -1506,7 +1506,7 @@ class ContextService {
 			}
 		}
 
-		// like the update, the last entry of a node listed more than once wins, values and position
+		// the update takes every node only once, so a node listed more than once keeps its last entry, values and position
 		$nodesByKey = [];
 		foreach ($nodes as $node) {
 			$key = sprintf('t%di%d', $node['type'], $node['id']);

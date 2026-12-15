@@ -37,7 +37,7 @@ class Version2500Date20261109010000Test extends DatabaseTestCase {
 		$contextId = $this->insertContext('Intake portal', 'Requests from residents');
 		$startPage = $this->insert('page', ['context_id' => $contextId, 'page_type' => 'startpage']);
 		$gridPage = $this->insert('page', ['context_id' => $contextId, 'page_type' => 'grid']);
-		$tasks = $this->insert('rel_context_node', ['context_id' => $contextId, 'node_type' => 0, 'node_id' => 11, 'permissions' => 1]);
+		$tasks = $this->insert('rel_context_node', ['context_id' => $contextId, 'node_type' => 0, 'node_id' => 11, 'permissions' => 1, 'slug' => 'table_11']);
 		$this->insert('page_content', ['page_id' => $startPage, 'node_rel_id' => $tasks, 'order' => 10]);
 
 		$this->migrate();
@@ -53,7 +53,7 @@ class Version2500Date20261109010000Test extends DatabaseTestCase {
 	public function testAStartPageWithWidgetsIsLeftAlone(): void {
 		$contextId = $this->insertContext('Arranged', '');
 		$startPage = $this->insert('page', ['context_id' => $contextId, 'page_type' => 'startpage']);
-		$node = $this->insert('rel_context_node', ['context_id' => $contextId, 'node_type' => 0, 'node_id' => 11, 'permissions' => 1]);
+		$node = $this->insert('rel_context_node', ['context_id' => $contextId, 'node_type' => 0, 'node_id' => 11, 'permissions' => 1, 'slug' => 'table_11']);
 		$this->insert('page_content', ['page_id' => $startPage, 'node_rel_id' => $node, 'order' => 10]);
 		$this->insert('widget', ['page_id' => $startPage, 'type' => 'text', 'grid_width' => 6, 'grid_height' => 2, 'settings' => ['text' => 'Mine']]);
 
@@ -67,7 +67,7 @@ class Version2500Date20261109010000Test extends DatabaseTestCase {
 	}
 
 	private function insertContext(string $name, string $description): int {
-		return $this->insert('context', ['name' => $name, 'icon' => 'apps', 'description' => $description, 'owner_id' => 'alice', 'owner_type' => 0]);
+		return $this->insert('context', ['name' => $name, 'icon' => 'apps', 'description' => $description, 'owner_id' => 'alice', 'owner_type' => 0, 'slug' => 'migration_test_' . bin2hex(random_bytes(8))]);
 	}
 
 	/**

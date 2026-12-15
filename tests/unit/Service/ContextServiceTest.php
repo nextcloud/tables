@@ -289,7 +289,7 @@ final class ContextServiceTest extends TestCase {
 
 		self::assertSame([10], $insertedOrders->getArrayCopy());
 		self::assertSame([501 => 20], $updatedOrders->getArrayCopy());
-		self::assertSame(['id' => 102, 'node_id' => 12, 'node_type' => 1, 'permissions' => 3], $updatedContext->getNodes()[102]);
+		self::assertSame(['id' => 102, 'node_id' => 12, 'node_type' => 1, 'permissions' => 3, 'slug' => 'view_12'], $updatedContext->getNodes()[102]);
 		self::assertSame(['order' => 10, 'node_rel_id' => 102], $updatedContext->getPages()[301]['content'][502]);
 		self::assertSame(20, $updatedContext->getPages()[301]['content'][501]['order']);
 	}

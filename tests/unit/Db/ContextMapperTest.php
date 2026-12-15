@@ -116,6 +116,7 @@ class ContextMapperTest extends DatabaseTestCase {
 		$context->setDescription('');
 		$context->setOwnerId(self::OWNER);
 		$context->setOwnerType(Application::OWNER_TYPE_USER);
+		$context->setSlug('mapper_test_' . bin2hex(random_bytes(8)));
 		$this->contexts[] = $context = $this->mapper->insert($context);
 		return $context;
 	}
@@ -126,6 +127,7 @@ class ContextMapperTest extends DatabaseTestCase {
 		$relation->setNodeId($nodeId);
 		$relation->setNodeType(Application::NODE_TYPE_TABLE);
 		$relation->setPermissions(Application::PERMISSION_READ);
+		$relation->setSlug('table_' . $nodeId);
 		return $this->nodeRelMapper->insert($relation);
 	}
 
