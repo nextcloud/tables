@@ -721,7 +721,7 @@ final class ContextServiceSlugTest extends TestCase {
 		$this->dbc->expects($this->never())->method('commit');
 	}
 
-		private function givePagesIds(): void {
+	private function givePagesIds(): void {
 		$this->pageMapper->method('insert')->willReturnCallback(static function (Page $page): Page {
 			$page->setId(3);
 			return $page;
