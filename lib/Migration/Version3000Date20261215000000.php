@@ -14,16 +14,24 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\DB\Types;
 use OCP\IDBConnection;
+use OCP\Migration\Attributes\AddColumn;
+use OCP\Migration\Attributes\ColumnType;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 use Override;
 
 /**
  * Adds a slug to applications and to the tables and views in them, and
- * fills it in for the existing ones. Version2500Date20261026000001 makes both
+ * fills it in for the existing ones. Version3000Date20261215000001 makes both
  * columns NOT NULL and unique once every row has a slug.
+ *
+ * Development builds ran this step as Version2500Date20261026000000; it adds
+ * the column only when it is missing and fills in only the rows without a slug,
+ * so it does nothing there.
  */
-class Version2500Date20261026000000 extends SimpleMigrationStep {
+#[AddColumn(table: 'tables_contexts_context', name: 'slug', type: ColumnType::STRING, description: 'unique per owner', notes: ['existing applications are filled in: "application_<id>"'])]
+#[AddColumn(table: 'tables_contexts_rel_context_node', name: 'slug', type: ColumnType::STRING, description: 'unique per application', notes: ['existing nodes are filled in: "table_<node id>" or "view_<node id>", with a suffix "_2", "_3", ... when taken'])]
+class Version3000Date20261215000000 extends SimpleMigrationStep {
 	private const CONTEXT_TABLE = 'tables_contexts_context';
 	private const NODE_REL_TABLE = 'tables_contexts_rel_context_node';
 	// Application::NODE_TYPE_VIEW, copied so the backfill stays as it shipped
@@ -60,7 +68,7 @@ class Version2500Date20261026000000 extends SimpleMigrationStep {
 		$contextCount = $this->backfillContexts();
 		$nodeCount = $this->backfillNodeRelations();
 
-		$output->info('Version2500Date20261026000000: backfilled slug for ' . $contextCount . ' applications and ' . $nodeCount . ' application nodes.');
+		$output->info('Version3000Date20261215000000: backfilled slug for ' . $contextCount . ' applications and ' . $nodeCount . ' application nodes.');
 	}
 
 	private function backfillContexts(): int {

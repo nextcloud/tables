@@ -12,9 +12,9 @@ namespace OCA\Tables\Migration;
 use OCA\Tables\AppInfo\Application;
 use PHPUnit\Framework\TestCase;
 
-final class Version2500Date20261026000000Test extends TestCase {
+final class Version3000Date20261215000000Test extends TestCase {
 	public function testGivesTablesAndViewsASlugByTheirNodeId(): void {
-		$slugs = Version2500Date20261026000000::backfillNodeSlugs([
+		$slugs = Version3000Date20261215000000::backfillNodeSlugs([
 			$this->row(1, 10, 5, Application::NODE_TYPE_TABLE),
 			$this->row(2, 10, 7, Application::NODE_TYPE_VIEW),
 		]);
@@ -23,7 +23,7 @@ final class Version2500Date20261026000000Test extends TestCase {
 	}
 
 	public function testKeepsExistingSlugsAndAvoidsThem(): void {
-		$slugs = Version2500Date20261026000000::backfillNodeSlugs([
+		$slugs = Version3000Date20261215000000::backfillNodeSlugs([
 			$this->row(1, 10, 5, Application::NODE_TYPE_TABLE),
 			$this->row(2, 10, 6, Application::NODE_TYPE_TABLE, 'table_5'),
 		]);
@@ -32,7 +32,7 @@ final class Version2500Date20261026000000Test extends TestCase {
 	}
 
 	public function testAddsASuffixWhenTheSameNodeIsInAnApplicationTwice(): void {
-		$slugs = Version2500Date20261026000000::backfillNodeSlugs([
+		$slugs = Version3000Date20261215000000::backfillNodeSlugs([
 			$this->row(1, 10, 5, Application::NODE_TYPE_TABLE),
 			$this->row(2, 10, 5, Application::NODE_TYPE_TABLE),
 			$this->row(3, 11, 5, Application::NODE_TYPE_TABLE),
@@ -42,7 +42,7 @@ final class Version2500Date20261026000000Test extends TestCase {
 	}
 
 	public function testTreatsAnEmptySlugAsMissing(): void {
-		$slugs = Version2500Date20261026000000::backfillNodeSlugs([
+		$slugs = Version3000Date20261215000000::backfillNodeSlugs([
 			$this->row(1, 10, 5, Application::NODE_TYPE_TABLE, ''),
 		]);
 
