@@ -20,6 +20,7 @@ OC.L10N.register(
     "Could not write file to disk" : "Ezin izan da fitxategia diskoan idatzi",
     "A PHP extension stopped the file upload" : "PHP hedapen batek fitxategi igotzea gelditu du",
     "No file uploaded or file size exceeds maximum of %s" : "Ez da fitxategirik igo edo fitxategi-tamainak gehienezko %s muga gainditzen du",
+    "Team not found" : "Ez da lantaldea aurkitu",
     "Nextcloud tables" : "Nextcloud taulak",
     "_%n row_::_%n rows_" : ["Errenkada %n","%n errenkada"],
     "table" : "taula",
