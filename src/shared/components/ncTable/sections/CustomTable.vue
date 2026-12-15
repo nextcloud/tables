@@ -82,13 +82,6 @@
 							:use-markdown="true" />
 						<span v-else class="layout-card__title-text">{{ card.title }}</span>
 					</div>
-					<!-- The control overlays the image instead of wrapping the title: a button around
-						the title could not hold a rich text link, and its own click would reach the
-						card handler and open the row twice. It takes its name from the title element
-						rather than carrying a second copy of the string, so the two cannot drift
-						apart; like any stretched card action, the title is still read as text before
-						the control that shares its name. -->
-					<!-- button-vue opts out of Nextcloud's global native button styles. -->
 					<button type="button"
 						class="button-vue layout-card__open"
 						:aria-labelledby="card.titleId"
