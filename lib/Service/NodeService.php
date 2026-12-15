@@ -22,7 +22,6 @@ class NodeService {
 		'description',
 		'createdAt',
 		'lastEditAt',
-		'rowsCount',
 		'layout',
 		'viewSettings',
 	];
@@ -36,7 +35,7 @@ class NodeService {
 	/**
 	 * @param 'table'|'view' $nodeType
 	 * @param int $nodeId
-	 * @return array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, rowsCount: int, layout?: 'table'|'tiles'|'gallery', viewSettings?: array{cardBackgroundSource: int|null, cardTitleSource: int|null}}
+	 * @return array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, layout?: 'table'|'tiles'|'gallery', viewSettings?: array{cardBackgroundSource: int|null, cardTitleSource: int|null}}
 	 * @throws InternalError
 	 * @throws NotFoundError
 	 * @throws PermissionError
@@ -53,26 +52,26 @@ class NodeService {
 	}
 
 	/**
-	 * @return array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, rowsCount: int}
+	 * @return array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string}
 	 * @throws InternalError
 	 * @throws NotFoundError
 	 * @throws PermissionError
 	 */
 	private function publicDataOfTable(int $id): array {
 		$table = $this->tableService->find($id, false, '');
-		/** @var array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, rowsCount: int} */
+		/** @var array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string} */
 		return array_filter($table->jsonSerialize(), static fn (string $key): bool => in_array($key, self::PUBLIC_NODE_KEYS, true), ARRAY_FILTER_USE_KEY);
 	}
 
 	/**
-	 * @return array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, rowsCount: int, layout: 'table'|'tiles'|'gallery', viewSettings: array{cardBackgroundSource: int|null, cardTitleSource: int|null}}
+	 * @return array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, layout: 'table'|'tiles'|'gallery', viewSettings: array{cardBackgroundSource: int|null, cardTitleSource: int|null}}
 	 * @throws InternalError
 	 * @throws NotFoundError
 	 * @throws PermissionError
 	 */
 	private function publicDataOfView(int $id): array {
 		$view = $this->viewService->find($id, false, '');
-		/** @var array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, rowsCount: int, layout: 'table'|'tiles'|'gallery', viewSettings: array{cardBackgroundSource: int|null, cardTitleSource: int|null}} */
+		/** @var array{title: string, emoji: string, description: string, createdAt: string, lastEditAt: string, layout: 'table'|'tiles'|'gallery', viewSettings: array{cardBackgroundSource: int|null, cardTitleSource: int|null}} */
 		return array_filter($view->jsonSerialize(), static fn (string $key): bool => in_array($key, self::PUBLIC_NODE_KEYS, true), ARRAY_FILTER_USE_KEY);
 	}
 }

@@ -58,7 +58,7 @@ class ConfigService {
 			case 'table':
 			case 'view':
 				[$tableId, $configKey] = explode(':', $configKey, 2);
-				if (in_array($configKey, self::NOTIFY_CONFIG_KEYS)) {
+				if (in_array($configKey, self::NOTIFY_CONFIG_KEYS, true)) {
 					return $this->userConfig->getValueBool($userId, Application::APP_ID, $key);
 				}
 		}
@@ -85,7 +85,7 @@ class ConfigService {
 			case 'table':
 			case 'view':
 				[$tableId, $configKey] = explode(':', $configKey, 2);
-				if (!in_array($configKey, self::NOTIFY_CONFIG_KEYS)) {
+				if (!in_array($configKey, self::NOTIFY_CONFIG_KEYS, true)) {
 					throw new BadRequestError('Unknown configuration key: ' . $configKey);
 				}
 				if (!is_bool($value)) {
@@ -143,7 +143,7 @@ class ConfigService {
 	}
 
 	public function isNotifyEnabledForScope(string $userId, string $scope, int $scopeId, string $key): bool {
-		if (in_array($key, self::NOTIFY_CONFIG_KEYS)) {
+		if (in_array($key, self::NOTIFY_CONFIG_KEYS, true)) {
 			return $this->userConfig->getValueBool($userId, Application::APP_ID, $scope . ':' . $scopeId . ':' . $key);
 		}
 		return false;

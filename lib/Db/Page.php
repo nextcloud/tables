@@ -62,6 +62,7 @@ class Page extends Entity implements \JsonSerializable {
 			'title' => $this->getTitle(),
 			'icon' => $this->getIcon(),
 			'description' => $this->getDescription(),
+			'version' => (int)$this->getVersion(),
 		];
 	}
 }

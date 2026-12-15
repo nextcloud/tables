@@ -17,7 +17,7 @@ use OCP\DB\Types;
 use OCP\Migration\IOutput;
 use OCP\Migration\SimpleMigrationStep;
 
-class Version2500Date20261120000000 extends SimpleMigrationStep {
+class Version3000Date20261211000000 extends SimpleMigrationStep {
 	public function __construct(
 		private readonly IJobList $jobList,
 	) {
