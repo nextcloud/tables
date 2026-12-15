@@ -26,7 +26,6 @@ class Version2500Date20261026000001 extends SimpleMigrationStep {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 
-		$changed = false;
 		$uniqueIndexes = [
 			'tables_contexts_context' => [['owner_type', 'owner_id', 'slug'], 'tables_ctx_owner_slug_uq'],
 			'tables_contexts_rel_context_node' => [['context_id', 'slug'], 'tables_ctx_node_slug_uq'],
@@ -39,14 +38,12 @@ class Version2500Date20261026000001 extends SimpleMigrationStep {
 			$slug = $table->getColumn('slug');
 			if (!$slug->getNotnull()) {
 				$slug->setNotnull(true);
-				$changed = true;
 			}
 			if (!$table->hasIndex($indexName)) {
 				$table->addUniqueIndex($columns, $indexName);
-				$changed = true;
 			}
 		}
 
-		return $changed ? $schema : null;
+		return $schema;
 	}
 }

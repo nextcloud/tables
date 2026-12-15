@@ -39,7 +39,6 @@ class Version2500Date20261026000000 extends SimpleMigrationStep {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 
-		$changed = false;
 		foreach ([self::CONTEXT_TABLE, self::NODE_REL_TABLE] as $tableName) {
 			if (!$schema->hasTable($tableName)) {
 				continue;
@@ -50,11 +49,10 @@ class Version2500Date20261026000000 extends SimpleMigrationStep {
 					'notnull' => false,
 					'length' => 200,
 				]);
-				$changed = true;
 			}
 		}
 
-		return $changed ? $schema : null;
+		return $schema;
 	}
 
 	#[Override]
