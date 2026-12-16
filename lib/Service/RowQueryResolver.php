@@ -287,7 +287,9 @@ class RowQueryResolver {
 	 * @throws BadRequestError
 	 */
 	private function assertFilterFitsField(string $field, string $typeKey, FilterOperator $operator, string $value): void {
-		if (!in_array($operator, self::OPERATORS_BY_TYPE[$typeKey] ?? [], true)) {
+		/** @var list<FilterOperator> $allowedOperators */
+		$allowedOperators = self::OPERATORS_BY_TYPE[$typeKey] ?? [];
+		if (!in_array($operator, $allowedOperators, true)) {
 			throw new BadRequestError(sprintf('%s does not support the %s operator.', $field, $operator->value));
 		}
 		if (in_array($operator, [FilterOperator::IS_EMPTY, FilterOperator::IS_NOT_EMPTY], true)) {
