@@ -44,7 +44,7 @@ class RowObjectSerializerTest extends TestCase {
 			7 => $this->column(7, Column::TYPE_NUMBER, '', 'age'),
 			8 => $this->column(8, Column::TYPE_DATETIME, Column::SUBTYPE_DATETIME_TIME, 'starts_at'),
 			9 => $this->column(9, Column::TYPE_SELECTION, '', 'status'),
-			10 => $this->column(10, Column::TYPE_SELECTION, Column::SUBTYPE_SELECTION_MULTI, 'labels'),
+			10 => $this->column(10, Column::TYPE_SELECTION, 'multi', 'labels'),
 		];
 		$this->rowSleeveMapper = $this->createMock(RowSleeveMapper::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
