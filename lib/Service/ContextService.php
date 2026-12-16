@@ -1288,6 +1288,7 @@ class ContextService {
 			);
 		}
 		$schemePageIds = [];
+		$addedPagePositions = [];
 		if ($pagesGiven) {
 			['pages' => $pages, 'skipped' => $skipped] = $this->resolveSchemePages($context, array_values($updateScheme['pages']), $schemeNodes);
 			$changes['pages'] = [
@@ -1303,9 +1304,12 @@ class ContextService {
 				], $pages),
 				'skipped' => $skipped,
 			];
-			foreach ($pages as $page) {
+			foreach ($pages as $position => $page) {
 				if ($page['exportedSlug'] !== null) {
 					$schemePageIds[$page['exportedSlug']] = $page['pageId'];
+					if ($page['pageId'] === null) {
+						$addedPagePositions[$page['exportedSlug']] = $position;
+					}
 				}
 			}
 		}
@@ -1315,6 +1319,7 @@ class ContextService {
 				$updateScheme['menu'],
 				$schemePageIds,
 				$schemeNodes,
+				$addedPagePositions,
 			);
 			$currentNodes = $currentScheme->getNodes() ?? [];
 			$changes['menu']['withCurrentNodes'] = $this->menuService->previewSchemeImport(
@@ -1322,6 +1327,7 @@ class ContextService {
 				$updateScheme['menu'],
 				$schemePageIds,
 				$this->previewSchemeNodes($currentNodes, $currentNodes, [], $tablesMap, $userId),
+				$addedPagePositions,
 			);
 		}
 
@@ -1563,7 +1569,7 @@ class ContextService {
 	 *
 	 * @param Context $context the application, loaded after its nodes were imported
 	 * @param list<array{exportedSlug: ?string, pageId: ?int, pageType: string, slug: ?string, title: ?string, icon: ?string, description: ?string, widgets: list<array{widget: WidgetInput, source: ?array{0: int, 1: ?int}}>, ...}> $pages
-	 * @return array<string, int> ids of the pages by the slug the scheme gives them
+	 * @return list<int> ids of the pages, in the order of `$pages`
 	 * @throws Exception
 	 * @throws \JsonException
 	 */
@@ -1612,9 +1618,7 @@ class ContextService {
 				$pageId = $page->getId();
 				$this->widgetService->insertAll($pageId, $widgets);
 			}
-			if ($resolved['exportedSlug'] !== null) {
-				$pageIds[$resolved['exportedSlug']] = $pageId;
-			}
+			$pageIds[] = $pageId;
 		}
 		return $pageIds;
 	}
@@ -1713,12 +1717,18 @@ class ContextService {
 		}
 		$withNodes = $this->contextMapper->findById($contextId, $userId);
 		$schemePageIds = [];
+		$importedPageIds = [];
 		if ($pages !== null) {
 			['pages' => $schemePages, 'skipped' => $skipped] = $this->resolveSchemePages($withNodes, array_values($pages), $nodeIds);
 			foreach ($skipped as $skip) {
 				$this->logger->warning('Skipping ' . ($skip['widgetIndex'] === null ? '' : 'widget ' . $skip['widgetIndex'] . ' of ') . 'page ' . $skip['pageIndex'] . ' of an imported scheme: ' . $skip['reason']);
 			}
-			$schemePageIds = $this->importSchemePages($withNodes, $schemePages);
+			$importedPageIds = $this->importSchemePages($withNodes, $schemePages);
+			foreach ($schemePages as $position => $schemePage) {
+				if ($schemePage['exportedSlug'] !== null) {
+					$schemePageIds[$schemePage['exportedSlug']] = $importedPageIds[$position];
+				}
+			}
 		}
 		$menuSkipped = [];
 		if ($menu !== null) {
@@ -1728,7 +1738,9 @@ class ContextService {
 				$withNodes,
 				$menu,
 				static fn (string $kind, string $uuid): ?int => $nodeRelIds[$kind][$uuid] ?? null,
-				static fn (string $slug): ?int => $schemePageIds[$slug] ?? $pageIds[$slug] ?? null,
+				static fn (string $slug): ?int => MenuService::addedPagePosition($slug) !== null
+					? ($importedPageIds[MenuService::addedPagePosition($slug)] ?? null)
+					: ($pageIds[$slug] ?? $schemePageIds[$slug] ?? null),
 			);
 			$this->logSkippedMenuItems($menuSkipped);
 		}

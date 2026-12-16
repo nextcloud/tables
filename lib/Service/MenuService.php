@@ -53,6 +53,7 @@ class MenuService {
 
 	private const ITEM = 'a menu item';
 	private const CHANGED_IN_BETWEEN = 'The menu was changed by another save in the meantime. Load it again and retry.';
+	private const ADDED_PAGE_PREFIX = '#';
 	private const START_PAGE_STAYS = 'The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.';
 
 	public function __construct(
@@ -476,8 +477,8 @@ class MenuService {
 	/**
 	 * The menu a scheme import into this application would save, as the preview shows it and
 	 * as the import takes it back: a page target names the slug of the page of the application
-	 * it stands for, or its slug in the scheme for a page the import adds, and shows the
-	 * title it gets there, an item names its group by the group's position among the
+	 * it stands for, or `#<position>` of a page the import adds, its position among the pages
+	 * the import takes, which no slug can be, and shows the title it gets there, an item names its group by the group's position among the
 	 * kept items, and only tables and views that are nodes of the application after the
 	 * import count as having come along. Both come resolved, so that the menu and the pages
 	 * of the preview agree. `refusal` says why the import of the menu would be refused, or
@@ -486,9 +487,10 @@ class MenuService {
 	 * @param list<mixed> $menu
 	 * @param array<string, ?int> $schemePageIds the page of the application for a page of the scheme by its slug in the scheme, null for a page the import adds
 	 * @param array<string, ?int> $schemeNodes the tables and views that are nodes of the application after the import, by node type and uuid (`<type>:<uuid>`)
+	 * @param array<string, int> $addedPagePositions the position of each page the import adds among the pages it takes, by its slug in the scheme
 	 * @return array{to: list<array<array-key, mixed>>, skipped: list<array{index: int, title: ?string, reason: string}>, refusal: ?string}
 	 */
-	public function previewSchemeImport(Context $context, array $menu, array $schemePageIds, array $schemeNodes): array {
+	public function previewSchemeImport(Context $context, array $menu, array $schemePageIds, array $schemeNodes, array $addedPagePositions = []): array {
 		['items' => $items, 'skipped' => $skipped] = $this->readExported(
 			$context,
 			$menu,
@@ -498,16 +500,26 @@ class MenuService {
 		);
 		$pages = $context->getPages() ?? [];
 		$positions = array_flip(array_column($items, 'index'));
-		$entries = array_map(static function (array $item) use ($positions, $pages, $context): array {
+		$entries = array_map(static function (array $item) use ($positions, $pages, $context, $addedPagePositions): array {
 			$entry = ['parent' => $item['parent'] === null ? null : $positions[$item['parent']]] + $item['entry'];
 			$pageId = $item['item']->getPageId();
 			if ($pageId !== null && isset($pages[$pageId])) {
 				$entry['target'] = ['page' => (string)$pages[$pageId]['slug']];
 				$entry['displayTitle'] = $item['item']->getTitle() ?? $pages[$pageId]['title'] ?? $context->getName();
+			} elseif ($pageId !== null && isset($addedPagePositions[$item['entry']['target']['page'] ?? ''])) {
+				$entry['target'] = ['page' => self::ADDED_PAGE_PREFIX . $addedPagePositions[$item['entry']['target']['page']]];
 			}
 			return $entry;
 		}, $items);
 		return ['to' => $entries, 'skipped' => $skipped, 'refusal' => $this->startPageRefusal($context, $items)];
+	}
+
+	/**
+	 * The position among the pages of a scheme import that a page target `#<position>` names,
+	 * or null for a slug.
+	 */
+	public static function addedPagePosition(string $page): ?int {
+		return preg_match('/^' . preg_quote(self::ADDED_PAGE_PREFIX, '/') . '(0|[1-9][0-9]*)$/', $page, $match) === 1 ? (int)$match[1] : null;
 	}
 
 	/**

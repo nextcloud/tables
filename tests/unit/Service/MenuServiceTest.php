@@ -773,6 +773,10 @@ class MenuServiceTest extends DatabaseTestCase {
 		$this->assertSame('[The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.]', $preview['refusal']);
 	}
 
+	public function testAPageTargetNamesAnAddedPageByAPositionNoSlugCanBe(): void {
+		$this->assertSame([0, 12, null, null, null], array_map(MenuService::addedPagePosition(...), ['#0', '#12', 'dashboard', '#01', 'page_3']));
+	}
+
 	public static function unusableItems(): array {
 		$link = ['title' => 'Site', 'target' => ['url' => 'https://nextcloud.com']];
 		return [
