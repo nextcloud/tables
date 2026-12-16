@@ -45,6 +45,8 @@ class RowObjectSerializerTest extends TestCase {
 			6 => $this->column(6, Column::TYPE_SELECTION, Column::SUBTYPE_SELECTION_CHECK, 'is_active'),
 			7 => $this->column(7, Column::TYPE_NUMBER, '', 'age'),
 			8 => $this->column(8, Column::TYPE_DATETIME, Column::SUBTYPE_DATETIME_TIME, 'starts_at'),
+			9 => $this->column(9, Column::TYPE_SELECTION, '', 'status'),
+			10 => $this->column(10, Column::TYPE_SELECTION, 'multi', 'labels'),
 		];
 		$this->rowSleeveMapper = $this->createMock(RowSleeveMapper::class);
 		$this->logger = $this->createMock(LoggerInterface::class);
@@ -103,7 +105,7 @@ class RowObjectSerializerTest extends TestCase {
 	public function testEveryColumnHasAPropertyAlsoWithoutAStoredCell(): void {
 		$object = $this->serializer->serialize($this->row([1 => 'Alice']));
 
-		$this->assertSame(['@self', 'name', 'meeting', 'birthday', 'website', 'project', 'is_active', 'age', 'starts_at'], array_keys($object));
+		$this->assertSame(['@self', 'name', 'meeting', 'birthday', 'website', 'project', 'is_active', 'age', 'starts_at', 'status', 'labels'], array_keys($object));
 		$this->assertSame('Alice', $object['name']);
 		$this->assertNull($object['age']);
 	}
@@ -187,9 +189,8 @@ class RowObjectSerializerTest extends TestCase {
 	}
 
 	public function testOtherValuesAndEmptyCells(): void {
-		$object = $this->serializer->serialize($this->row([1 => 'Alice', 6 => 'true', 7 => 42, 2 => '']));
+		$object = $this->serializer->serialize($this->row([1 => 'Alice', 7 => 42, 2 => '']));
 		$this->assertSame('Alice', $object['name']);
-		$this->assertSame('true', $object['is_active']);
 		$this->assertSame(42, $object['age']);
 		$this->assertNull($object['meeting']);
 	}
@@ -205,6 +206,8 @@ class RowObjectSerializerTest extends TestCase {
 			5 => 42,
 			6 => 'true',
 			7 => 42,
+			9 => 3,
+			10 => [1, 3],
 		];
 
 		$result = $converter->toCells(new RowObjectInput($this->serializer->serialize($this->row($stored))), array_values($this->columns));
@@ -217,5 +220,47 @@ class RowObjectSerializerTest extends TestCase {
 		// every column without a stored value is read as null and written back as null
 		$expected = array_map(static fn (int $columnId): mixed => $stored[$columnId] ?? null, array_combine(array_keys($this->columns), array_keys($this->columns)));
 		$this->assertSame($expected, $written);
+	}
+
+	public static function checkboxProvider(): array {
+		return [
+			'checked' => ['true', true],
+			'unchecked' => ['false', false],
+			'checked as a boolean' => [true, true],
+			'unchecked as a boolean' => [false, false],
+			'unknown text' => ['yes', false],
+			'empty' => ['', null],
+			'no cell' => [null, null],
+		];
+	}
+
+	/**
+	 * @dataProvider checkboxProvider
+	 */
+	public function testCheckboxIsABoolean(mixed $stored, ?bool $expected): void {
+		$this->assertSame($expected, $this->serializer->serialize($this->row([6 => $stored]))['is_active']);
+	}
+
+	public static function selectionProvider(): array {
+		return [
+			'option id' => [3, 3],
+			'option id as text' => ['3', 3],
+			'not an option id' => ['open', null],
+			'a fraction' => ['1.5', null],
+			'empty' => ['', null],
+			'no cell' => [null, null],
+		];
+	}
+
+	/**
+	 * @dataProvider selectionProvider
+	 */
+	public function testSingleSelectionIsTheIdOfItsOption(mixed $stored, ?int $expected): void {
+		$this->assertSame($expected, $this->serializer->serialize($this->row([9 => $stored]))['status']);
+	}
+
+	public function testMultipleSelectionIsAListOfOptionIds(): void {
+		$object = $this->serializer->serialize($this->row([10 => [1, 3]]));
+		$this->assertSame([1, 3], $object['labels']);
 	}
 }

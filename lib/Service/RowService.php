@@ -265,11 +265,13 @@ class RowService extends SuperService {
 
 		try {
 			$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $this->tableMapper->find($tableId));
-		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
+		} catch (DoesNotExistException) {
+			throw new NotFoundError('Row not found.');
+		} catch (MultipleObjectsReturnedException|Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
-		$row = $this->row2Mapper->find($rowId, $columns);
+		$row = $this->findWithColumns($rowId, $columns);
 		$this->attachAliasPayload($row, $columns);
 		return $row;
 	}
@@ -291,9 +293,24 @@ class RowService extends SuperService {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
-		$row = $this->row2Mapper->find($rowId, $columns);
+		$row = $this->findWithColumns($rowId, $columns);
 		$this->attachAliasPayload($row, $columns);
 		return $this->filterRowResult($view, $row);
+	}
+
+	/**
+	 * The row with the values of the given columns; without columns, the row with only its
+	 * metadata.
+	 *
+	 * @param Column[] $columns
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	private function findWithColumns(int $rowId, array $columns): Row2 {
+		if ($columns === []) {
+			return $this->row2Mapper->findWithoutValues($rowId);
+		}
+		return $this->row2Mapper->find($rowId, $columns);
 	}
 
 	/**
@@ -965,7 +982,10 @@ class RowService extends SuperService {
 			}
 			try {
 				$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $this->tableMapper->find($tableId));
-			} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
+			} catch (DoesNotExistException $e) {
+				$this->logger->error($e->getMessage(), ['exception' => $e]);
+				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			} catch (MultipleObjectsReturnedException|Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}

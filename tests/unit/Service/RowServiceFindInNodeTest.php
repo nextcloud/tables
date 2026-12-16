@@ -93,12 +93,36 @@ class RowServiceFindInNodeTest extends TestCase {
 	public function testFindInNodeReturnsARowOfTheTable(): void {
 		$this->row2Mapper->method('getTableIdForRow')->with(7)->willReturn(3);
 		$this->permissionsService->method('canReadRowsByElementId')->with(3, 'table', 'user1')->willReturn(true);
-		$this->columnMapper->method('findAllByTable')->with(3)->willReturn([]);
-		$this->row2Mapper->method('find')->with(7, [])->willReturn($this->row(7));
+		$columns = $this->columns([1]);
+		$this->columnMapper->method('findAllByTable')->with(3)->willReturn($columns);
+		$this->row2Mapper->method('find')->with(7, $columns)->willReturn($this->row(7));
 
 		$row = $this->rowService->findInNode(7, 3, null, 'user1');
 
 		$this->assertSame(7, $row->getId());
+	}
+
+	public function testFindInNodeReturnsARowOfATableWithoutColumnsWithItsMetadata(): void {
+		$this->row2Mapper->method('getTableIdForRow')->with(7)->willReturn(3);
+		$this->permissionsService->method('canReadRowsByElementId')->with(3, 'table', 'user1')->willReturn(true);
+		$this->columnMapper->method('findAllByTable')->with(3)->willReturn([]);
+		$this->row2Mapper->expects($this->never())->method('find');
+		$this->row2Mapper->expects($this->once())->method('findWithoutValues')->with(7)->willReturn($this->row(7));
+
+		$row = $this->rowService->findInNode(7, 3, null, 'user1');
+
+		$this->assertSame(7, $row->getId());
+		$this->assertSame([], $row->getColumnsByAlias());
+	}
+
+	public function testFindInNodeDoesNotFindARowOfATableThatNoLongerExists(): void {
+		$this->row2Mapper->method('getTableIdForRow')->willReturn(3);
+		$this->permissionsService->method('canReadRowsByElementId')->willReturn(true);
+		$this->tableMapper->method('find')->willThrowException(new DoesNotExistException('missing'));
+		$this->row2Mapper->expects($this->never())->method('find');
+
+		$this->expectException(NotFoundError::class);
+		$this->rowService->findInNode(7, 3, null, 'user1');
 	}
 
 	public function testFindInNodeDoesNotFindARowOfAnotherTable(): void {
@@ -131,12 +155,27 @@ class RowServiceFindInNodeTest extends TestCase {
 		$this->viewMapper->method('find')->with(5)->willReturn($view);
 		$this->permissionsService->method('canReadRowsByElementId')->with(5, 'view', 'user1')->willReturn(true);
 		$this->row2Mapper->method('isRowInViewPresent')->with(7, $view, 'user1')->willReturn(true);
-		$this->columnMapper->method('findAll')->willReturn([]);
+		$this->columnMapper->method('findAll')->willReturn($this->columns([1]));
 		$this->row2Mapper->method('find')->willReturn($this->row(7));
 
 		$row = $this->rowService->findInNode(7, null, 5, 'user1');
 
 		$this->assertSame(7, $row->getId());
+	}
+
+	public function testFindInNodeReturnsARowOfAViewWithoutColumnsWithItsMetadata(): void {
+		$view = $this->view(5, 3);
+		$this->viewMapper->method('find')->with(5)->willReturn($view);
+		$this->permissionsService->method('canReadRowsByElementId')->with(5, 'view', 'user1')->willReturn(true);
+		$this->row2Mapper->method('isRowInViewPresent')->with(7, $view, 'user1')->willReturn(true);
+		$this->columnMapper->method('findAll')->willReturn([]);
+		$this->row2Mapper->expects($this->never())->method('find');
+		$this->row2Mapper->expects($this->once())->method('findWithoutValues')->with(7)->willReturn($this->row(7));
+
+		$row = $this->rowService->findInNode(7, null, 5, 'user1');
+
+		$this->assertSame(7, $row->getId());
+		$this->assertSame([], $row->getColumnsByAlias());
 	}
 
 	public function testFindInNodeDoesNotFindARowOutsideTheView(): void {

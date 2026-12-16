@@ -308,7 +308,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 
 		$read = $this->readObject($created->getId());
 		$this->assertSame('2026-10-16T14:30:00+02:00', $read['birthday']);
-		$this->assertSame('true', $read['is_available']);
+		$this->assertTrue($read['is_available']);
 		$this->assertSame([0, 2], $read['skills']);
 		$this->assertSame(1, $read['status']);
 		$this->assertSame('admin', $read['owner'][0]['id']);
@@ -323,6 +323,23 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 
 		$this->useView(['owner']);
 		$this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$this->assertSameObject($read, $this->readObject($created->getId()));
+	}
+
+	public function testAnUncheckedCheckboxAndTheFirstOptionAreWrittenBackUnchanged(): void {
+		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput([
+			'name' => 'Zoe',
+			'status' => 0,
+			'is_available' => false,
+		]));
+
+		$read = $this->readObject($created->getId());
+		$this->assertFalse($read['is_available']);
+		$this->assertSame(0, $read['status']);
+
+		$this->useView(['status', 'is_available']);
+		$updated = $this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$this->assertSame([], $updated->getChangedCells());
 		$this->assertSameObject($read, $this->readObject($created->getId()));
 	}
 
