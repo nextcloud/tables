@@ -57,6 +57,11 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 			$this->columnsByName[$technicalName] = $column;
 		}
 		$this->columnsByName['status']->setSelectionOptions(json_encode([['id' => 0, 'label' => 'Active'], ['id' => 1, 'label' => 'Inactive'], ['id' => 2, 'label' => 'Pending']]));
+		$this->columnsByName['skills']->setSelectionOptions(json_encode(array_map(
+			static fn (int $id, string $label): array => ['id' => $id, 'label' => $label],
+			range(0, 13),
+			['PHP', 'JavaScript', 'SQL', 'Python', 'Java', 'React', 'Node.js', 'MongoDB', 'Docker', 'Management', 'Communication', 'Excel', 'Accounting', 'Analysis'],
+		)));
 		$columns = array_values($this->columnsByName);
 		// the database gives the columns of a table in no particular order
 		$shuffled = [$columns[3], $columns[0], $columns[9], $columns[5], $columns[1], $columns[8], $columns[2], $columns[7], $columns[4], $columns[6]];
@@ -466,6 +471,110 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 		$this->assertEqualsCanonicalizing($visible, array_column($row->jsonSerialize()['data'], 'columnId'));
 		$this->assertEqualsCanonicalizing(['name', 'department'], array_keys($row->getDataByAlias()));
 		$this->assertSame(['name', 'department'], array_keys($row->getColumnsByAlias()));
+	}
+
+	/**
+	 * A stored view filter may hold an empty group, as in [[department = IT], []].
+	 */
+	private function viewOfTheItDepartmentWithAnEmptyGroup(): void {
+		$view = new View();
+		$view->setId(self::VIEW_ID);
+		$view->setTableId(self::$testTableId);
+		$view->setColumns(json_encode([$this->columnsByName['name']->getId(), $this->columnsByName['surname']->getId(), $this->columnsByName['department']->getId()]));
+		$view->setFilter(json_encode([[['columnId' => $this->columnsByName['department']->getId(), 'operator' => 'is-equal', 'value' => 'IT']], []]));
+		$this->viewMapper->method('find')->willReturn($view);
+	}
+
+	public function testAnEmptyViewGroupDoesNotWidenTheViewForARequestFilter(): void {
+		$this->viewOfTheItDepartmentWithAnEmptyGroup();
+
+		$found = $this->rowService->findPage($this->query(['filter' => ['name' => ['is-not-equal' => 'Charlie']], 'sort' => 'name']), null, self::VIEW_ID, 'test_user');
+
+		$this->assertSame(['names' => ['Alice', 'Eve'], 'total' => 2], $this->namesOf($found));
+	}
+
+	public function testAnEmptyViewGroupDoesNotWidenTheViewForASearch(): void {
+		$this->viewOfTheItDepartmentWithAnEmptyGroup();
+
+		$found = $this->rowService->findPage($this->query(['search' => 'thompson', 'sort' => 'name']), null, self::VIEW_ID, 'test_user');
+
+		$this->assertSame(['names' => ['Alice'], 'total' => 1], $this->namesOf($found));
+	}
+
+	public static function searchOverSelectionsProvider(): array {
+		return [
+			'a single selection, option ids 0 and 1' => ['active', ['Alice', 'Bob', 'Charlie', 'Eve']],
+			'a single selection, one option' => ['pending', ['Diana']],
+			'a multi selection, option id 0' => ['php', ['Alice']],
+			'a multi selection, option id 1 and not 10' => ['javascript', ['Alice']],
+			'a multi selection, option id 10 and not 1' => ['communication', ['Bob']],
+			'a multi selection, two options' => ['java', ['Alice']],
+			'a multi selection, in several rows' => ['python', ['Alice', 'Charlie']],
+		];
+	}
+
+	/**
+	 * @dataProvider searchOverSelectionsProvider
+	 */
+	public function testSearchOverSelections(string $search, array $names): void {
+		$this->assertSame(['names' => $names, 'total' => count($names)], $this->listTable(['search' => $search, 'sort' => 'name']));
+	}
+
+	private function insertCell(string $type, int $rowId, string $columnName, string $value): void {
+		$qb = $this->connection->getQueryBuilder();
+		$qb->insert('tables_row_cells_' . $type)
+			->setValue('row_id', $qb->createNamedParameter($rowId))
+			->setValue('column_id', $qb->createNamedParameter($this->columnsByName[$columnName]->getId()))
+			->setValue('value', $qb->createNamedParameter($value))
+			->setValue('last_edit_at', $qb->createNamedParameter(date('Y-m-d H:i:s')))
+			->setValue('last_edit_by', $qb->createNamedParameter('user1'))
+			->executeStatement();
+	}
+
+	/**
+	 * Option ids 0, 1 and 10, with Frank added as a row whose status is option 10 and whose
+	 * skills are [10]. Bob's status is 1 and his skills include 10; Alice's include 0 and 1.
+	 */
+	public function testASearchMatchesSelectionOptionIdsExactly(): void {
+		$options = json_encode([['id' => 0, 'label' => 'Qzero'], ['id' => 1, 'label' => 'Qone'], ['id' => 10, 'label' => 'Qten']]);
+		$this->columnsByName['status']->setSelectionOptions($options);
+		$this->columnsByName['skills']->setSelectionOptions($options);
+		$frankId = $this->createTestRow(self::$testTableId)['id'];
+		$this->insertCell('text', $frankId, 'name', 'Frank');
+		$this->insertCell('selection', $frankId, 'status', '10');
+		$this->insertCell('selection', $frankId, 'skills', '[10]');
+
+		try {
+			$this->assertSame(['names' => ['Alice', 'Charlie', 'Eve'], 'total' => 3], $this->listTable(['search' => 'qzero', 'sort' => 'name']));
+			$this->assertSame(['names' => ['Alice', 'Bob'], 'total' => 2], $this->listTable(['search' => 'qone', 'sort' => 'name']));
+			$this->assertSame(['names' => ['Bob', 'Frank'], 'total' => 2], $this->listTable(['search' => 'qten', 'sort' => 'name']));
+		} finally {
+			foreach (['text', 'selection'] as $type) {
+				$qb = $this->connection->getQueryBuilder();
+				$qb->delete('tables_row_cells_' . $type)->where($qb->expr()->eq('row_id', $qb->createNamedParameter($frankId)))->executeStatement();
+			}
+			$qb = $this->connection->getQueryBuilder();
+			$qb->delete('tables_row_sleeves')->where($qb->expr()->eq('id', $qb->createNamedParameter($frankId)))->executeStatement();
+		}
+	}
+
+	public function testASearchInAViewWithSeveralGroupsStaysInTheView(): void {
+		$view = new View();
+		$view->setId(self::VIEW_ID);
+		$view->setTableId(self::$testTableId);
+		$view->setColumns(json_encode(array_map(fn (string $name): int => $this->columnsByName[$name]->getId(), ['name', 'surname', 'department', 'status'])));
+		$view->setFilter(json_encode([
+			[['columnId' => $this->columnsByName['department']->getId(), 'operator' => 'is-equal', 'value' => 'IT']],
+			[['columnId' => $this->columnsByName['name']->getId(), 'operator' => 'is-equal', 'value' => 'Diana']],
+		]));
+		$this->viewMapper->method('find')->willReturn($view);
+
+		$list = fn (array $parameters): array => $this->namesOf($this->rowService->findPage($this->query($parameters + ['sort' => 'name']), null, self::VIEW_ID, 'test_user'));
+
+		$this->assertSame(['names' => ['Alice'], 'total' => 1], $list(['search' => 'thompson']));
+		$this->assertSame(['names' => ['Diana'], 'total' => 1], $list(['search' => 'pending']));
+		$this->assertSame(['names' => ['Alice', 'Charlie', 'Eve'], 'total' => 3], $list(['search' => 'active']));
+		$this->assertSame(['names' => ['Alice'], 'total' => 2], $list(['search' => 'active', 'filter' => ['name' => ['is-not-equal' => 'Eve']], 'limit' => '1']));
 	}
 
 	public function testASearchInAViewWithoutSearchableColumnsReturnsNothing(): void {
