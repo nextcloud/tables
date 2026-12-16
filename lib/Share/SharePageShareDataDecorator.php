@@ -170,6 +170,10 @@ class SharePageShareDataDecorator implements IShare {
 		throw new LogicException('Not implemented: read only object');
 	}
 
+	public function getProviderId(): string {
+		return Application::APP_ID;
+	}
+
 	public function setNode(Node $node): never {
 		throw new LogicException('Not implemented: read only object');
 	}
