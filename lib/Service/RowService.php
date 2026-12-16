@@ -200,7 +200,7 @@ class RowService extends SuperService {
 		}
 
 		$allColumnIds = array_map(static fn (Column $column): int => $column->getId(), $columns);
-		$total = $this->row2Mapper->countRows($tableId, $allColumnIds, $criteria['filter'], $filterUserId);
+		$total = $this->row2Mapper->countRows($tableId, $allColumnIds, $criteria['filter'], $filterUserId, $criteria['search']);
 		// without columns to return, as for metadata only or a table or view without columns,
 		// the rows are read from their sleeves
 		if ($criteria['columnIds'] === []) {
@@ -211,6 +211,7 @@ class RowService extends SuperService {
 				$query->offset,
 				$criteria['filter'] ?: null,
 				$criteria['sort'] ?: null,
+				$criteria['search'] ?: null,
 			);
 		} else {
 			$rows = $this->row2Mapper->findAll(
@@ -221,6 +222,7 @@ class RowService extends SuperService {
 				$criteria['filter'] ?: null,
 				$criteria['sort'] ?: null,
 				$filterUserId,
+				$criteria['search'] ?: null,
 			);
 		}
 		$this->attachAliasPayloads($rows, $columns);

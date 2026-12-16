@@ -288,41 +288,55 @@ class RowQueryResolverTest extends TestCase {
 		]], $criteria['filter']);
 	}
 
+	public function testWithoutASearchTheSearchIsEmpty(): void {
+		$criteria = $this->resolve(['filter' => ['name' => 'jane']]);
+
+		$this->assertSame([], $criteria['search']);
+		$this->assertFalse($criteria['matchesNothing']);
+	}
+
 	public function testSearchMatchesTextCellsAndSelectionLabels(): void {
 		$criteria = $this->resolve(['search' => 'act']);
 
+		$this->assertSame([], $criteria['filter']);
 		$this->assertSame([
 			[['columnId' => 1, 'operator' => 'contains', 'value' => 'act', 'literal' => true]],
 			[['columnId' => 3, 'operator' => 'is-equal', 'value' => '0', 'literal' => true]],
 			[['columnId' => 3, 'operator' => 'is-equal', 'value' => '1', 'literal' => true]],
-		], $criteria['filter']);
+		], $criteria['search']);
 	}
 
 	public function testSearchOnAMultiSelectionMatchesTheItem(): void {
 		$criteria = $this->resolve(['search' => 'urg', 'fields' => 'tags'], [], [], [$this->columns[3]]);
 
-		$this->assertSame([[['columnId' => 4, 'operator' => 'contains', 'value' => '5', 'literal' => true]]], $criteria['filter']);
+		$this->assertSame([[['columnId' => 4, 'operator' => 'contains', 'value' => '5', 'literal' => true]]], $criteria['search']);
 	}
 
-	public function testSearchIsCombinedWithTheViewFilterAndTheRequestFilters(): void {
-		$viewFilter = [[['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18']]];
+	public function testSearchIsKeptApartFromTheViewFilterAndTheRequestFilters(): void {
+		$viewFilter = [
+			[['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18']],
+			[['columnId' => 2, 'operator' => 'is-lower-than', 'value' => '5']],
+		];
 
 		$criteria = $this->resolve(['search' => 'later', 'filter' => ['name' => 'jane']], $viewFilter);
 
 		$this->assertSame([[
 			['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18'],
 			['columnId' => 1, 'operator' => 'is-equal', 'value' => 'jane', 'literal' => true],
-			['columnId' => 1, 'operator' => 'contains', 'value' => 'later', 'literal' => true],
 		], [
-			['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18'],
+			['columnId' => 2, 'operator' => 'is-lower-than', 'value' => '5'],
 			['columnId' => 1, 'operator' => 'is-equal', 'value' => 'jane', 'literal' => true],
-			['columnId' => 4, 'operator' => 'contains', 'value' => '6', 'literal' => true],
 		]], $criteria['filter']);
+		$this->assertSame([
+			[['columnId' => 1, 'operator' => 'contains', 'value' => 'later', 'literal' => true]],
+			[['columnId' => 4, 'operator' => 'contains', 'value' => '6', 'literal' => true]],
+		], $criteria['search']);
 	}
 
 	public function testASearchNoColumnCanMatchMatchesNothing(): void {
 		$criteria = $this->resolve(['search' => 'anything'], [], [], [$this->columns[1]]);
 
+		$this->assertSame([], $criteria['search']);
 		$this->assertTrue($criteria['matchesNothing']);
 	}
 
@@ -338,8 +352,7 @@ class RowQueryResolverTest extends TestCase {
 		]], $this->resolve(['filter' => ['name' => 'jane']], $viewFilter)['filter']);
 		$this->assertSame([[
 			['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18'],
-			['columnId' => 4, 'operator' => 'contains', 'value' => '6', 'literal' => true],
-		]], $this->resolve(['search' => 'later', 'fields' => 'tags'], $viewFilter, [], [$this->columns[1], $this->columns[3]])['filter']);
+		]], $this->resolve(['search' => 'later'], $viewFilter)['filter']);
 	}
 
 	public function testAViewWithOnlyEmptyGroupsHasNoFilter(): void {
@@ -347,10 +360,6 @@ class RowQueryResolverTest extends TestCase {
 		$this->assertSame([[
 			['columnId' => 1, 'operator' => 'is-equal', 'value' => 'jane', 'literal' => true],
 		]], $this->resolve(['filter' => ['name' => 'jane']], [[], []])['filter']);
-		$this->assertSame([
-			[['columnId' => 1, 'operator' => 'contains', 'value' => 'act', 'literal' => true]],
-			[['columnId' => 3, 'operator' => 'is-equal', 'value' => '0', 'literal' => true]],
-			[['columnId' => 3, 'operator' => 'is-equal', 'value' => '1', 'literal' => true]],
-		], $this->resolve(['search' => 'act'], [[]])['filter']);
+		$this->assertSame([], $this->resolve(['search' => 'act'], [[]])['filter']);
 	}
 }

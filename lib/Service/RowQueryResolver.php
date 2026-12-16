@@ -21,12 +21,13 @@ use OCA\Tables\Model\RowListQuery;
  * table or view, and builds the filter and sort that Row2Mapper understands.
  *
  * Filters are a list of OR groups, each a list of filters that must all match. The view
- * filter always applies: the request filters and one search condition are added to each
- * of its OR groups, so a request can never widen the view.
+ * filter always applies: the request filters are added to each of its OR groups, so a
+ * request can never widen the view. The search is a separate list of OR groups, which a
+ * row has to match as well.
  *
  * @psalm-type ResolvedFilter = array{columnId: int, operator: string, value: string, literal?: true}
  * @psalm-type ResolvedSortRule = array{columnId: int, mode: 'ASC'|'DESC'}
- * @psalm-type RowListCriteria = array{columnIds: list<int>, filter: list<list<ResolvedFilter>>, sort: list<ResolvedSortRule>, matchesNothing: bool}
+ * @psalm-type RowListCriteria = array{columnIds: list<int>, filter: list<list<ResolvedFilter>>, search: list<list<ResolvedFilter>>, sort: list<ResolvedSortRule>, matchesNothing: bool}
  */
 class RowQueryResolver {
 	public const META_FIELDS = [
@@ -117,11 +118,12 @@ class RowQueryResolver {
 			fn (array $filter): array => $this->resolveFilter($filter, $columnsByName),
 			$query->filters,
 		);
-		$searchFilters = $query->search === null ? [null] : $this->buildSearchFilters($query->search, $columns);
+		$searchFilters = $query->search === null ? null : $this->buildSearchFilters($query->search, $columns);
 
 		return [
 			'columnIds' => $this->resolveFields($query->fields, $columns, $columnsByName),
-			'filter' => $this->combineFilters($viewFilter, $requestFilters, $searchFilters),
+			'filter' => $this->combineFilters($viewFilter, $requestFilters),
+			'search' => array_map(static fn (array $searchFilter): array => [$searchFilter], $searchFilters ?? []),
 			'sort' => $query->sort === [] ? $defaultSort : $this->resolveSort($query->sort, $columnsByName),
 			'matchesNothing' => $searchFilters === [],
 		];
@@ -331,10 +333,9 @@ class RowQueryResolver {
 	/**
 	 * @param array $viewFilter empty groups are left out; a view without groups has no filter
 	 * @param list<ResolvedFilter> $requestFilters
-	 * @param list<ResolvedFilter|null> $searchFilters null stands for no search
 	 * @return list<list<ResolvedFilter>>
 	 */
-	private function combineFilters(array $viewFilter, array $requestFilters, array $searchFilters): array {
+	private function combineFilters(array $viewFilter, array $requestFilters): array {
 		// an empty group adds no condition, as when the view filter is read (FilterSet);
 		// combined with the request filters it would match rows outside the view
 		$viewGroups = array_values(array_filter($viewFilter, static fn ($viewGroup): bool => $viewGroup !== []));
@@ -344,14 +345,9 @@ class RowQueryResolver {
 
 		$combinedGroups = [];
 		foreach ($viewGroups as $viewGroup) {
-			foreach ($searchFilters as $searchFilter) {
-				$group = [...array_values($viewGroup), ...$requestFilters];
-				if ($searchFilter !== null) {
-					$group[] = $searchFilter;
-				}
-				if ($group !== []) {
-					$combinedGroups[] = $group;
-				}
+			$group = [...array_values($viewGroup), ...$requestFilters];
+			if ($group !== []) {
+				$combinedGroups[] = $group;
 			}
 		}
 		return $combinedGroups;

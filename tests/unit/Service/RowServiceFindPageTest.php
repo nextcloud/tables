@@ -55,6 +55,11 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 			$this->columnsByName[$technicalName] = $column;
 		}
 		$this->columnsByName['status']->setSelectionOptions(json_encode([['id' => 0, 'label' => 'Active'], ['id' => 1, 'label' => 'Inactive'], ['id' => 2, 'label' => 'Pending']]));
+		$this->columnsByName['skills']->setSelectionOptions(json_encode(array_map(
+			static fn (int $id, string $label): array => ['id' => $id, 'label' => $label],
+			range(0, 13),
+			['PHP', 'JavaScript', 'SQL', 'Python', 'Java', 'React', 'Node.js', 'MongoDB', 'Docker', 'Management', 'Communication', 'Excel', 'Accounting', 'Analysis'],
+		)));
 		$columns = array_values($this->columnsByName);
 		$this->columnMapper->method('findAllByTable')->willReturnCallback(
 			static fn (int $tableId): array => $tableId === self::$testTableId ? $columns : [],
@@ -359,6 +364,44 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 		$found = $this->rowService->findPage($this->query(['search' => 'thompson', 'sort' => 'name']), null, self::VIEW_ID, 'test_user');
 
 		$this->assertSame(['names' => ['Alice'], 'total' => 1], $this->namesOf($found));
+	}
+
+	public static function searchOverSelectionsProvider(): array {
+		return [
+			'a single selection, option ids 0 and 1' => ['active', ['Alice', 'Bob', 'Charlie', 'Eve']],
+			'a single selection, one option' => ['pending', ['Diana']],
+			'a multi selection, option id 0' => ['php', ['Alice']],
+			'a multi selection, option id 1 and not 10' => ['javascript', ['Alice']],
+			'a multi selection, option id 10 and not 1' => ['communication', ['Bob']],
+			'a multi selection, two options' => ['java', ['Alice']],
+			'a multi selection, in several rows' => ['python', ['Alice', 'Charlie']],
+		];
+	}
+
+	/**
+	 * @dataProvider searchOverSelectionsProvider
+	 */
+	public function testSearchOverSelections(string $search, array $names): void {
+		$this->assertSame(['names' => $names, 'total' => count($names)], $this->listTable(['search' => $search, 'sort' => 'name']));
+	}
+
+	public function testASearchInAViewWithSeveralGroupsStaysInTheView(): void {
+		$view = new View();
+		$view->setId(self::VIEW_ID);
+		$view->setTableId(self::$testTableId);
+		$view->setColumns(json_encode(array_map(fn (string $name): int => $this->columnsByName[$name]->getId(), ['name', 'surname', 'department', 'status'])));
+		$view->setFilter(json_encode([
+			[['columnId' => $this->columnsByName['department']->getId(), 'operator' => 'is-equal', 'value' => 'IT']],
+			[['columnId' => $this->columnsByName['name']->getId(), 'operator' => 'is-equal', 'value' => 'Diana']],
+		]));
+		$this->viewMapper->method('find')->willReturn($view);
+
+		$list = fn (array $parameters): array => $this->namesOf($this->rowService->findPage($this->query($parameters + ['sort' => 'name']), null, self::VIEW_ID, 'test_user'));
+
+		$this->assertSame(['names' => ['Alice'], 'total' => 1], $list(['search' => 'thompson']));
+		$this->assertSame(['names' => ['Diana'], 'total' => 1], $list(['search' => 'pending']));
+		$this->assertSame(['names' => ['Alice', 'Charlie', 'Eve'], 'total' => 3], $list(['search' => 'active']));
+		$this->assertSame(['names' => ['Alice'], 'total' => 2], $list(['search' => 'active', 'filter' => ['name' => ['is-not-equal' => 'Eve']], 'limit' => '1']));
 	}
 
 	public function testASearchInAViewWithoutSearchableColumnsReturnsNothing(): void {
