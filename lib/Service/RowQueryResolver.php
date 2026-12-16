@@ -293,7 +293,7 @@ class RowQueryResolver {
 	}
 
 	/**
-	 * One condition per searchable column, of which a row has to match at least one.
+	 * At most one condition per searchable column, of which a row has to match at least one.
 	 * An empty list means no column can match the search.
 	 *
 	 * @param Column[] $columns
@@ -307,7 +307,10 @@ class RowQueryResolver {
 				continue;
 			}
 			if ($column->getType() === Column::TYPE_SELECTION && $column->getSubtype() !== Column::SUBTYPE_SELECTION_CHECK) {
-				array_push($searchFilters, ...$this->buildSelectionSearchFilters($search, $column));
+				$selectionSearchFilter = $this->buildSelectionSearchFilter($search, $column);
+				if ($selectionSearchFilter !== null) {
+					$searchFilters[] = $selectionSearchFilter;
+				}
 			}
 		}
 		return $searchFilters;
@@ -315,19 +318,21 @@ class RowQueryResolver {
 
 	/**
 	 * Selection cells store option ids, so the search looks up the options whose label
-	 * matches and filters on their ids.
+	 * matches and filters on any of their ids, or returns null when none matches.
 	 *
-	 * @return list<ResolvedFilter>
+	 * @return ResolvedFilter|null
 	 */
-	private function buildSelectionSearchFilters(string $search, Column $column): array {
-		$operator = $column->getSubtype() === self::SUBTYPE_MULTI ? FilterOperator::CONTAINS : FilterOperator::IS_EQUAL;
-		$searchFilters = [];
+	private function buildSelectionSearchFilter(string $search, Column $column): ?array {
+		$optionIds = [];
 		foreach ($column->getSelectionOptionsArray() ?? [] as $option) {
 			if (mb_stripos((string)$option['label'], $search) !== false) {
-				$searchFilters[] = ['columnId' => $column->getId(), 'operator' => $operator->value, 'value' => (string)$option['id'], 'literal' => true];
+				$optionIds[] = (string)$option['id'];
 			}
 		}
-		return $searchFilters;
+		if ($optionIds === []) {
+			return null;
+		}
+		return ['columnId' => $column->getId(), 'operator' => FilterOperator::CONTAINS_ITEM->value, 'value' => json_encode($optionIds, JSON_THROW_ON_ERROR), 'literal' => true];
 	}
 
 	/**

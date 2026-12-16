@@ -385,6 +385,44 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 		$this->assertSame(['names' => $names, 'total' => count($names)], $this->listTable(['search' => $search, 'sort' => 'name']));
 	}
 
+	private function insertCell(string $type, int $rowId, string $columnName, string $value): void {
+		$qb = $this->connection->getQueryBuilder();
+		$qb->insert('tables_row_cells_' . $type)
+			->setValue('row_id', $qb->createNamedParameter($rowId))
+			->setValue('column_id', $qb->createNamedParameter($this->columnsByName[$columnName]->getId()))
+			->setValue('value', $qb->createNamedParameter($value))
+			->setValue('last_edit_at', $qb->createNamedParameter(date('Y-m-d H:i:s')))
+			->setValue('last_edit_by', $qb->createNamedParameter('user1'))
+			->executeStatement();
+	}
+
+	/**
+	 * Option ids 0, 1 and 10, with Frank added as a row whose status is option 10 and whose
+	 * skills are [10]. Bob's status is 1 and his skills include 10; Alice's include 0 and 1.
+	 */
+	public function testASearchMatchesSelectionOptionIdsExactly(): void {
+		$options = json_encode([['id' => 0, 'label' => 'Qzero'], ['id' => 1, 'label' => 'Qone'], ['id' => 10, 'label' => 'Qten']]);
+		$this->columnsByName['status']->setSelectionOptions($options);
+		$this->columnsByName['skills']->setSelectionOptions($options);
+		$frankId = $this->createTestRow(self::$testTableId)['id'];
+		$this->insertCell('text', $frankId, 'name', 'Frank');
+		$this->insertCell('selection', $frankId, 'status', '10');
+		$this->insertCell('selection', $frankId, 'skills', '[10]');
+
+		try {
+			$this->assertSame(['names' => ['Alice', 'Charlie', 'Eve'], 'total' => 3], $this->listTable(['search' => 'qzero', 'sort' => 'name']));
+			$this->assertSame(['names' => ['Alice', 'Bob'], 'total' => 2], $this->listTable(['search' => 'qone', 'sort' => 'name']));
+			$this->assertSame(['names' => ['Bob', 'Frank'], 'total' => 2], $this->listTable(['search' => 'qten', 'sort' => 'name']));
+		} finally {
+			foreach (['text', 'selection'] as $type) {
+				$qb = $this->connection->getQueryBuilder();
+				$qb->delete('tables_row_cells_' . $type)->where($qb->expr()->eq('row_id', $qb->createNamedParameter($frankId)))->executeStatement();
+			}
+			$qb = $this->connection->getQueryBuilder();
+			$qb->delete('tables_row_sleeves')->where($qb->expr()->eq('id', $qb->createNamedParameter($frankId)))->executeStatement();
+		}
+	}
+
 	public function testASearchInAViewWithSeveralGroupsStaysInTheView(): void {
 		$view = new View();
 		$view->setId(self::VIEW_ID);
