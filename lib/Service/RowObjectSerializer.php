@@ -133,6 +133,10 @@ class RowObjectSerializer {
 	 * @param array<int, true> $relationTargets the existing target row ids, as keys
 	 */
 	private function value(Column $column, mixed $value, array $relationTargets): mixed {
+		if ($this->isCheckbox($column)) {
+			// a checkbox without a value reads as its column default, as filters count it
+			return $this->check($value === null || $value === '' ? $column->getSelectionDefault() : $value);
+		}
 		if ($value === null || $value === '') {
 			return null;
 		}
@@ -140,10 +144,13 @@ class RowObjectSerializer {
 			$this->isPlainDatetime($column) => $this->isoDatetime((string)$value, $this->instanceTimezone->get()) ?? $value,
 			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($value),
 			$column->getType() === Column::TYPE_RELATION => $this->relation((int)$value, $relationTargets),
-			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_SELECTION_CHECK => $this->check($value),
 			$column->getType() === Column::TYPE_SELECTION && ($column->getSubtype() ?? '') === '' => $this->selection($value),
 			default => $value,
 		};
+	}
+
+	private function isCheckbox(Column $column): bool {
+		return $column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_SELECTION_CHECK;
 	}
 
 	/**

@@ -229,8 +229,8 @@ class RowObjectSerializerTest extends TestCase {
 			'checked as a boolean' => [true, true],
 			'unchecked as a boolean' => [false, false],
 			'unknown text' => ['yes', false],
-			'empty' => ['', null],
-			'no cell' => [null, null],
+			'empty' => ['', false],
+			'no cell' => [null, false],
 		];
 	}
 
@@ -239,6 +239,25 @@ class RowObjectSerializerTest extends TestCase {
 	 */
 	public function testCheckboxIsABoolean(mixed $stored, ?bool $expected): void {
 		$this->assertSame($expected, $this->serializer->serialize($this->row([6 => $stored]))['is_active']);
+	}
+
+	public static function checkboxDefaultProvider(): array {
+		return [
+			'no cell, checked by default' => [null, 'true', true],
+			'empty, checked by default' => ['', 'true', true],
+			'no cell, unchecked by default' => [null, 'false', false],
+			'no cell, without a default' => [null, null, false],
+			'a stored value over a checked default' => ['false', 'true', false],
+		];
+	}
+
+	/**
+	 * @dataProvider checkboxDefaultProvider
+	 */
+	public function testCheckboxWithoutAValueReadsAsItsDefault(mixed $stored, ?string $default, bool $expected): void {
+		$this->columns[6]->setSelectionDefault($default);
+		$values = $stored === null ? [] : [6 => $stored];
+		$this->assertSame($expected, $this->serializer->serialize($this->row($values))['is_active']);
 	}
 
 	public static function selectionProvider(): array {
