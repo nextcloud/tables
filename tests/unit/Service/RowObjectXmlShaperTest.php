@@ -208,6 +208,8 @@ class RowObjectXmlShaperTest extends TestCase {
 			'starts' => null,
 			'blank' => '',
 			'done' => false,
+			'active' => true,
+			'status' => 3,
 			'12' => 'imported',
 		];
 
@@ -234,6 +236,8 @@ class RowObjectXmlShaperTest extends TestCase {
 			$this->assertNull($row->blank['nil']);
 			$this->assertSame('', (string)$row->blank);
 			$this->assertSame('false', (string)$row->done);
+			$this->assertSame('true', (string)$row->active);
+			$this->assertSame('3', (string)$row->status);
 			$this->assertSame('12', (string)$row->element['name']);
 			$this->assertSame('imported', (string)$row->element->value);
 		}

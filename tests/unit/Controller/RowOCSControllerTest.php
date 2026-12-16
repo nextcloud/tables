@@ -236,6 +236,8 @@ class RowOCSControllerTest extends TestCase {
 		$this->assertSame($shaped, $row->getData());
 		$this->assertSame(Http::STATUS_OK, $rows->getStatus());
 		$this->assertSame([$shaped], $rows->getData()['results']);
+		$this->assertSame(['results', 'total', 'limit', 'page', 'pages'], array_keys($rows->getData()));
+		$this->assertSame(1, $rows->getData()['total']);
 		$xml = simplexml_load_string((new V2Response($row, 'xml'))->render());
 		$this->assertSame('7', (string)$xml->data->self['id']);
 		$this->assertSame(self::UUID, (string)$xml->data->self['uuid']);

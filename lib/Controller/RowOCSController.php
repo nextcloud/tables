@@ -122,7 +122,8 @@ class RowOCSController extends AOCSController {
 				$view = $this->viewService->find($nodeId, false, $this->userId);
 				return new DataResponse($this->federationService->createRow($view, $data) + ['uuid' => null]);
 			}
-			return new DataResponse($this->shapeRow($this->rowService->create($tableId, $viewId, $newRowData), $rowShape));
+			$response = new DataResponse($this->shapeRow($this->rowService->create($tableId, $viewId, $newRowData), $rowShape));
+			return $rowShape === RowShape::Object ? $this->inResponseFormat($response, $this->rowObjectXmlShaper->shapeRow(...)) : $response;
 		} catch (RowValidationError $e) {
 			return $this->rowValidationError($e);
 		} catch (BadRequestError $e) {
@@ -190,15 +191,18 @@ class RowOCSController extends AOCSController {
 			}
 
 			$found = $this->rowService->findPage($query, $tableId, $viewId, $this->userId);
-			return new DataResponse([
+			$response = new DataResponse([
 				'results' => $rowShape === RowShape::Object
-					? $this->rowObjects($found['rows'])
+					? $this->rowObjectSerializer->serializeAll(array_values($found['rows']))
 					: array_values(array_map(static fn ($row) => $row->jsonSerialize(), $found['rows'])),
 				'total' => $found['total'],
 				'limit' => $query->limit,
 				'page' => $query->getPage(),
 				'pages' => max(1, (int)ceil($found['total'] / $query->limit)),
 			]);
+			return $rowShape === RowShape::Object
+				? $this->inResponseFormat($response, fn (array $page): array => ['results' => $this->rowObjectXmlShaper->shapeRows($page['results'])] + $page)
+				: $response;
 		} catch (BadRequestError $e) {
 			return $this->handleBadRequestError($e);
 		} catch (NotFoundError $e) {
@@ -239,7 +243,8 @@ class RowOCSController extends AOCSController {
 			if ($this->isFederated($tableId, $viewId)) {
 				throw new BadRequestError('Getting a single row is not supported for federated tables and views.');
 			}
-			return new DataResponse($this->shapeRow($this->rowService->findInNode($rowId, $tableId, $viewId, $this->userId), $rowShape));
+			$response = new DataResponse($this->shapeRow($this->rowService->findInNode($rowId, $tableId, $viewId, $this->userId), $rowShape));
+			return $rowShape === RowShape::Object ? $this->inResponseFormat($response, $this->rowObjectXmlShaper->shapeRow(...)) : $response;
 		} catch (BadRequestError $e) {
 			return $this->handleBadRequestError($e);
 		} catch (NotFoundError $e) {
@@ -299,7 +304,8 @@ class RowOCSController extends AOCSController {
 				$view = $this->viewService->find($nodeId, false, $this->userId);
 				return new DataResponse($this->federationService->updateRow($view, $rowId, $data) + ['uuid' => null]);
 			}
-			return new DataResponse($this->shapeRow($this->rowService->updateSet($rowId, $viewId, $values, $this->userId, $tableId), $rowShape));
+			$response = new DataResponse($this->shapeRow($this->rowService->updateSet($rowId, $viewId, $values, $this->userId, $tableId), $rowShape));
+			return $rowShape === RowShape::Object ? $this->inResponseFormat($response, $this->rowObjectXmlShaper->shapeRow(...)) : $response;
 		} catch (RowValidationError $e) {
 			return $this->rowValidationError($e);
 		} catch (BadRequestError $e) {
@@ -371,27 +377,29 @@ class RowOCSController extends AOCSController {
 		if ($rowShape === RowShape::Cells) {
 			return $row->jsonSerialize();
 		}
-		$object = $this->rowObjectSerializer->serialize($row);
-		return $this->isXmlResponse() ? $this->rowObjectXmlShaper->shapeRow($object) : $object;
-	}
-
-	/**
-	 * @param Row2[] $rows
-	 * @return list<TablesRowObject>
-	 * @throws InternalError
-	 */
-	private function rowObjects(array $rows): array {
-		$objects = $this->rowObjectSerializer->serializeAll(array_values($rows));
-		return $this->isXmlResponse() ? $this->rowObjectXmlShaper->shapeRows($objects) : $objects;
+		return $this->rowObjectSerializer->serialize($row);
 	}
 
 	/**
 	 * @return DataResponse<Http::STATUS_BAD_REQUEST, TablesRowValidationError, array{}>
 	 */
 	private function rowValidationError(RowValidationError $e): DataResponse {
-		$response = $this->handleRowValidationError($e);
+		return $this->inResponseFormat($this->handleRowValidationError($e), $this->rowObjectXmlShaper->shapeValidationError(...));
+	}
+
+	/**
+	 * The response in the format OCS renders: for XML, its data, which is in the object
+	 * shape, is replaced by the form RowObjectXmlShaper gives it. The declared data type of
+	 * the response describes the JSON form, so it does not describe the data then.
+	 *
+	 * @template TResponse of DataResponse
+	 * @param TResponse $response
+	 * @param \Closure(mixed): array<array-key, mixed> $shapeForXml
+	 * @return TResponse
+	 */
+	private function inResponseFormat(DataResponse $response, \Closure $shapeForXml): DataResponse {
 		if ($this->isXmlResponse()) {
-			$response->setData($this->rowObjectXmlShaper->shapeValidationError($response->getData()));
+			$response->setData($shapeForXml($response->getData()));
 		}
 		return $response;
 	}
