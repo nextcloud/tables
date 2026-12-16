@@ -206,6 +206,8 @@ class RowObjectSerializerTest extends TestCase {
 			5 => 42,
 			6 => 'true',
 			7 => 42,
+			9 => 3,
+			10 => [1, 3],
 		];
 
 		$result = $converter->toCells(new RowObjectInput($this->serializer->serialize($this->row($stored))), array_values($this->columns));
