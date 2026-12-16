@@ -329,13 +329,18 @@ class RowQueryResolver {
 	}
 
 	/**
-	 * @param array $viewFilter
+	 * @param array $viewFilter empty groups are left out; a view without groups has no filter
 	 * @param list<ResolvedFilter> $requestFilters
 	 * @param list<ResolvedFilter|null> $searchFilters null stands for no search
 	 * @return list<list<ResolvedFilter>>
 	 */
 	private function combineFilters(array $viewFilter, array $requestFilters, array $searchFilters): array {
-		$viewGroups = $viewFilter === [] ? [[]] : array_values($viewFilter);
+		// an empty group adds no condition, as when the view filter is read (FilterSet);
+		// combined with the request filters it would match rows outside the view
+		$viewGroups = array_values(array_filter($viewFilter, static fn ($viewGroup): bool => $viewGroup !== []));
+		if ($viewGroups === []) {
+			$viewGroups = [[]];
+		}
 
 		$combinedGroups = [];
 		foreach ($viewGroups as $viewGroup) {

@@ -325,4 +325,32 @@ class RowQueryResolverTest extends TestCase {
 
 		$this->assertTrue($criteria['matchesNothing']);
 	}
+
+	public function testAnEmptyViewGroupDoesNotWidenTheView(): void {
+		$viewFilter = [[['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18']], []];
+
+		$this->assertSame([[
+			['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18'],
+		]], $this->resolve([], $viewFilter)['filter']);
+		$this->assertSame([[
+			['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18'],
+			['columnId' => 1, 'operator' => 'is-equal', 'value' => 'jane', 'literal' => true],
+		]], $this->resolve(['filter' => ['name' => 'jane']], $viewFilter)['filter']);
+		$this->assertSame([[
+			['columnId' => 2, 'operator' => 'is-greater-than', 'value' => '18'],
+			['columnId' => 4, 'operator' => 'contains', 'value' => '6', 'literal' => true],
+		]], $this->resolve(['search' => 'later', 'fields' => 'tags'], $viewFilter, [], [$this->columns[1], $this->columns[3]])['filter']);
+	}
+
+	public function testAViewWithOnlyEmptyGroupsHasNoFilter(): void {
+		$this->assertSame([], $this->resolve([], [[], []])['filter']);
+		$this->assertSame([[
+			['columnId' => 1, 'operator' => 'is-equal', 'value' => 'jane', 'literal' => true],
+		]], $this->resolve(['filter' => ['name' => 'jane']], [[], []])['filter']);
+		$this->assertSame([
+			[['columnId' => 1, 'operator' => 'contains', 'value' => 'act', 'literal' => true]],
+			[['columnId' => 3, 'operator' => 'is-equal', 'value' => '0', 'literal' => true]],
+			[['columnId' => 3, 'operator' => 'is-equal', 'value' => '1', 'literal' => true]],
+		], $this->resolve(['search' => 'act'], [[]])['filter']);
+	}
 }

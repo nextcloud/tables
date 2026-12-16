@@ -333,6 +333,34 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 		$this->assertSame(['names' => ['Alice', 'Eve'], 'total' => 2], $this->namesOf($found));
 	}
 
+	/**
+	 * A stored view filter may hold an empty group, as in [[department = IT], []].
+	 */
+	private function viewOfTheItDepartmentWithAnEmptyGroup(): void {
+		$view = new View();
+		$view->setId(self::VIEW_ID);
+		$view->setTableId(self::$testTableId);
+		$view->setColumns(json_encode([$this->columnsByName['name']->getId(), $this->columnsByName['surname']->getId(), $this->columnsByName['department']->getId()]));
+		$view->setFilter(json_encode([[['columnId' => $this->columnsByName['department']->getId(), 'operator' => 'is-equal', 'value' => 'IT']], []]));
+		$this->viewMapper->method('find')->willReturn($view);
+	}
+
+	public function testAnEmptyViewGroupDoesNotWidenTheViewForARequestFilter(): void {
+		$this->viewOfTheItDepartmentWithAnEmptyGroup();
+
+		$found = $this->rowService->findPage($this->query(['filter' => ['name' => ['is-not-equal' => 'Charlie']], 'sort' => 'name']), null, self::VIEW_ID, 'test_user');
+
+		$this->assertSame(['names' => ['Alice', 'Eve'], 'total' => 2], $this->namesOf($found));
+	}
+
+	public function testAnEmptyViewGroupDoesNotWidenTheViewForASearch(): void {
+		$this->viewOfTheItDepartmentWithAnEmptyGroup();
+
+		$found = $this->rowService->findPage($this->query(['search' => 'thompson', 'sort' => 'name']), null, self::VIEW_ID, 'test_user');
+
+		$this->assertSame(['names' => ['Alice'], 'total' => 1], $this->namesOf($found));
+	}
+
 	public function testASearchInAViewWithoutSearchableColumnsReturnsNothing(): void {
 		$view = new View();
 		$view->setId(self::VIEW_ID);
