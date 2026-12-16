@@ -205,22 +205,27 @@ class RowService extends SuperService {
 
 		$allColumnIds = array_map(static fn (Column $column): int => $column->getId(), $columns);
 		$total = $this->row2Mapper->countRows($tableId, $allColumnIds, $criteria['filter'], $filterUserId);
-		// Row2Mapper only returns rows that have columns to load, so a request for metadata only
-		// loads a single column and drops its values afterwards
-		$isMetadataOnly = $criteria['columnIds'] === [];
-		$rows = $this->row2Mapper->findAll(
-			$isMetadataOnly ? array_slice($allColumnIds, 0, 1) : $criteria['columnIds'],
-			$tableId,
-			$query->limit,
-			$query->offset,
-			$criteria['filter'] ?: null,
-			$criteria['sort'] ?: null,
-			$filterUserId,
-		);
-		if ($isMetadataOnly) {
-			foreach ($rows as $row) {
-				$row->filterDataByColumns([]);
-			}
+		// without columns to return, as for metadata only or a table or view without columns,
+		// the rows are read from their sleeves
+		if ($criteria['columnIds'] === []) {
+			$rows = $this->row2Mapper->findAllWithoutValues(
+				$tableId,
+				$filterUserId,
+				$query->limit,
+				$query->offset,
+				$criteria['filter'] ?: null,
+				$criteria['sort'] ?: null,
+			);
+		} else {
+			$rows = $this->row2Mapper->findAll(
+				$criteria['columnIds'],
+				$tableId,
+				$query->limit,
+				$query->offset,
+				$criteria['filter'] ?: null,
+				$criteria['sort'] ?: null,
+				$filterUserId,
+			);
 		}
 		$returnedColumnIds = $criteria['columnIds'];
 		$this->attachAliasPayloads($rows, array_values(array_filter(

@@ -60,7 +60,9 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 		$columns = array_values($this->columnsByName);
 		// the database gives the columns of a table in no particular order
 		$shuffled = [$columns[3], $columns[0], $columns[9], $columns[5], $columns[1], $columns[8], $columns[2], $columns[7], $columns[4], $columns[6]];
-		$this->columnMapper->method('findAllByTable')->willReturn($shuffled);
+		$this->columnMapper->method('findAllByTable')->willReturnCallback(
+			static fn (int $tableId): array => $tableId === self::$testTableId ? $shuffled : [],
+		);
 		$this->columnMapper->method('findAll')->willReturnCallback(
 			fn (array $columnIds): array => array_values(array_filter($shuffled, static fn (Column $column): bool => in_array($column->getId(), $columnIds, true))),
 		);
@@ -347,6 +349,75 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 		$dump = (string)ob_get_clean();
 		$this->assertSame(1, preg_match('/^array\(\d+\) refcount\((\d+)\)/', $dump, $matches), $dump);
 		$this->assertGreaterThan(count($found['rows']), (int)$matches[1], 'Each row holds its own copy of the column map.');
+	}
+
+	/**
+	 * A table without columns, with rows created by user_a, user_b and user_c in that order.
+	 *
+	 * @return array{tableId: int, rowIds: list<int>}
+	 */
+	private function createTableWithoutColumns(): array {
+		$tableId = $this->createTestTable(['title' => 'Without columns'])['id'];
+		$rowIds = [];
+		foreach (['user_a', 'user_b', 'user_c'] as $index => $user) {
+			$rowIds[] = $this->createTestRow($tableId, ['created_by' => $user, 'created_at' => '2024-01-0' . ($index + 1) . ' 10:00:00'])['id'];
+		}
+		return ['tableId' => $tableId, 'rowIds' => $rowIds];
+	}
+
+	public function testATableWithoutColumnsListsItsRowsWithTheirMetadata(): void {
+		['tableId' => $tableId, 'rowIds' => $rowIds] = $this->createTableWithoutColumns();
+
+		$found = $this->rowService->findPage($this->query([]), $tableId, null, 'test_user');
+
+		$this->assertSame(3, $found['total']);
+		$this->assertSame($rowIds, array_map(static fn ($row): int => $row->getId(), $found['rows']));
+		foreach ($found['rows'] as $row) {
+			$this->assertSame($tableId, $row->getTableId());
+			$this->assertSame([], $row->getData());
+			$this->assertSame([], $row->getColumnsByAlias());
+		}
+	}
+
+	public function testATableWithoutColumnsPagesAndSortsByMetadata(): void {
+		['tableId' => $tableId, 'rowIds' => $rowIds] = $this->createTableWithoutColumns();
+
+		$found = $this->rowService->findPage($this->query(['sort' => '-createdBy', 'offset' => '1', 'limit' => '1']), $tableId, null, 'test_user');
+
+		$this->assertSame(3, $found['total']);
+		$this->assertSame([$rowIds[1]], array_map(static fn ($row): int => $row->getId(), $found['rows']));
+	}
+
+	public function testATableWithoutColumnsFiltersByMetadata(): void {
+		['tableId' => $tableId, 'rowIds' => $rowIds] = $this->createTableWithoutColumns();
+
+		$found = $this->rowService->findPage($this->query(['filter' => ['createdBy' => 'user_c']]), $tableId, null, 'test_user');
+
+		$this->assertSame(1, $found['total']);
+		$this->assertSame([$rowIds[2]], array_map(static fn ($row): int => $row->getId(), $found['rows']));
+	}
+
+	public function testASearchInATableWithoutColumnsReturnsNothing(): void {
+		['tableId' => $tableId] = $this->createTableWithoutColumns();
+
+		$found = $this->rowService->findPage($this->query(['search' => 'user']), $tableId, null, 'test_user');
+
+		$this->assertSame(['rows' => [], 'total' => 0], $found);
+	}
+
+	public function testAViewWhoseColumnsAreAllGoneListsItsRowsWithTheirMetadata(): void {
+		$view = new View();
+		$view->setId(self::VIEW_ID);
+		$view->setTableId(self::$testTableId);
+		$view->setColumns(json_encode([999999]));
+		$view->setFilter(json_encode([[['columnId' => Column::TYPE_META_CREATED_BY, 'operator' => 'is-equal', 'value' => 'user_bob']]]));
+		$this->viewMapper->method('find')->willReturn($view);
+
+		$found = $this->rowService->findPage($this->query([]), null, self::VIEW_ID, 'test_user');
+
+		$this->assertSame(1, $found['total']);
+		$this->assertSame([self::$testRowIds[1]], array_map(static fn ($row): int => $row->getId(), $found['rows']));
+		$this->assertSame([], $found['rows'][0]->getData());
 	}
 
 	public function testARequestFilterNeverWidensTheView(): void {

@@ -210,6 +210,34 @@ class Row2Mapper {
 	}
 
 	/**
+	 * The rows of a table that match a filter, in the order of the sort, with their
+	 * metadata and without values. Unlike findAll(), this also finds the rows when there
+	 * are no columns to load.
+	 *
+	 * @param array|null $filter a list of OR groups, each a list of filters that must all match
+	 * @param array|null $sort
+	 * @return Row2[]
+	 * @throws InternalError
+	 */
+	public function findAllWithoutValues(int $tableId, string $userId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null): array {
+		try {
+			$this->columnMapper->preloadColumns([], $filter, $sort);
+			$wantedRowIds = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset);
+
+			$rows = [];
+			foreach (array_chunk($wantedRowIds, self::DB_CHUNK_SIZE) as $rowIdChunk) {
+				foreach ($this->rowSleeveMapper->findMultiple($rowIdChunk) as $sleeve) {
+					$rows[] = $this->rowFromSleeve($sleeve);
+				}
+			}
+			return $this->sortRowsByIds($rows, $wantedRowIds);
+		} catch (DoesNotExistException|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+	}
+
+	/**
 	 * @param array $rowIds
 	 * @param array $columnIds
 	 * @return Row2[]
