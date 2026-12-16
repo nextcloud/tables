@@ -99,6 +99,16 @@ class RowServiceFindInNodeTest extends TestCase {
 		$this->assertSame(7, $row->getId());
 	}
 
+	public function testFindInNodeDoesNotFindARowOfATableThatNoLongerExists(): void {
+		$this->row2Mapper->method('getTableIdForRow')->willReturn(3);
+		$this->permissionsService->method('canReadRowsByElementId')->willReturn(true);
+		$this->tableMapper->method('find')->willThrowException(new DoesNotExistException('missing'));
+		$this->row2Mapper->expects($this->never())->method('find');
+
+		$this->expectException(NotFoundError::class);
+		$this->rowService->findInNode(7, 3, null, 'user1');
+	}
+
 	public function testFindInNodeDoesNotFindARowOfAnotherTable(): void {
 		$this->row2Mapper->method('getTableIdForRow')->with(7)->willReturn(4);
 		$this->permissionsService->method('canReadRowsByElementId')->willReturn(true);

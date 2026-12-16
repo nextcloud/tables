@@ -262,7 +262,9 @@ class RowService extends SuperService {
 
 		try {
 			$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $this->tableMapper->find($tableId));
-		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
+		} catch (DoesNotExistException) {
+			throw new NotFoundError('Row not found.');
+		} catch (MultipleObjectsReturnedException|Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 		}
@@ -841,7 +843,10 @@ class RowService extends SuperService {
 			}
 			try {
 				$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $this->tableMapper->find($tableId));
-			} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
+			} catch (DoesNotExistException $e) {
+				$this->logger->error($e->getMessage(), ['exception' => $e]);
+				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			} catch (MultipleObjectsReturnedException|Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
