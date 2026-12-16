@@ -700,7 +700,8 @@ class MenuServiceTest extends DatabaseTestCase {
 		$exported = $this->menuService->export($context);
 		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
 
-		$preview = $this->menuService->previewSchemeImport($context, $exported, $this->contextService->getPagesWithWidgets($context), $nodes);
+		$pageIds = array_flip(array_map(static fn (array $page): string => (string)$page['slug'], $context->getPages()));
+		$preview = $this->menuService->previewSchemeImport($context, $exported, $pageIds, [Application::NODE_TYPE_TABLE . ':' . self::TABLE_UUID => self::TABLE]);
 		$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $preview['to']);
 
 		$this->assertSame([], $preview['skipped']);
@@ -714,7 +715,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
 		$menu = [['title' => 'x', 'target' => ['url' => 'https://a.example']]];
 
-		$preview = $this->menuService->previewSchemeImport($context, $menu, $this->contextService->getPagesWithWidgets($context), $nodes);
+		$preview = $this->menuService->previewSchemeImport($context, $menu, [], [Application::NODE_TYPE_TABLE . ':' . self::TABLE_UUID => self::TABLE]);
 		try {
 			$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu);
 			$this->fail('The import saved a menu without an item that opens the start page.');
@@ -733,7 +734,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		$exported = $this->menuService->export($context);
 		$nodes = [['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => self::TABLE_UUID, 'permissions' => 1]];
 
-		$preview = $this->menuService->previewSchemeImport($context, $exported, $this->contextService->getPagesWithWidgets($context), $nodes);
+		$preview = $this->menuService->previewSchemeImport($context, $exported, [$context->getPages()[$startPageId]['slug'] => $startPageId], [Application::NODE_TYPE_TABLE . ':' . self::TABLE_UUID => self::TABLE]);
 		$this->contextService->importScheme($contextId, 'Sales', 'tables', '', $nodes, ['addTables' => [], 'modifyTables' => []], self::OWNER, $preview['to']);
 
 		$this->assertNull($preview['refusal']);
@@ -766,7 +767,7 @@ class MenuServiceTest extends DatabaseTestCase {
 			['title' => 'Site', 'target' => ['url' => 'https://nextcloud.com']],
 		];
 
-		$preview = $menuService->previewSchemeImport($context, $menu, $this->contextService->getPagesWithWidgets($context), []);
+		$preview = $menuService->previewSchemeImport($context, $menu, [], []);
 
 		$this->assertSame([['index' => 0, 'title' => 'Elsewhere', 'reason' => '[Its table is not part of the application.]']], $preview['skipped']);
 		$this->assertSame('[The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.]', $preview['refusal']);
