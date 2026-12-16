@@ -1312,7 +1312,7 @@ final class ContextServiceTest extends TestCase {
 		], $warnings);
 	}
 
-	public function testASchemePageWithAnAutomaticSlugIsAddedAsANewPage(): void {
+	public function testASchemePageWithAnAutomaticSlugUpdatesThePageThatHasIt(): void {
 		$context = new Context();
 		$context->id = 7;
 		$context->setName('Intake portal');
@@ -1327,12 +1327,9 @@ final class ContextServiceTest extends TestCase {
 		$this->contextMapper->method('update')->willReturnArgument(0);
 		$this->pageMapper->method('raiseVersion')->willReturn(true);
 		$this->pageMapper->method('update')->willReturnArgument(0);
-		$this->pageMapper->expects($this->once())->method('insertWithDefaultName')->willReturnCallback(static function (Page $page): Page {
-			$page->id = 400;
-			$page->setSlug('page_400');
-			return $page;
-		});
-		$this->widgetService->expects($this->never())->method('syncPage');
+		$this->pageMapper->expects($this->never())->method('insertWithDefaultName');
+		$this->pageMapper->expects($this->never())->method('insert');
+		$this->widgetService->expects($this->once())->method('syncPage')->with(302, []);
 
 		$this->service->importScheme(7, 'Intake', 'star', '', [], ['addTables' => [], 'modifyTables' => []], 'user-1', null, [
 			['page_type' => Page::TYPE_GRID, 'slug' => 'page_302', 'title' => 'Theirs'],
