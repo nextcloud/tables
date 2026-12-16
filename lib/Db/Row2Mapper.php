@@ -143,10 +143,11 @@ class Row2Mapper {
 	}
 
 	/**
+	 * @param array|null $search a list of OR groups the rows have to match as well as the filter
 	 * @return int[]
 	 * @throws InternalError
 	 */
-	private function getWantedRowIds(string $userId, int $tableId, ?array $filter = null, ?array $sort = null, ?int $limit = null, ?int $offset = null): array {
+	private function getWantedRowIds(string $userId, int $tableId, ?array $filter = null, ?array $sort = null, ?int $limit = null, ?int $offset = null, ?array $search = null): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('sleeves.id')
@@ -155,6 +156,9 @@ class Row2Mapper {
 
 		if ($filter) {
 			$this->addFilterToQuery($qb, $filter, $userId);
+		}
+		if ($search) {
+			$this->addFilterToQuery($qb, $search, $userId);
 		}
 
 		$this->addSortQueryForMultipleSleeveFinder($qb, 'sleeves', $sort);
@@ -189,14 +193,15 @@ class Row2Mapper {
 	 * @param array|null $filter
 	 * @param array|null $sort
 	 * @param string|null $userId
+	 * @param array|null $search a list of OR groups the rows have to match as well as the filter
 	 * @return Row2[]
 	 * @throws InternalError
 	 */
-	public function findAll(array $showColumnIds, int $tableId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?string $userId = null): array {
+	public function findAll(array $showColumnIds, int $tableId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?string $userId = null, ?array $search = null): array {
 		try {
-			$this->columnMapper->preloadColumns($showColumnIds, $filter, $sort);
+			$this->columnMapper->preloadColumns($showColumnIds, [...($filter ?? []), ...($search ?? [])], $sort);
 
-			$wantedRowIdsArray = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset);
+			$wantedRowIdsArray = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset, $search);
 
 			// Get rows without SQL sorting
 			$rows = $this->getRows($wantedRowIdsArray, $showColumnIds);
@@ -216,13 +221,14 @@ class Row2Mapper {
 	 *
 	 * @param array|null $filter a list of OR groups, each a list of filters that must all match
 	 * @param array|null $sort
+	 * @param array|null $search a list of OR groups the rows have to match as well as the filter
 	 * @return Row2[]
 	 * @throws InternalError
 	 */
-	public function findAllWithoutValues(int $tableId, string $userId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null): array {
+	public function findAllWithoutValues(int $tableId, string $userId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?array $search = null): array {
 		try {
-			$this->columnMapper->preloadColumns([], $filter, $sort);
-			$wantedRowIds = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset);
+			$this->columnMapper->preloadColumns([], [...($filter ?? []), ...($search ?? [])], $sort);
+			$wantedRowIds = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset, $search);
 
 			$rows = [];
 			foreach (array_chunk($wantedRowIds, self::DB_CHUNK_SIZE) as $rowIdChunk) {
@@ -1327,21 +1333,23 @@ class Row2Mapper {
 	 *
 	 * @param int[] $columnIds the columns the filter may refer to
 	 * @param array $filter a list of OR groups, each a list of filters that must all match
+	 * @param array $search a list of OR groups the rows have to match as well as the filter
 	 * @throws InternalError
 	 */
-	public function countRows(int $tableId, array $columnIds, array $filter, string $userId): int {
-		if ($filter === []) {
+	public function countRows(int $tableId, array $columnIds, array $filter, string $userId, array $search = []): int {
+		if ($filter === [] && $search === []) {
 			return $this->countRowsForTable($tableId);
 		}
 
 		try {
-			$this->columnMapper->preloadColumns($columnIds, $filter);
+			$this->columnMapper->preloadColumns($columnIds, [...$filter, ...$search]);
 
 			$qb = $this->db->getQueryBuilder();
 			$qb->select($qb->func()->count('*', 'counter'))
 				->from('tables_row_sleeves', 'sleeves')
 				->where($qb->expr()->eq('table_id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT)));
 			$this->addFilterToQuery($qb, $filter, $userId);
+			$this->addFilterToQuery($qb, $search, $userId);
 
 			$result = $this->db->executeQuery($qb->getSQL(), $qb->getParameters(), $qb->getParameterTypes());
 			$count = (int)$result->fetchOne();
