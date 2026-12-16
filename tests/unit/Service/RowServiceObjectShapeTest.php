@@ -425,28 +425,62 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	}
 
 	/**
-	 * @return array<string, array{list<string>}>
+	 * @return array<string, array{list<string>, ?string, bool}>
 	 */
-	public static function readOnlyNames(): array {
+	public static function missingCheckboxes(): array {
 		return [
-			'checkbox read-only' => [['is_available']],
-			'checkbox writable' => [[]],
+			'checkbox read-only' => [['is_available'], null, false],
+			'checkbox writable' => [[], null, false],
+			'checkbox read-only, checked by default' => [['is_available'], 'true', true],
+			'checkbox writable, checked by default' => [[], 'true', true],
 		];
 	}
 
 	/**
-	 * @dataProvider readOnlyNames
+	 * @dataProvider missingCheckboxes
 	 * @param list<string> $readOnlyNames
 	 */
-	public function testMissingCheckboxIsWrittenBackThroughAViewAsNull(array $readOnlyNames): void {
+	public function testMissingCheckboxIsWrittenBackThroughAViewAsItsDefault(array $readOnlyNames, ?string $default, bool $expected): void {
+		$this->columnsByName['is_available']->setSelectionDefault($default);
 		$this->useView($readOnlyNames);
-		$created = $this->rowService->create(self::$testTableId, self::VIEW_ID, new RowObjectInput(['name' => 'Una', 'is_available' => null]));
-		$read = $this->readObject($created->getId());
-		$this->assertNull($read['is_available']);
+		$rowId = $this->storeRow(['name' => 'Una']);
+		$read = $this->readObject($rowId);
+		$this->assertSame($expected, $read['is_available']);
 
-		$this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$updated = $this->rowService->updateSet($rowId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
 
-		$this->assertNull($this->readObject($created->getId())['is_available']);
+		$this->assertSame([], $updated->getChangedCells());
+		$this->assertNull($this->storedCell($rowId, 'is_available'));
+		$this->assertSame($expected, $this->readObject($rowId)['is_available']);
+	}
+
+	/**
+	 * @dataProvider missingCheckboxes
+	 * @param list<string> $readOnlyNames
+	 */
+	public function testMissingCheckboxWrittenAsTheOppositeOfItsDefaultIsAChange(array $readOnlyNames, ?string $default, bool $expected): void {
+		$this->columnsByName['is_available']->setSelectionDefault($default);
+		$this->useView($readOnlyNames);
+		$rowId = $this->storeRow(['name' => 'Una']);
+		$read = $this->readObject($rowId);
+		$read['is_available'] = !$expected;
+
+		if ($readOnlyNames !== []) {
+			try {
+				$this->rowService->updateSet($rowId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+				$this->fail('A changed read-only checkbox was accepted.');
+			} catch (RowValidationError $e) {
+				$this->assertSame(['is_available' => 'This column is read-only in this view.'], $e->errors);
+			}
+			$this->assertNull($this->storedCell($rowId, 'is_available'));
+			$this->assertSame($expected, $this->readObject($rowId)['is_available']);
+			return;
+		}
+
+		$this->rowService->updateSet($rowId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+
+		$this->assertSame($expected ? 'false' : 'true', $this->storedValue($rowId, 'is_available'));
+		$this->assertSame(!$expected, $this->readObject($rowId)['is_available']);
 	}
 
 	/**
@@ -458,14 +492,21 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSame($expected, $actual);
 	}
 
-	private function storedValue(int $rowId, string $technicalName): mixed {
+	/**
+	 * @return array{columnId: int, value: mixed}|null the stored cell, null when the row has none for the column
+	 */
+	private function storedCell(int $rowId, string $technicalName): ?array {
 		$columnId = $this->columnsByName[$technicalName]->getId();
 		foreach ($this->rowService->findInNode($rowId, self::$testTableId, null, 'test_user')->getData() as $cell) {
 			if ($cell['columnId'] === $columnId) {
-				return $cell['value'];
+				return $cell;
 			}
 		}
 		return null;
+	}
+
+	private function storedValue(int $rowId, string $technicalName): mixed {
+		return $this->storedCell($rowId, $technicalName)['value'] ?? null;
 	}
 
 	/**
