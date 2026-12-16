@@ -97,6 +97,23 @@ class Row2Mapper {
 	}
 
 	/**
+	 * A row with its metadata and without values, for a row read without columns.
+	 *
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	public function findWithoutValues(int $id): Row2 {
+		try {
+			return $this->rowFromSleeve($this->rowSleeveMapper->find($id));
+		} catch (DoesNotExistException) {
+			throw new NotFoundError('Row not found.');
+		} catch (MultipleObjectsReturnedException|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+	}
+
+	/**
 	 * @throws InternalError
 	 */
 	public function findNextId(int $offsetId = -1): ?int {
@@ -855,14 +872,7 @@ class Row2Mapper {
 	private function parseEntities(IResult $result, array $sleeves): array {
 		$rows = [];
 		foreach ($sleeves as $sleeve) {
-			$rows[$sleeve->getId()] = new Row2();
-			$rows[$sleeve->getId()]->setId($sleeve->getId());
-			$rows[$sleeve->getId()]->setUuid($sleeve->getUuid());
-			$rows[$sleeve->getId()]->setCreatedBy($sleeve->getCreatedBy());
-			$rows[$sleeve->getId()]->setCreatedAt($sleeve->getCreatedAt());
-			$rows[$sleeve->getId()]->setLastEditBy($sleeve->getLastEditBy());
-			$rows[$sleeve->getId()]->setLastEditAt($sleeve->getLastEditAt());
-			$rows[$sleeve->getId()]->setTableId($sleeve->getTableId());
+			$rows[$sleeve->getId()] = $this->rowFromSleeve($sleeve);
 		}
 
 		$rowValues = [];
@@ -898,6 +908,18 @@ class Row2Mapper {
 		}
 
 		return array_values($rows);
+	}
+
+	private function rowFromSleeve(RowSleeve $sleeve): Row2 {
+		$row = new Row2();
+		$row->setId($sleeve->getId());
+		$row->setUuid($sleeve->getUuid());
+		$row->setCreatedBy($sleeve->getCreatedBy());
+		$row->setCreatedAt($sleeve->getCreatedAt());
+		$row->setLastEditBy($sleeve->getLastEditBy());
+		$row->setLastEditAt($sleeve->getLastEditAt());
+		$row->setTableId($sleeve->getTableId());
+		return $row;
 	}
 
 	/**

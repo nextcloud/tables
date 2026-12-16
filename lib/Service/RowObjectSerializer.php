@@ -140,8 +140,32 @@ class RowObjectSerializer {
 			$this->isPlainDatetime($column) => $this->isoDatetime((string)$value, $this->instanceTimezone->get()) ?? $value,
 			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($value),
 			$column->getType() === Column::TYPE_RELATION => $this->relation((int)$value, $relationTargets),
+			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_SELECTION_CHECK => $this->check($value),
+			$column->getType() === Column::TYPE_SELECTION && ($column->getSubtype() ?? '') === '' => $this->selection($value),
 			default => $value,
 		};
+	}
+
+	/**
+	 * A checkbox as a boolean: checked for true and for the stored text "true", as the
+	 * table view of the app reads it; any other stored value is unchecked.
+	 */
+	private function check(mixed $value): bool {
+		return $value === true || $value === 'true';
+	}
+
+	/**
+	 * A single selection as the id of its option; null for a stored value that is not an
+	 * option id.
+	 */
+	private function selection(mixed $value): ?int {
+		if (is_int($value)) {
+			return $value;
+		}
+		if (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) {
+			return (int)$value;
+		}
+		return null;
 	}
 
 	/**
