@@ -74,6 +74,11 @@ class Notifier implements INotifier {
 			throw new UnknownNotificationException();
 		}
 
+		$recipient = $notification->getUser();
+		if ($recipient === '') {
+			throw new UnknownNotificationException();
+		}
+
 		$l = $this->l10nFactory->get('tables', $languageCode);
 		$notification->setIcon($this->url->getAbsoluteURL($this->url->imagePath('tables', 'app-dark.svg')));
 		$params = $notification->getSubjectParameters();
@@ -99,7 +104,7 @@ class Notifier implements INotifier {
 
 		if (isset($params['table']['id'], $params['table']['title'])) {
 			if (!$checkViewPermission
-				&& !$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_TABLE, $params['table']['id'])
+				&& !$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_TABLE, $params['table']['id'], $recipient)
 			) {
 				throw new UnknownNotificationException();
 			}
@@ -113,7 +118,7 @@ class Notifier implements INotifier {
 		}
 
 		if ($checkViewPermission) {
-			if (!$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_VIEW, $params['view']['id'])) {
+			if (!$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_VIEW, $params['view']['id'], $recipient)) {
 				throw new UnknownNotificationException();
 			}
 
@@ -129,7 +134,7 @@ class Notifier implements INotifier {
 			$richParams['row'] = [
 				'type' => 'highlight',
 				'id' => (string)$params['row']['id'],
-				'name' => $this->resolveRowName($params, $notification->getUser(), $l),
+				'name' => $this->resolveRowName($params, $recipient, $l),
 				'link' => $hasViewContext && isset($params['view']['id'])
 					? $this->tablesUrl('/view/' . $params['view']['id'] . '/row/' . $params['row']['id'])
 					: $this->tablesUrl('/table/' . $params['table']['id'] . '/row/' . $params['row']['id']),
@@ -315,7 +320,6 @@ class Notifier implements INotifier {
 
 			case ActivityManager::SUBJECT_IMPORT_FINISHED:
 				$link = $hasViewContext ? $richParams['view']['link'] : $richParams['table']['link'];
-				$recipient = $notification->getUser();
 				$isActivityOwner = $params['author'] === $recipient;
 				if ($hasViewContext) {
 					$parsedSubject = $isActivityOwner
@@ -346,7 +350,6 @@ class Notifier implements INotifier {
 
 			case ActivityManager::SUBJECT_IMPORT_FAILED:
 				$link = $hasViewContext ? $richParams['view']['link'] : $richParams['table']['link'];
-				$recipient = $notification->getUser();
 				$isActivityOwner = $params['author'] === $recipient;
 				if ($hasViewContext) {
 					$parsedSubject = $isActivityOwner
@@ -403,7 +406,7 @@ class Notifier implements INotifier {
 		}
 
 		try {
-			$view = $this->viewService->find($params['view']['id']);
+			$view = $this->viewService->find($params['view']['id'], true, $userId);
 
 			$columns = $view->getColumnIds();
 			if (!in_array($params['view']['labelColumnId'], $columns, true)) {
