@@ -584,6 +584,7 @@ export default {
 .layout-card__open:focus-visible {
 	outline: 2px solid var(--color-main-text);
 	outline-offset: -2px;
+	box-shadow: inset 0 0 0 4px var(--color-main-background);
 }
 
 .layout-card {
