@@ -829,6 +829,7 @@ OC.L10N.register(
     "Skateboard" : "滑板",
     "Speaker" : "揚聲器",
     "Star" : "星標",
+    "Ticket" : "工單",
     "Train" : "火車",
     "Watermark" : "水印",
     "Could not update cell" : "無法更新儲存格",
