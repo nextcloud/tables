@@ -41,7 +41,7 @@
 
 			<!-- show preview -->
 			<div v-if="showPreview">
-				<ImportContextSchemePreview :preview-data="preview" :table="table" @update="onUpdateScheme" />
+				<ImportContextSchemePreview :preview-data="preview" :table="table" @update="onUpdateScheme" @refused="importRefused = $event" />
 			</div>
 
 			<!-- show results -->
@@ -87,7 +87,12 @@
 			<NcButton v-if="showPreview" :aria-label="t('tables', 'Back')" @click="actionBack">
 				{{ t('tables', 'Back') }}
 			</NcButton>
-			<NcButton v-if="showPreview" :aria-label="t('tables', 'Import')" variant="primary" @click="actionImport">
+			<NcButton v-if="showPreview"
+				:aria-label="t('tables', 'Import')"
+				:disabled="importRefused"
+				variant="primary"
+				data-cy="importSchemeSubmit"
+				@click="actionImport">
 				{{ t('tables', 'Import') }}
 			</NcButton>
 			<NcButton v-if="showResults" :aria-label="t('tables', 'Done')" variant="primary" @click="actionCloseAndReload">
@@ -152,6 +157,7 @@ export default {
 			importFinished: false,
 			preview: null,
 			schemeData: null,
+			importRefused: false,
 			waitForReload: false,
 			mimeTypes: [
 				'application/json',
@@ -293,6 +299,7 @@ export default {
 			this.importFinished = false
 			this.importFailed = false
 			this.preview = null
+			this.importRefused = false
 			this.loading = false
 		},
 		selectUploadFile() {

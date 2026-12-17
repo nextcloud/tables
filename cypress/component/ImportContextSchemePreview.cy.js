@@ -77,10 +77,17 @@ describe('Import application scheme preview', () => {
 	it('says why the import is refused with this menu', () => {
 		const refusal = 'The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.'
 		mountPreview({ from: [], to: [schemeMenu[1]], skipped: [], refusal })
-
-		cy.get(REFUSAL).should('contain', 'The import is refused with this menu').and('contain', refusal)
-		cy.get(MENU_SWITCH).click({ force: true })
-		cy.get(REFUSAL).should('not.exist')
+			.then(({ wrapper }) => {
+				cy.get(REFUSAL).should('contain', 'The import is refused with this menu').and('contain', refusal)
+				cy.wrap(null).then(() => {
+					expect(wrapper.emitted('refused').at(-1)).to.deep.equal([true])
+				})
+				cy.get(MENU_SWITCH).click({ force: true })
+				cy.get(REFUSAL).should('not.exist')
+				cy.wrap(null).then(() => {
+					expect(wrapper.emitted('refused').at(-1)).to.deep.equal([false])
+				})
+			})
 	})
 
 	it('shows what each item opens, with the items of a group in it', () => {

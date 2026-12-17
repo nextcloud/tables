@@ -287,7 +287,7 @@ export default {
 		},
 	},
 
-	emits: ['update'],
+	emits: ['update', 'refused'],
 
 	data() {
 		return {
@@ -479,6 +479,7 @@ export default {
 			}
 
 			this.$emit('update', payload)
+			this.$emit('refused', Boolean(this.importMenu && this.menuPreview?.refusal))
 		},
 	},
 }
