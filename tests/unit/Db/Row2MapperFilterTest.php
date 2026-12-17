@@ -457,6 +457,21 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$this->assertSame(count($rows), $count, "countRowsForView should match findAll row count for: $description");
 	}
 
+	public function testInvalidFilterLogsViewId(): void {
+		$this->setupRealColumnMapper(self::$testTableId);
+		$view = new View();
+		$view->setId(99);
+		$view->setTableId(self::$testTableId);
+		$view->setFilterArray($this->buildConvertedFilter([['columnId' => 'created_at', 'operator' => 'is-equal', 'value' => 'garbage']]));
+
+		$this->logger->expects($this->exactly(3))->method('warning')
+			->with($this->stringContains('{viewId}'), ['viewId' => 99]);
+
+		$this->mapper->countRowsForView($view, 'test_user');
+		$this->mapper->findAll(self::$testColumnIds, self::$testTableId, filter: $view->getFilterArray(), userId: 'test_user', viewId: $view->getId());
+		$this->mapper->isRowInViewPresent(1, $view, 'test_user');
+	}
+
 	public function testCountRowsForViewWithoutFilter(): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 

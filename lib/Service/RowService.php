@@ -140,6 +140,7 @@ class RowService extends SuperService {
 					$view->getFilterArray(),
 					$view->getSortArray(),
 					$this->resolveFilterUserId($userId, $view),
+					$viewId,
 				);
 
 				$viewColumns = $this->columnMapper->findAll($view->getColumnIds());
