@@ -338,7 +338,7 @@ export default {
 				this.errorMessage = t('tables', 'Could not import, needed resources were not found.')
 			} else {
 				console.debug('error while importing', e || res)
-				this.errorMessage = t('tables', e?.response?.data?.message || 'Could not import scheme due to unknown errors.')
+				this.errorMessage = e?.response?.data?.ocs?.data?.message ?? e?.response?.data?.message ?? t('tables', 'Could not import scheme due to unknown errors.')
 			}
 		},
 	},

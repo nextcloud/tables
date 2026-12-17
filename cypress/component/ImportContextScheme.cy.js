@@ -24,6 +24,15 @@ describe('Import application scheme', () => {
 
 		cy.get(SUBMIT).should('not.be.disabled')
 	})
+
+	it('shows the reason the server gives for a refused import', () => {
+		cy.intercept('POST', '**/scheme/import', { statusCode: 400, body: { ocs: { meta: { status: 'failure', statuscode: 400, message: '' }, data: { message: REFUSAL_MESSAGE } } } })
+		previewWith(null)
+
+		cy.get(SUBMIT).click()
+		cy.contains(REFUSAL_MESSAGE).should('exist')
+		cy.contains('unknown errors').should('not.exist')
+	})
 })
 
 /**
