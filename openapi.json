@@ -512,6 +512,87 @@
                     }
                 }
             },
+            "MenuSchemeItem": {
+                "type": "object",
+                "properties": {
+                    "parent": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "displayTitle": {
+                        "type": "string"
+                    },
+                    "icon": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "target": {
+                        "nullable": true,
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MenuSchemeTarget"
+                            }
+                        ]
+                    }
+                }
+            },
+            "MenuSchemeTarget": {
+                "anyOf": [
+                    {
+                        "type": "object",
+                        "required": [
+                            "page"
+                        ],
+                        "properties": {
+                            "page": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "table"
+                        ],
+                        "properties": {
+                            "table": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "view"
+                        ],
+                        "properties": {
+                            "view": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": [
+                            "url"
+                        ],
+                        "properties": {
+                            "url": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                ]
+            },
             "MenuTarget": {
                 "anyOf": [
                     {
@@ -13876,6 +13957,7 @@
             "post": {
                 "operationId": "context-preview-scheme-changes",
                 "summary": "[api v2] Preview the changes that would be applied to a context scheme",
+                "description": "When the scheme carries a `menu` with items, the changes hold `menu` with the current menu under `from`, the items an import would save under `to` and the items it would skip, with the reason, under `skipped`. `withCurrentNodes` holds `to` and `skipped` for an import that keeps the current tables and views of the context.",
                 "tags": [
                     "context"
                 ],
@@ -14232,6 +14314,15 @@
                                                 }
                                             }
                                         }
+                                    },
+                                    "menu": {
+                                        "type": "array",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Menu of the scheme, replacing the menu of the context: pages by slug, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is",
+                                        "items": {
+                                            "$ref": "#/components/schemas/MenuSchemeItem"
+                                        }
                                     }
                                 }
                             }
@@ -14262,7 +14353,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "context updated successfully",
+                        "description": "context updated successfully, with the menu items the import skipped, and the reason, under `menuSkipped`",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14409,7 +14500,7 @@
                         }
                     },
                     "400": {
-                        "description": "Bad request",
+                        "description": "Bad request, or a menu that keeps items but none that opens the start page",
                         "content": {
                             "application/json": {
                                 "schema": {

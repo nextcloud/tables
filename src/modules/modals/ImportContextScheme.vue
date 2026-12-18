@@ -41,13 +41,19 @@
 
 			<!-- show preview -->
 			<div v-if="showPreview">
-				<ImportContextSchemePreview :preview-data="preview" :table="table" @update="onUpdateScheme" />
+				<ImportContextSchemePreview :preview-data="preview" :table="table" @update="onUpdateScheme" @refused="importRefused = $event" />
 			</div>
 
 			<!-- show results -->
 			<div v-if="showResults">
 				<div v-if="!importFailed" class="row space-T">
 					{{ t('tables', 'Import completed successfully.') }}
+					<ul v-if="menuSkipped.length > 0" data-cy="importSchemeMenuSkippedResult">
+						<li>{{ t('tables', 'Menu items left out') }}:</li>
+						<li v-for="item in menuSkipped" :key="item.index">
+							{{ item.title || t('tables', 'Untitled item') }}: {{ item.reason }}
+						</li>
+					</ul>
 				</div>
 				<div v-else>
 					<NcEmptyContent :name="t('tables', 'Failed')" :description="errorMessage" />
@@ -81,7 +87,12 @@
 			<NcButton v-if="showPreview" :aria-label="t('tables', 'Back')" @click="actionBack">
 				{{ t('tables', 'Back') }}
 			</NcButton>
-			<NcButton v-if="showPreview" :aria-label="t('tables', 'Import')" variant="primary" @click="actionImport">
+			<NcButton v-if="showPreview"
+				:aria-label="t('tables', 'Import')"
+				:disabled="importRefused"
+				variant="primary"
+				data-cy="importSchemeSubmit"
+				@click="actionImport">
 				{{ t('tables', 'Import') }}
 			</NcButton>
 			<NcButton v-if="showResults" :aria-label="t('tables', 'Done')" variant="primary" @click="actionCloseAndReload">
@@ -142,9 +153,11 @@ export default {
 			loading: false,
 			importFailed: false,
 			result: null,
+			menuSkipped: [],
 			importFinished: false,
 			preview: null,
 			schemeData: null,
+			importRefused: false,
 			waitForReload: false,
 			mimeTypes: [
 				'application/json',
@@ -259,6 +272,7 @@ export default {
 				if (res.status === 200) {
 					this.importFinished = true
 					this.result = res.data
+					this.menuSkipped = res.data?.ocs?.data?.menuSkipped ?? []
 				} else {
 					console.debug('error while importing', res)
 					this.importFailed = true
@@ -281,9 +295,11 @@ export default {
 		},
 		reset() {
 			this.result = null
+			this.menuSkipped = []
 			this.importFinished = false
 			this.importFailed = false
 			this.preview = null
+			this.importRefused = false
 			this.loading = false
 		},
 		selectUploadFile() {
@@ -322,7 +338,7 @@ export default {
 				this.errorMessage = t('tables', 'Could not import, needed resources were not found.')
 			} else {
 				console.debug('error while importing', e || res)
-				this.errorMessage = t('tables', e?.response?.data?.message || 'Could not import scheme due to unknown errors.')
+				this.errorMessage = e?.response?.data?.ocs?.data?.message ?? e?.response?.data?.message ?? t('tables', 'Could not import scheme due to unknown errors.')
 			}
 		},
 	},

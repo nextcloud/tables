@@ -20,6 +20,7 @@ use OCA\Tables\Model\MenuOrderEntry;
 use OCA\Tables\Service\MenuService;
 use OCA\Tables\Service\PermissionsService;
 use OCP\IDBConnection;
+use OCP\IL10N;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -41,7 +42,7 @@ class MenuServiceWritesTest extends TestCase {
 		$this->menuItemMapper = $this->createMock(MenuItemMapper::class);
 		$permissionsService = $this->createMock(PermissionsService::class);
 		$permissionsService->method('canManageContext')->willReturn(true);
-		$this->service = new MenuService($contextMapper, $this->createMock(ContextNodeRelationMapper::class), $this->menuItemMapper, $permissionsService, $this->createMock(TableMapper::class), $this->createMock(ViewMapper::class), $this->createMock(IDBConnection::class));
+		$this->service = new MenuService($contextMapper, $this->createMock(ContextNodeRelationMapper::class), $this->menuItemMapper, $permissionsService, $this->createMock(TableMapper::class), $this->createMock(ViewMapper::class), $this->createMock(IDBConnection::class), $this->createMock(IL10N::class));
 	}
 
 	public function testDeletingAnItemThatIsNoGroupMovesNoItems(): void {

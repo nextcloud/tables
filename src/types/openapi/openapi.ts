@@ -891,7 +891,10 @@ export type paths = {
         };
         readonly get?: never;
         readonly put?: never;
-        /** [api v2] Preview the changes that would be applied to a context scheme */
+        /**
+         * [api v2] Preview the changes that would be applied to a context scheme
+         * @description When the scheme carries a `menu` with items, the changes hold `menu` with the current menu under `from`, the items an import would save under `to` and the items it would skip, with the reason, under `skipped`. `withCurrentNodes` holds `to` and `skipped` for an import that keeps the current tables and views of the context.
+         */
         readonly post: operations["context-preview-scheme-changes"];
         readonly delete?: never;
         readonly options?: never;
@@ -1383,6 +1386,24 @@ export type components = {
             readonly icon: string | null;
             readonly description: string | null;
             readonly target: components["schemas"]["MenuTarget"] | null;
+        };
+        readonly MenuSchemeItem: {
+            /** Format: int64 */
+            readonly parent?: number | null;
+            readonly title?: string | null;
+            readonly displayTitle?: string;
+            readonly icon?: string | null;
+            readonly description?: string | null;
+            readonly target?: components["schemas"]["MenuSchemeTarget"] | null;
+        };
+        readonly MenuSchemeTarget: {
+            readonly page: string;
+        } | {
+            readonly table: string;
+        } | {
+            readonly view: string;
+        } | {
+            readonly url: string;
         };
         readonly MenuTarget: {
             /** Format: int64 */
@@ -7987,11 +8008,16 @@ export interface operations {
                         readonly addTables: readonly components["schemas"]["Table"][];
                         readonly modifyTables: readonly components["schemas"]["Table"][];
                     };
+                    /**
+                     * @description Menu of the scheme, replacing the menu of the context: pages by slug, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is
+                     * @default null
+                     */
+                    readonly menu?: readonly components["schemas"]["MenuSchemeItem"][] | null;
                 };
             };
         };
         readonly responses: {
-            /** @description context updated successfully */
+            /** @description context updated successfully, with the menu items the import skipped, and the reason, under `menuSkipped` */
             readonly 200: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -8007,7 +8033,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Bad request */
+            /** @description Bad request, or a menu that keeps items but none that opens the start page */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;
