@@ -36,7 +36,12 @@
     ],
     "test:unit": "./vendor/bin/phpunit -c tests/unit/phpunit.xml",
     "test:unit:local": "TEST_MODE=local composer test:unit",
-    "lint": "find . -name \\*.php -not -path './vendor/*' -not -path './build/*' -print0 | xargs -0 -n1 php -l",
+    "lint": [
+      "@lint-8.2-or-earlier",
+      "@lint-8.3-or-later"
+    ],
+    "lint-8.2-or-earlier": "[ $(php -r \"echo PHP_VERSION_ID;\") -ge 80300 ] || find . -name \\*.php -not -path './vendor/*' -not -path './build/*' -print0 | xargs -0 -n1 php -n -l",
+    "lint-8.3-or-later": "[ $(php -r \"echo PHP_VERSION_ID;\") -lt 80300 ] || find . -name \\*.php -not -path './vendor/*' -not -path './build/*' -print0 | xargs -0 -n200 php -n -l",
     "cs:check": "php-cs-fixer fix --dry-run --diff",
     "cs:fix": "php-cs-fixer fix",
     "psalm": "@php ./vendor/bin/psalm.phar --show-info=false --no-cache --threads=1",
