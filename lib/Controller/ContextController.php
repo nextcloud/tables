@@ -371,6 +371,9 @@ class ContextController extends AOCSController {
 		} catch (PermissionError $e) {
 			$this->db->rollBack();
 			return $this->handlePermissionError($e);
+		} catch (BadRequestError $e) {
+			$this->db->rollBack();
+			return $this->handleBadRequestError($e);
 		} catch (DoesNotExistException $e) {
 			$this->db->rollBack();
 			return $this->handleNotFoundError(new NotFoundError($e->getMessage(), $e->getCode(), $e));

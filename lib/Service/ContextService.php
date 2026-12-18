@@ -1450,11 +1450,7 @@ class ContextService {
 			$tableService->updateTableStructure($table->getId(), $tableScheme['columns'], $tableScheme['views'], $tableScheme['columnOrder'], $tableScheme['sort'], $userId);
 		}
 
-		$context = $this->contextMapper->findById($contextId, $userId);
-		$currentNodeSlugs = [];
-		foreach ($context->getNodes() ?? [] as $currentNode) {
-			$currentNodeSlugs[sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id'])] = $currentNode['slug'];
-		}
+		$currentNodes = $this->contextMapper->findById($contextId, $userId)->getNodes() ?? [];
 
 		// Resolve node ids for the new tables and views
 		$resolvedNodes = [];
@@ -1480,26 +1476,25 @@ class ContextService {
 			$name,
 			$iconName,
 			$description,
-			$this->withImportableNodeSlugs($resolvedNodes, $currentNodeSlugs),
+			$this->withImportableNodeSlugs($resolvedNodes, $currentNodes),
 		);
 	}
 
 	/**
 	 * Nodes the application already has keep their slug. A new node takes the
-	 * slug from the scheme when it is valid, unreserved and free, else it gets the default.
+	 * slug from the scheme when it is valid, unreserved and not kept by another
+	 * relation of the application, else it gets the default.
 	 * A node the scheme lists more than once is imported once, with its last entry and at its place.
 	 *
 	 * @param list<array{id: int, type: int, permissions: int, slug: mixed}> $nodes
-	 * @param array<string, string> $currentNodeSlugs
+	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes the relations of the application by id
 	 * @return list<array{id: int, type: int, permissions: int, slug?: string}>
 	 */
-	private function withImportableNodeSlugs(array $nodes, array $currentNodeSlugs): array {
-		$takenSlugs = [];
-		foreach ($nodes as $node) {
-			$key = sprintf('t%di%d', $node['type'], $node['id']);
-			if (isset($currentNodeSlugs[$key])) {
-				$takenSlugs[$currentNodeSlugs[$key]] = true;
-			}
+	private function withImportableNodeSlugs(array $nodes, array $currentNodes): array {
+		$takenSlugs = self::slugsKeptByImport($currentNodes, $nodes);
+		$currentKeys = [];
+		foreach ($currentNodes as $currentNode) {
+			$currentKeys[sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id'])] = true;
 		}
 
 		// the update takes every node only once, so a node listed more than once keeps its last entry, values and position
@@ -1514,7 +1509,7 @@ class ContextService {
 		foreach ($nodesByKey as $key => $node) {
 			$requestedSlug = $node['slug'];
 			unset($node['slug']);
-			$isNew = !isset($currentNodeSlugs[$key]);
+			$isNew = !isset($currentKeys[$key]);
 			$slug = $isNew ? self::availableNodeSlug($requestedSlug, $takenSlugs) : null;
 			if ($slug !== null) {
 				$node['slug'] = $slug;
@@ -1523,5 +1518,36 @@ class ContextService {
 			$importableNodes[] = $node;
 		}
 		return $importableNodes;
+	}
+
+	/**
+	 * The slugs of the relations that stay in the application after the import.
+	 * The update removes the relation of a node the scheme does not list, but
+	 * only when the application has one relation to it: of several relations to
+	 * one node it resolves only one, so their slugs all count as kept.
+	 *
+	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes
+	 * @param list<array{id: int, type: int, permissions: int, slug: mixed}> $nodes
+	 * @return array<string, true>
+	 */
+	private static function slugsKeptByImport(array $currentNodes, array $nodes): array {
+		$listedKeys = [];
+		foreach ($nodes as $node) {
+			$listedKeys[sprintf('t%di%d', $node['type'], $node['id'])] = true;
+		}
+		$relationCounts = [];
+		foreach ($currentNodes as $currentNode) {
+			$key = sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id']);
+			$relationCounts[$key] = ($relationCounts[$key] ?? 0) + 1;
+		}
+
+		$keptSlugs = [];
+		foreach ($currentNodes as $currentNode) {
+			$key = sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id']);
+			if ($currentNode['slug'] !== null && (isset($listedKeys[$key]) || $relationCounts[$key] > 1)) {
+				$keptSlugs[$currentNode['slug']] = true;
+			}
+		}
+		return $keptSlugs;
 	}
 }

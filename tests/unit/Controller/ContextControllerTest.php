@@ -75,4 +75,16 @@ class ContextControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 		$this->assertSame(['message' => 'The slug of an application cannot be changed.'], $response->getData());
 	}
+
+	public function testImportSchemeRollsBackAndAnswersABadRequest(): void {
+		$this->contextService->method('importScheme')->willThrowException(new BadRequestError('The slug customers is already used in this application.'));
+		$this->db->expects($this->once())->method('beginTransaction');
+		$this->db->expects($this->once())->method('rollBack');
+		$this->db->expects($this->never())->method('commit');
+
+		$response = $this->controller->importScheme(7, 'CRM', 'equalizer', '', [], ['addTables' => [], 'modifyTables' => []]);
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame(['message' => 'The slug customers is already used in this application.'], $response->getData());
+	}
 }
