@@ -1056,6 +1056,129 @@
                     }
                 }
             },
+            "SchemePage": {
+                "type": "object",
+                "required": [
+                    "page_type"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "page_type": {
+                        "type": "string",
+                        "enum": [
+                            "startpage",
+                            "grid"
+                        ]
+                    },
+                    "slug": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "icon": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "widgets": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SchemeWidget"
+                        }
+                    }
+                }
+            },
+            "SchemeWidget": {
+                "type": "object",
+                "required": [
+                    "type",
+                    "gridX",
+                    "gridY",
+                    "gridWidth",
+                    "gridHeight"
+                ],
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "icon": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true
+                    },
+                    "gridX": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "gridY": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "gridWidth": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "gridHeight": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "settings": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/WidgetValue"
+                        }
+                    },
+                    "source": {
+                        "type": "object",
+                        "nullable": true,
+                        "properties": {
+                            "nodeRelId": {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            "targetType": {
+                                "type": "string",
+                                "enum": [
+                                    "table",
+                                    "view"
+                                ]
+                            },
+                            "targetUuid": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "parentId": {
+                        "type": "integer",
+                        "format": "int64",
+                        "nullable": true
+                    },
+                    "parentTab": {
+                        "type": "string",
+                        "nullable": true
+                    }
+                }
+            },
             "Share": {
                 "type": "object",
                 "required": [
@@ -14319,7 +14442,7 @@
                                         "type": "array",
                                         "nullable": true,
                                         "default": null,
-                                        "description": "Menu of the scheme, replacing the menu of the context: pages by slug, or a page the import adds by `#<position>` among `pages`, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is",
+                                        "description": "Menu of the scheme, replacing the menu of the context: pages by slug, where a page of `pages` goes before a page of the context with that slug, or a page the import adds by `#<position>` among `pages`, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is",
                                         "items": {
                                             "$ref": "#/components/schemas/MenuSchemeItem"
                                         }
@@ -14330,10 +14453,7 @@
                                         "default": null,
                                         "description": "Pages of the scheme: the start page updates the start page, a grid page the page with its slug or it is added, and its widgets replace the widgets of that page; a widget names its table or view by `targetType` and `targetUuid` in its `source`, and is kept without one when that table or view is not a resource of the application. At most 50 pages are imported; pages and widgets that cannot be used here are skipped. Left out, the pages stay as they are",
                                         "items": {
-                                            "type": "object",
-                                            "additionalProperties": {
-                                                "type": "object"
-                                            }
+                                            "$ref": "#/components/schemas/SchemePage"
                                         }
                                     }
                                 }

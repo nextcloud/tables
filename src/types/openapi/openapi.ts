@@ -1541,6 +1541,46 @@ export type components = {
                 };
             };
         };
+        readonly SchemePage: {
+            /** Format: int64 */
+            readonly id?: number;
+            /** @enum {string} */
+            readonly page_type: "startpage" | "grid";
+            readonly slug?: string | null;
+            readonly title?: string | null;
+            readonly icon?: string | null;
+            readonly description?: string | null;
+            readonly widgets?: readonly components["schemas"]["SchemeWidget"][];
+        };
+        readonly SchemeWidget: {
+            /** Format: int64 */
+            readonly id?: number;
+            readonly type: string;
+            readonly title?: string | null;
+            readonly icon?: string | null;
+            readonly description?: string | null;
+            /** Format: int64 */
+            readonly gridX: number;
+            /** Format: int64 */
+            readonly gridY: number;
+            /** Format: int64 */
+            readonly gridWidth: number;
+            /** Format: int64 */
+            readonly gridHeight: number;
+            readonly settings?: {
+                readonly [key: string]: components["schemas"]["WidgetValue"];
+            };
+            readonly source?: {
+                /** Format: int64 */
+                readonly nodeRelId?: number;
+                /** @enum {string} */
+                readonly targetType?: "table" | "view";
+                readonly targetUuid?: string;
+            } | null;
+            /** Format: int64 */
+            readonly parentId?: number | null;
+            readonly parentTab?: string | null;
+        };
         readonly Share: {
             /** Format: int64 */
             readonly id: number;
@@ -8009,7 +8049,7 @@ export interface operations {
                         readonly modifyTables: readonly components["schemas"]["Table"][];
                     };
                     /**
-                     * @description Menu of the scheme, replacing the menu of the context: pages by slug, or a page the import adds by `#<position>` among `pages`, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is
+                     * @description Menu of the scheme, replacing the menu of the context: pages by slug, where a page of `pages` goes before a page of the context with that slug, or a page the import adds by `#<position>` among `pages`, tables and views by uuid, the group of an item by its position in the list; items that cannot be used here are skipped. Left out, the menu stays as it is
                      * @default null
                      */
                     readonly menu?: readonly components["schemas"]["MenuSchemeItem"][] | null;
@@ -8017,9 +8057,7 @@ export interface operations {
                      * @description Pages of the scheme: the start page updates the start page, a grid page the page with its slug or it is added, and its widgets replace the widgets of that page; a widget names its table or view by `targetType` and `targetUuid` in its `source`, and is kept without one when that table or view is not a resource of the application. At most 50 pages are imported; pages and widgets that cannot be used here are skipped. Left out, the pages stay as they are
                      * @default null
                      */
-                    readonly pages?: readonly {
-                        readonly [key: string]: Record<string, never>;
-                    }[] | null;
+                    readonly pages?: readonly components["schemas"]["SchemePage"][] | null;
                 };
             };
         };
