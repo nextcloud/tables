@@ -21,12 +21,14 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
+use OCA\Tables\Errors\RowValidationError;
 use OCA\Tables\Event\RowAddedEvent;
 use OCA\Tables\Event\RowDeletedEvent;
 use OCA\Tables\Event\RowUpdatedEvent;
 use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Model\RowDataInput;
 use OCA\Tables\Model\RowListQuery;
+use OCA\Tables\Model\RowObjectInput;
 use OCA\Tables\Notification\NotificationHelper;
 use OCA\Tables\ResponseDefinitions;
 use OCA\Tables\Service\ColumnTypes\IColumnTypeBusiness;
@@ -61,6 +63,7 @@ class RowService extends SuperService {
 		private readonly NotificationHelper $notificationHelper,
 		private readonly RowVisibilityService $rowVisibility,
 		private readonly RowQueryResolver $rowQueryResolver,
+		private readonly RowObjectInputConverter $rowObjectInputConverter,
 	) {
 		parent::__construct($logger, $userId, $permissionsService);
 
@@ -388,9 +391,12 @@ class RowService extends SuperService {
 	}
 
 	/**
+	 * Data in the object shape is validated strictly: every property that cannot be stored
+	 * as given is reported in one RowValidationError instead of being stored as empty.
+	 *
 	 * @param int|null $tableId
 	 * @param int|null $viewId
-	 * @param RowDataInput|list<array{columnId: int, value: mixed}> $data
+	 * @param RowDataInput|RowObjectInput|list<array{columnId: int, value: mixed}> $data
 	 * @param string|null $userId
 	 * @return Row2
 	 *
@@ -399,8 +405,9 @@ class RowService extends SuperService {
 	 * @throws PermissionError
 	 * @throws Exception
 	 * @throws InternalError
+	 * @throws RowValidationError
 	 */
-	public function create(?int $tableId, ?int $viewId, RowDataInput|array $data, ?string $userId = null): Row2 {
+	public function create(?int $tableId, ?int $viewId, RowDataInput|RowObjectInput|array $data, ?string $userId = null): Row2 {
 		if ($userId) {
 			$this->userId = $userId;
 		}
@@ -455,8 +462,8 @@ class RowService extends SuperService {
 
 		$tableId ??= $view->getTableId();
 
-		$data = $data instanceof RowDataInput ? $data : RowDataInput::fromArray($data);
-		$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId);
+		[$data, $conversionErrors] = $this->toRowDataInput($data, $columns, $view, []);
+		$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId, null, $conversionErrors);
 		$data = $this->enhanceWithViewDefaults($view, $data);
 
 		$row2 = new Row2();
@@ -561,12 +568,15 @@ class RowService extends SuperService {
 	}
 
 	/**
-	 * @param RowDataInput $data
+	 * @param Column[] $columns
+	 * @param array<string, string>|null $conversionErrors null for cells, which are validated leniently and stored as empty when they cannot be parsed; for the object shape the errors of its conversion, which turn on strict validation
 	 * @throws InternalError
 	 * @throws BadRequestError
-	 * @return RowDataInput
+	 * @throws RowValidationError when validating strictly and a property cannot be stored as given
 	 */
-	private function cleanupAndValidateData(RowDataInput $data, array $columns, ?int $tableId, ?int $viewId, ?int $rowId = null): RowDataInput {
+	private function cleanupAndValidateData(RowDataInput $data, array $columns, ?int $tableId, ?int $viewId, ?int $rowId = null, ?array $conversionErrors = null): RowDataInput {
+		$isStrict = $conversionErrors !== null;
+		$errors = $conversionErrors ?? [];
 		$view = $viewId ? $this->viewMapper->find($viewId) : null;
 		$readOnlyColumns = $view ? $this->extractColumnsByProperty($view, 'isReadonly') : [];
 		$mandatoryColumns = [];
@@ -591,9 +601,17 @@ class RowService extends SuperService {
 			$column = $this->getColumnFromColumnsArray($columnId, $columns);
 
 			if ($column) {
-				$this->validateColumnValueLimits($column, $entry['value']);
-				$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
-				$columnBusiness->validateValue($entry['value'], $column, $this->userId, $tableId, $rowId);
+				try {
+					$this->validateColumnValueLimits($column, $entry['value']);
+					$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
+					$columnBusiness->validateValue($entry['value'], $column, $this->userId, $tableId, $rowId);
+				} catch (BadRequestError $e) {
+					if (!$isStrict) {
+						throw $e;
+					}
+					$errors[RowObjectInputConverter::nameOf($column)] = $e->translatedMessage ?: $e->getMessage();
+					continue;
+				}
 			}
 
 			// check if it is allowed to insert a value for the requested column
@@ -609,19 +627,123 @@ class RowService extends SuperService {
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 
+			// the object shape leaves out read-only columns before, in leaveOutUnwrittenValues()
 			if (!empty($readOnlyColumns[$entry['columnId']])) {
 				continue;
 			}
 
 			// parse given value to respect the column type value format
-			$out->add((int)$entry['columnId'], $this->parseValueByColumnType($column, $entry['value']));
+			$parsedValue = $this->parseValueByColumnType($column, $entry['value']);
+			// a checkbox parses null as "false", while the object shape reads a missing cell as null;
+			// null is stored as an empty cell, which reads as null again
+			if ($isStrict && $entry['value'] === null && !self::isEmptyCellValue($parsedValue)) {
+				$parsedValue = null;
+			}
+			if ($isStrict && $this->isBlankedByParsing($entry['value'], $parsedValue)) {
+				$errors[RowObjectInputConverter::nameOf($column)] = 'The value cannot be stored in a column of type ' . $column->getType() . ($column->getSubtype() ? '/' . $column->getSubtype() : '') . '.';
+				continue;
+			}
+			$out->add((int)$entry['columnId'], $parsedValue);
 		}
 
 		if (!empty($mandatoryColumns)) {
-			$this->validateMandatoryColumns($mandatoryColumns, $out, $columns, $rowId !== null);
+			$mandatoryErrors = $this->findMandatoryColumnErrors($mandatoryColumns, $out, $columns, $rowId !== null);
+			if (!$isStrict && $mandatoryErrors !== []) {
+				throw reset($mandatoryErrors);
+			}
+			foreach ($mandatoryErrors as $columnId => $mandatoryError) {
+				$column = $this->getColumnFromColumnsArray($columnId, $columns);
+				$errors[$column ? RowObjectInputConverter::nameOf($column) : 'column_' . $columnId] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
+			}
 		}
 
+		if ($errors !== []) {
+			// sorted by key, so that the order does not tell which check found an error
+			ksort($errors, SORT_STRING);
+			throw new RowValidationError($errors);
+		}
 		return $out;
+	}
+
+	/**
+	 * Whether parsing turned a given value into an empty one, which the lenient path stores
+	 * silently.
+	 */
+	private function isBlankedByParsing(mixed $given, mixed $parsed): bool {
+		return !self::isEmptyCellValue($given) && self::isEmptyCellValue($parsed);
+	}
+
+	private static function isEmptyCellValue(mixed $value): bool {
+		return $value === null || $value === '' || $value === [];
+	}
+
+	/**
+	 * @param RowDataInput|RowObjectInput|list<array{columnId: string|int, value: mixed}> $data
+	 * @param Column[] $columns
+	 * @param list<array{columnId: int, value: mixed}> $previousData the cells of the row that is updated, none when a row is created
+	 * @return array{0: RowDataInput, 1: array<string, string>|null} the cells, and for the object shape the errors of its conversion
+	 * @throws InternalError
+	 */
+	private function toRowDataInput(RowDataInput|RowObjectInput|array $data, array $columns, ?View $view, array $previousData): array {
+		if ($data instanceof RowObjectInput) {
+			[$data, $errors] = $this->leaveOutUnwrittenValues($data, $columns, $view, $previousData);
+			$converted = $this->rowObjectInputConverter->toCells($data, $columns);
+			return [$converted['cells'], $errors + $converted['errors']];
+		}
+		return [$data instanceof RowDataInput ? $data : RowDataInput::fromArray($data), null];
+	}
+
+	/**
+	 * Leaves out the properties of a row in the object shape that are not written, before
+	 * they are converted and validated. A value that is the one the cell is read as is left
+	 * out, so that a row that was read can be written back unchanged, also when a cell holds
+	 * a value that would no longer be accepted, and an unchanged cell is not rewritten. A
+	 * null for a cell that is read as null but still holds a value, a relation to a row that
+	 * no longer exists, is kept, so that it clears a writable cell, unless the column is
+	 * mandatory, which keeps the stored value. A column that is read-only in the view is
+	 * always left out, and reported when its value differs from the one it is read as.
+	 *
+	 * @param Column[] $columns
+	 * @param list<array{columnId: int, value: mixed}> $previousData the cells of the row that is updated, none when a row is created
+	 * @return array{0: RowObjectInput, 1: array<string, string>} the properties that are written, and the errors of those that are not
+	 * @throws InternalError
+	 */
+	private function leaveOutUnwrittenValues(RowObjectInput $input, array $columns, ?View $view, array $previousData): array {
+		$readOnlyColumns = $view ? $this->extractColumnsByProperty($view, 'isReadonly') : [];
+		$mandatoryInView = $view ? $this->extractColumnsByProperty($view, 'isMandatory') : [];
+		$columnsByName = [];
+		foreach ($columns as $column) {
+			$columnsByName[RowObjectInputConverter::nameOf($column)] = $column;
+		}
+		$storedValues = [];
+		foreach ($previousData as $cell) {
+			$storedValues[(int)$cell['columnId']] = $cell['value'];
+		}
+
+		$valuesAsRead = $this->rowObjectInputConverter->findValuesAsRead($input->values, $columnsByName, $storedValues);
+
+		$values = [];
+		$errors = [];
+		foreach ($input->values as $name => $value) {
+			$column = $columnsByName[(string)$name] ?? null;
+			if ($column === null) {
+				$values[$name] = $value;
+				continue;
+			}
+			$stored = $storedValues[$column->getId()] ?? null;
+			$isReadOnly = !empty($readOnlyColumns[$column->getId()]);
+			$clearsAStaleCell = self::isEmptyCellValue($value) && !self::isEmptyCellValue($stored)
+				&& !$column->getMandatory() && empty($mandatoryInView[$column->getId()]);
+			if (isset($valuesAsRead[(string)$name]) && ($isReadOnly || !$clearsAStaleCell)) {
+				continue;
+			}
+			if ($isReadOnly) {
+				$errors[(string)$name] = 'This column is read-only in this view.';
+				continue;
+			}
+			$values[$name] = $value;
+		}
+		return [new RowObjectInput($values), $errors];
 	}
 
 	/**
@@ -629,10 +751,11 @@ class RowService extends SuperService {
 	 * @param RowDataInput $data
 	 * @param Column[] $columns
 	 * @param bool $isExistingRow Whether the data updates an existing row instead of creating one
-	 * @throws BadRequestError
+	 * @return array<int, BadRequestError> the error per mandatory column id that has no valid value
 	 * @throws InternalError
 	 */
-	private function validateMandatoryColumns(array $mandatoryColumns, RowDataInput $data, array $columns, bool $isExistingRow): void {
+	private function findMandatoryColumnErrors(array $mandatoryColumns, RowDataInput $data, array $columns, bool $isExistingRow): array {
+		$errors = [];
 		foreach ($mandatoryColumns as $columnId => $isMandatory) {
 			if (!$isMandatory) {
 				continue;
@@ -660,16 +783,16 @@ class RowService extends SuperService {
 				if ($isExistingRow) {
 					continue;
 				}
-				throw new BadRequestError(
+				$errors[$columnId] = new BadRequestError(
 					'Mandatory column "' . $column->getTitle() . '" cannot be empty.'
 				);
+				continue;
 			}
 
 			try {
 				$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
-				$isValid = $this->isValueValidForMandatoryColumn($value, $column, $columnBusiness);
-				if (!$isValid) {
-					throw new BadRequestError(
+				if (!$this->isValueValidForMandatoryColumn($value, $column, $columnBusiness)) {
+					$errors[$columnId] = new BadRequestError(
 						'Mandatory column "' . $column->getTitle() . '" cannot be empty or invalid.'
 					);
 				}
@@ -677,6 +800,7 @@ class RowService extends SuperService {
 				$this->logger->debug('Column type business class not found for mandatory validation', ['exception' => $e]);
 			}
 		}
+		return $errors;
 	}
 
 	private function isValueValidForMandatoryColumn($value, Column $column, IColumnTypeBusiness $columnBusiness): bool {
@@ -771,7 +895,7 @@ class RowService extends SuperService {
 	 *
 	 * @param int $id
 	 * @param int|null $viewId
-	 * @param list<array{columnId: string|int, value: mixed}> $data
+	 * @param list<array{columnId: string|int, value: mixed}>|RowObjectInput $data cells, or the object shape, which is validated strictly
 	 * @param string $userId
 	 * @return Row2
 	 *
@@ -784,7 +908,7 @@ class RowService extends SuperService {
 	public function updateSet(
 		int $id,
 		?int $viewId,
-		array $data,
+		array|RowObjectInput $data,
 		string $userId,
 		?int $tableId,
 	): Row2 {
@@ -875,8 +999,8 @@ class RowService extends SuperService {
 		}
 
 		$previousData = $item->getData();
-		$data = RowDataInput::fromArray($data);
-		$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id);
+		[$data, $conversionErrors] = $this->toRowDataInput($data, $columns, $view ?? null, $previousData ?? []);
+		$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id, $conversionErrors);
 
 		foreach ($data as $entry) {
 			// Check whether the column of which the value should change is part of the table / view

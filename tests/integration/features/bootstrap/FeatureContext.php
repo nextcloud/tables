@@ -1798,6 +1798,82 @@ class FeatureContext implements Context {
 	}
 
 	/**
+	 * @When user :user updates row :rowAlias of :nodeType :nodeAlias by its uuid using v2 with following values
+	 *
+	 * @param TableNode $properties column aliases and their values
+	 */
+	public function userUpdatesRowV2ByItsUuid(string $user, string $rowAlias, string $nodeType, string $nodeAlias, TableNode $properties): void {
+		$this->setCurrentUser($user);
+		$node = $this->collectionManager->getByAlias($nodeType, $nodeAlias);
+		$row = $this->collectionManager->getByAlias('row', $rowAlias);
+		$data = [];
+		foreach ($properties->getRows() as $property) {
+			$data[$this->collectionManager->getByAlias('column', $property[0])['id']] = $property[1];
+		}
+		$this->sendOcsRequest('PUT', sprintf('/apps/tables/api/2/%ss/%d/rows/%s', $nodeType, $node['id'], $row['uuid']), ['data' => $data]);
+	}
+
+	/**
+	 * @When user :user deletes row :rowAlias of :nodeType :nodeAlias by its uuid using v2
+	 */
+	public function userDeletesRowV2ByItsUuid(string $user, string $rowAlias, string $nodeType, string $nodeAlias): void {
+		$this->setCurrentUser($user);
+		$node = $this->collectionManager->getByAlias($nodeType, $nodeAlias);
+		$row = $this->collectionManager->getByAlias('row', $rowAlias);
+		$this->sendOcsRequest('DELETE', sprintf('/apps/tables/api/2/%ss/%d/rows/%s', $nodeType, $node['id'], $row['uuid']));
+	}
+
+	/**
+	 * Writes values in the object shape; when the write succeeds the row returned is the
+	 * only listed object, for the steps below.
+	 *
+	 * @When user :user updates row :rowAlias of :nodeType :nodeAlias using v2 in the object shape with following values
+	 *
+	 * @param TableNode $properties column aliases and the value as JSON
+	 */
+	public function userUpdatesRowV2InTheObjectShape(string $user, string $rowAlias, string $nodeType, string $nodeAlias, TableNode $properties): void {
+		$values = [];
+		foreach ($properties->getRows() as $row) {
+			$technicalName = $this->collectionManager->getByAlias('column', $row[0])['technicalName'];
+			$values[$technicalName] = json_decode($row[1], true, 512, JSON_THROW_ON_ERROR);
+		}
+		$this->updateRowV2InTheObjectShape($user, $rowAlias, $nodeType, $nodeAlias, $values);
+	}
+
+	/**
+	 * @When user :user sets :columnAlias of row :rowAlias of :nodeType :nodeAlias to the :identifier of row :targetRowAlias using v2 in the object shape
+	 */
+	public function userSetsRelationV2InTheObjectShape(string $user, string $columnAlias, string $rowAlias, string $nodeType, string $nodeAlias, string $identifier, string $targetRowAlias): void {
+		Assert::assertContains($identifier, ['id', 'uuid']);
+		$technicalName = $this->collectionManager->getByAlias('column', $columnAlias)['technicalName'];
+		$target = $this->collectionManager->getByAlias('row', $targetRowAlias);
+		$this->updateRowV2InTheObjectShape($user, $rowAlias, $nodeType, $nodeAlias, [$technicalName => $target[$identifier]]);
+	}
+
+	/**
+	 * @param array<string, mixed> $values
+	 */
+	private function updateRowV2InTheObjectShape(string $user, string $rowAlias, string $nodeType, string $nodeAlias, array $values): void {
+		$this->setCurrentUser($user);
+		$node = $this->collectionManager->getByAlias($nodeType, $nodeAlias);
+		$row = $this->collectionManager->getByAlias('row', $rowAlias);
+		$this->sendOcsRequest('PUT', sprintf('/apps/tables/api/2/%ss/%d/rows/%d?shape=object', $nodeType, $node['id'], $row['id']), ['data' => $values]);
+		$this->listedObjects = $this->response->getStatusCode() === 200
+			? [$this->getDataFromResponse($this->response)['ocs']['data']]
+			: [];
+	}
+
+	/**
+	 * @Then the write is refused with an error for exactly :columnAliasList
+	 */
+	public function theWriteIsRefusedWithAnErrorFor(string $columnAliasList): void {
+		Assert::assertSame(400, $this->response->getStatusCode());
+		$errors = $this->getDataFromResponse($this->response)['ocs']['data']['errors'];
+		$expected = array_map(fn (string $columnAlias): string => $this->collectionManager->getByAlias('column', $columnAlias)['technicalName'], explode(',', $columnAliasList));
+		Assert::assertSame($expected, array_keys($errors));
+	}
+
+	/**
 	 * @Then the listed objects have exactly the properties :columnAliasList
 	 */
 	public function theListedObjectsHaveExactlyTheProperties(string $columnAliasList): void {

@@ -1187,6 +1187,24 @@
                     }
                 }
             },
+            "RowValidationError": {
+                "type": "object",
+                "required": [
+                    "message",
+                    "errors"
+                ],
+                "properties": {
+                    "message": {
+                        "type": "string"
+                    },
+                    "errors": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    }
+                }
+            },
             "Share": {
                 "type": "object",
                 "required": [
@@ -19604,7 +19622,7 @@
                                 ],
                                 "properties": {
                                     "data": {
-                                        "description": "An array containing the column identifiers and their values",
+                                        "description": "The values of the row: keyed by column id, or with shape \"object\" keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first; an @self block, its id and uuid included, is ignored",
                                         "oneOf": [
                                             {
                                                 "type": "string"
@@ -19616,6 +19634,16 @@
                                                 }
                                             }
                                         ]
+                                    },
+                                    "shape": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "enum": [
+                                            "cells",
+                                            "object"
+                                        ],
+                                        "description": "The shape of the data and of the returned row, defaults to \"cells\"; the object shape is only available as JSON"
                                     }
                                 }
                             }
@@ -19680,7 +19708,14 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/Row"
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/Row"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/RowObject"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }
@@ -19689,8 +19724,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "No permissions",
+                    "400": {
+                        "description": "Invalid request parameters, an unknown shape or the object shape for a response that is not JSON (nothing is written then), or with shape \"object\" the values that cannot be stored, per technical name",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -19710,15 +19745,22 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "message"
-                                                    ],
-                                                    "properties": {
-                                                        "message": {
-                                                            "type": "string"
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "message"
+                                                            ],
+                                                            "properties": {
+                                                                "message": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/RowValidationError"
                                                         }
-                                                    }
+                                                    ]
                                                 }
                                             }
                                         }
@@ -19727,8 +19769,8 @@
                             }
                         }
                     },
-                    "400": {
-                        "description": "Invalid request parameters",
+                    "403": {
+                        "description": "No permissions",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -20546,7 +20588,7 @@
                                 ],
                                 "properties": {
                                     "data": {
-                                        "description": "An array containing the column identifiers and their values",
+                                        "description": "The values to change: keyed by column id, or with shape \"object\" keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first; an @self block, its id and uuid included, is ignored",
                                         "oneOf": [
                                             {
                                                 "type": "string"
@@ -20558,6 +20600,16 @@
                                                 }
                                             }
                                         ]
+                                    },
+                                    "shape": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "enum": [
+                                            "cells",
+                                            "object"
+                                        ],
+                                        "description": "The shape of the data and of the returned row, defaults to \"cells\"; the object shape is only available as JSON"
                                     }
                                 }
                             }
@@ -20632,7 +20684,14 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "$ref": "#/components/schemas/Row"
+                                                    "anyOf": [
+                                                        {
+                                                            "$ref": "#/components/schemas/Row"
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/RowObject"
+                                                        }
+                                                    ]
                                                 }
                                             }
                                         }
@@ -20641,8 +20700,8 @@
                             }
                         }
                     },
-                    "403": {
-                        "description": "No permissions",
+                    "400": {
+                        "description": "Invalid request parameters, an unknown shape or the object shape for a response that is not JSON (nothing is written then), or with shape \"object\" the values that cannot be stored, per technical name",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -20662,15 +20721,22 @@
                                                     "$ref": "#/components/schemas/OCSMeta"
                                                 },
                                                 "data": {
-                                                    "type": "object",
-                                                    "required": [
-                                                        "message"
-                                                    ],
-                                                    "properties": {
-                                                        "message": {
-                                                            "type": "string"
+                                                    "anyOf": [
+                                                        {
+                                                            "type": "object",
+                                                            "required": [
+                                                                "message"
+                                                            ],
+                                                            "properties": {
+                                                                "message": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        },
+                                                        {
+                                                            "$ref": "#/components/schemas/RowValidationError"
                                                         }
-                                                    }
+                                                    ]
                                                 }
                                             }
                                         }
@@ -20679,8 +20745,8 @@
                             }
                         }
                     },
-                    "400": {
-                        "description": "Invalid request parameters",
+                    "403": {
+                        "description": "No permissions",
                         "content": {
                             "application/json": {
                                 "schema": {
