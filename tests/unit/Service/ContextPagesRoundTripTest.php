@@ -478,6 +478,51 @@ class ContextPagesRoundTripTest extends DatabaseTestCase {
 		$this->assertSame([['pageId' => $startPageId], ['pageId' => $gridPageIds[0]]], array_column($this->menuService->findAll($target->getId(), self::OWNER)['menu'], 'target'));
 	}
 
+	public function testADirectImportSendsAMenuItemNamedLikeTheStartPageToTheGridPageOfTheScheme(): void {
+		$target = $this->service->create('Target', 'tables', '', [], self::OWNER, Application::OWNER_TYPE_USER);
+		$startPages = $this->contextMapper->findById($target->getId(), self::OWNER)->getPages();
+		$startPageId = (int)array_key_first($startPages);
+		$startPageName = $startPages[$startPageId]['slug'];
+		$pages = [['id' => 1, 'page_type' => Page::TYPE_STARTPAGE, 'slug' => 'home'], ['id' => 2, 'page_type' => Page::TYPE_GRID, 'slug' => $startPageName, 'title' => 'Reports']];
+		$menu = [['title' => null, 'target' => ['page' => 'home']], ['title' => null, 'target' => ['page' => $startPageName]]];
+
+		$this->service->importScheme($target->getId(), 'Target', 'tables', '', [], ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu, $pages);
+
+		$imported = $this->contextMapper->findById($target->getId(), self::OWNER)->getPages();
+		$gridPageIds = array_keys(array_filter($imported, static fn (array $page): bool => $page['page_type'] === Page::TYPE_GRID));
+		$this->assertCount(1, $gridPageIds);
+		$this->assertSame([['pageId' => $startPageId], ['pageId' => $gridPageIds[0]]], array_column($this->menuService->findAll($target->getId(), self::OWNER)['menu'], 'target'));
+	}
+
+	public function testAMenuItemOpensThePageOfTheSchemeBeforeAPageOfTheApplicationWithItsSlug(): void {
+		$target = $this->service->create('Target', 'tables', '', [], self::OWNER, Application::OWNER_TYPE_USER);
+		$startPageId = (int)array_key_first($this->contextMapper->findById($target->getId(), self::OWNER)->getPages());
+		$this->insertGridPage($target->getId(), 'home', 'Home');
+		$pages = [['id' => 1, 'page_type' => Page::TYPE_STARTPAGE, 'slug' => 'home']];
+		$menu = [['title' => null, 'target' => ['page' => 'home']]];
+
+		$this->service->importScheme($target->getId(), 'Target', 'tables', '', [], ['addTables' => [], 'modifyTables' => []], self::OWNER, $menu, $pages);
+
+		$this->assertSame([['pageId' => $startPageId]], array_column($this->menuService->findAll($target->getId(), self::OWNER)['menu'], 'target'));
+	}
+
+	public function testAPreviewSendsAPageItAddsBackWithoutTheSlugOfAPageOfTheApplication(): void {
+		$tableService = $this->createMock(TableService::class);
+		$tableService->method('findAll')->willReturn([]);
+		$target = $this->service->create('Target', 'tables', '', [], self::OWNER, Application::OWNER_TYPE_USER);
+		$this->insertGridPage($target->getId(), 'reports', 'Reports');
+		$pages = [
+			['id' => 1, 'page_type' => Page::TYPE_GRID, 'slug' => Page::START_PAGE_SLUG, 'title' => 'Board'],
+			['id' => 2, 'page_type' => Page::TYPE_GRID, 'slug' => 'reports', 'title' => 'Reports'],
+			['id' => 3, 'page_type' => Page::TYPE_GRID, 'slug' => 'charts', 'title' => 'Charts'],
+		];
+
+		$preview = $this->withServices([TableService::class => $tableService], fn (): array => $this->service->compareSchemeChanges($target->getId(), ['pages' => $pages], self::OWNER));
+
+		$this->assertSame(['add', 'update', 'add'], array_column($preview['pages']['summary'], 'action'));
+		$this->assertSame([null, 'reports', 'charts'], array_column($preview['pages']['to'], 'slug'));
+	}
+
 	public function testAPreviewFindsAViewWithinItsOwnTableWhenViewsShareAUuid(): void {
 		$this->permissionsService->method('canManageNodeById')->willReturnCallback(static fn (int $type, int $id): bool => [$type, $id] === [Application::NODE_TYPE_VIEW, 6102]);
 		$this->viewMapper->method('findByUuid')->willThrowException(new MultipleObjectsReturnedException('Two views'));

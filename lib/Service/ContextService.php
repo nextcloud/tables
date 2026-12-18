@@ -1439,7 +1439,8 @@ class ContextService {
 	 * Each page comes with the id the scheme gives it, the id of the page it updates, its
 	 * slug (null for a new page that gets the default name), the title it gets
 	 * (the slug for a grid page without one) and its entry with the kept
-	 * widgets only.
+	 * widgets only. The entry of a page added while the application has its slug leaves
+	 * the slug out, so an import of the entry names no page of the application by it.
 	 *
 	 * @param list<array<array-key, mixed>> $schemePages
 	 * @param array<string, ?int> $nodes the nodes of the application after the import, by node type and uuid (`<type>:<uuid>`), with their id when it is known
@@ -1541,8 +1542,12 @@ class ContextService {
 			}
 
 			$title = $this->importedText($pageArr['title'] ?? null, TextHelper::TITLE_MAX_LENGTH, 'page title');
+			$entry = ['widgets' => $keptEntries] + $pageArr;
+			if ($pageId === null && $name !== null && isset($takenNames[$name])) {
+				$entry['slug'] = null;
+			}
 			$pages[] = [
-				'entry' => ['widgets' => $keptEntries] + $pageArr,
+				'entry' => $entry,
 				'exportedSlug' => $name,
 				'pageId' => $pageId,
 				'pageType' => $pageType,
@@ -1631,7 +1636,7 @@ class ContextService {
 	 * @param array $nodes
 	 * @param array $tables
 	 * @param string $userId
-	 * @param list<mixed>|null $menu the menu of the scheme, see {@see MenuService::readExported()}; null leaves the menu alone
+	 * @param list<mixed>|null $menu the menu of the scheme, see {@see MenuService::readExported()}; a page target names a page of `$pages` by its slug there before a page of the application, or a page the import adds by `#<position>` as {@see MenuService::previewSchemeImport()} names it; null leaves the menu alone
 	 * @param array<array-key, array<array-key, mixed>>|null $pages the pages of the scheme, see {@see self::resolveSchemePages()}; null leaves the pages alone
 	 *
 	 * @return array{context: Context, menuSkipped: list<array{index: int, title: ?string, reason: string}>} the application and the menu items the import skipped
@@ -1740,7 +1745,7 @@ class ContextService {
 				static fn (string $kind, string $uuid): ?int => $nodeRelIds[$kind][$uuid] ?? null,
 				static fn (string $slug): ?int => MenuService::addedPagePosition($slug) !== null
 					? ($importedPageIds[MenuService::addedPagePosition($slug)] ?? null)
-					: ($pageIds[$slug] ?? $schemePageIds[$slug] ?? null),
+					: ($schemePageIds[$slug] ?? $pageIds[$slug] ?? null),
 			);
 			$this->logSkippedMenuItems($menuSkipped);
 		}
