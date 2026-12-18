@@ -53,6 +53,7 @@ class MenuService {
 
 	private const ITEM = 'a menu item';
 	private const CHANGED_IN_BETWEEN = 'The menu was changed by another save in the meantime. Load it again and retry.';
+	private const ADDED_PAGE_PREFIX = '#';
 	private const START_PAGE_STAYS = 'The menu keeps an item that opens the start page. It can be moved and renamed, not deleted or pointed elsewhere.';
 
 	public function __construct(
@@ -474,77 +475,51 @@ class MenuService {
 	}
 
 	/**
-	 * The pages of an application that the pages of a scheme stand for, by the slug of the
-	 * scheme page. The start page of the scheme is the start page of the application, and
-	 * any other page is the page of the same type with its slug. An automatic `page_<id>`
-	 * slug holds the id of a page, which is unique on an instance, so a scheme imported into
-	 * the application it was exported from finds its own pages again.
-	 *
-	 * @param array<array-key, mixed> $schemePages
-	 * @return array<string, int>
-	 */
-	public function schemePageIds(Context $context, array $schemePages): array {
-		$startPageId = null;
-		$pageIdsByName = [];
-		foreach ($context->getPages() ?? [] as $pageId => $page) {
-			if ($page['page_type'] === Page::TYPE_STARTPAGE) {
-				$startPageId ??= (int)$pageId;
-			} else {
-				$pageIdsByName[$page['page_type']][(string)($page['slug'] ?? '')] = (int)$pageId;
-			}
-		}
-
-		$pageIds = [];
-		foreach ($schemePages as $page) {
-			if (!is_array($page) || !is_string($page['slug'] ?? null) || isset($pageIds[$page['slug']])) {
-				continue;
-			}
-			$pageType = is_string($page['page_type'] ?? null) ? $page['page_type'] : '';
-			$pageId = $pageType === Page::TYPE_STARTPAGE ? $startPageId : ($pageIdsByName[$pageType][$page['slug']] ?? null);
-			if ($pageId !== null) {
-				$pageIds[$page['slug']] = $pageId;
-			}
-		}
-		return $pageIds;
-	}
-
-	/**
 	 * The menu a scheme import into this application would save, as the preview shows it and
-	 * as the import takes it back: page targets name the slug of the page of the application
-	 * they stand for and show the title they get there, an item names its group by the group's position among the
-	 * kept items, and only tables and views among the scheme's nodes count as having come
-	 * along. `refusal` says why the import of the menu would be refused, or is null.
+	 * as the import takes it back: a page target names the slug of the page of the application
+	 * it stands for, or `#<position>` of a page the import adds, its position among the pages
+	 * the import takes, which no slug can be, and shows the title it gets there, an item names its group by the group's position among the
+	 * kept items, and only tables and views that are nodes of the application after the
+	 * import count as having come along. Both come resolved, so that the menu and the pages
+	 * of the preview agree. `refusal` says why the import of the menu would be refused, or
+	 * is null.
 	 *
 	 * @param list<mixed> $menu
-	 * @param array<array-key, mixed> $schemePages
-	 * @param array<array-key, mixed> $schemeNodes
+	 * @param array<string, ?int> $schemePageIds the page of the application for a page of the scheme by its slug in the scheme, null for a page the import adds
+	 * @param array<string, ?int> $schemeNodes the tables and views that are nodes of the application after the import, by node type and uuid (`<type>:<uuid>`)
+	 * @param array<string, int> $addedPagePositions the position of each page the import adds among the pages it takes, by its slug in the scheme
 	 * @return array{to: list<array<array-key, mixed>>, skipped: list<array{index: int, title: ?string, reason: string}>, refusal: ?string}
 	 */
-	public function previewSchemeImport(Context $context, array $menu, array $schemePages, array $schemeNodes): array {
-		$schemeUuids = [];
-		foreach ($schemeNodes as $node) {
-			$kind = ($node['node_type'] ?? null) === Application::NODE_TYPE_VIEW ? 'view' : 'table';
-			$schemeUuids[$kind][(string)($node['node_uuid'] ?? '')] = true;
-		}
-		$pageIds = $this->schemePageIds($context, $schemePages);
+	public function previewSchemeImport(Context $context, array $menu, array $schemePageIds, array $schemeNodes, array $addedPagePositions = []): array {
 		['items' => $items, 'skipped' => $skipped] = $this->readExported(
 			$context,
 			$menu,
-			static fn (string $kind, string $uuid): ?int => isset($schemeUuids[$kind][$uuid]) ? 0 : null,
-			static fn (string $slug): ?int => $pageIds[$slug] ?? null,
+			static fn (string $kind, string $uuid): ?int => array_key_exists(($kind === 'view' ? Application::NODE_TYPE_VIEW : Application::NODE_TYPE_TABLE) . ':' . $uuid, $schemeNodes) ? 0 : null,
+			// a page the import adds is not there yet; any id passes the check
+			static fn (string $slug): ?int => array_key_exists($slug, $schemePageIds) ? ($schemePageIds[$slug] ?? 0) : null,
 		);
 		$pages = $context->getPages() ?? [];
 		$positions = array_flip(array_column($items, 'index'));
-		$entries = array_map(static function (array $item) use ($positions, $pages, $context): array {
+		$entries = array_map(static function (array $item) use ($positions, $pages, $context, $addedPagePositions): array {
 			$entry = ['parent' => $item['parent'] === null ? null : $positions[$item['parent']]] + $item['entry'];
 			$pageId = $item['item']->getPageId();
 			if ($pageId !== null && isset($pages[$pageId])) {
 				$entry['target'] = ['page' => (string)$pages[$pageId]['slug']];
 				$entry['displayTitle'] = $item['item']->getTitle() ?? $pages[$pageId]['title'] ?? $context->getName();
+			} elseif ($pageId !== null && isset($addedPagePositions[$item['entry']['target']['page'] ?? ''])) {
+				$entry['target'] = ['page' => self::ADDED_PAGE_PREFIX . $addedPagePositions[$item['entry']['target']['page']]];
 			}
 			return $entry;
 		}, $items);
 		return ['to' => $entries, 'skipped' => $skipped, 'refusal' => $this->startPageRefusal($context, $items)];
+	}
+
+	/**
+	 * The position among the pages of a scheme import that a page target `#<position>` names,
+	 * or null for a slug.
+	 */
+	public static function addedPagePosition(string $page): ?int {
+		return preg_match('/^' . preg_quote(self::ADDED_PAGE_PREFIX, '/') . '(0|[1-9][0-9]*)$/', $page, $match) === 1 ? (int)$match[1] : null;
 	}
 
 	/**
