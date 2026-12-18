@@ -351,7 +351,7 @@ class RowQueryResolverTest extends TestCase {
 
 		$criteria = $this->resolve(['search' => 'o'], [], [], $columns);
 
-		$allIds = json_encode(array_map('strval', range(1, 1000)));
+		$allIds = json_encode(array_map(strval(...), range(1, 1000)));
 		$this->assertSame([
 			[['columnId' => 7, 'operator' => 'contains-item', 'value' => $allIds, 'literal' => true]],
 			[['columnId' => 8, 'operator' => 'contains-item', 'value' => $allIds, 'literal' => true]],
