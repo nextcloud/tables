@@ -300,15 +300,20 @@ class ContextMapper extends QBMapper {
 	}
 
 	/**
-	 * @return array<string, true> the slugs of the owner's applications
+	 * The application slugs that are the base or the base with a suffix _...,
+	 * the slugs a suffixed form of the base can collide with.
+	 *
+	 * @return array<string, true>
 	 * @throws Exception
 	 */
-	public function findSlugsForOwner(int $ownerType, string $ownerId): array {
+	public function findSlugsWithBase(string $base): array {
 		$qb = $this->db->getQueryBuilder();
 		$qb->select('slug')
 			->from($this->table)
-			->where($qb->expr()->eq('owner_type', $qb->createNamedParameter($ownerType, IQueryBuilder::PARAM_INT)))
-			->andWhere($qb->expr()->eq('owner_id', $qb->createNamedParameter($ownerId)));
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('slug', $qb->createNamedParameter($base)),
+				$qb->expr()->like('slug', $qb->createNamedParameter($this->db->escapeLikeParameter($base . '_') . '%')),
+			));
 
 		$result = $qb->executeQuery();
 		$slugs = [];

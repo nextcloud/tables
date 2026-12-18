@@ -20,16 +20,16 @@ use OCP\Migration\SimpleMigrationStep;
 use Override;
 
 /**
- * Makes the slugs of applications and their nodes NOT NULL and unique,
- * after Version3000Date20261215000000 filled them in. An application's slug is
- * unique for its owner, a node's slug within its application.
+ * Makes the slugs of applications and their nodes NOT NULL after
+ * Version3000Date20261215000000 filled them in, and makes a node's slug unique
+ * within its application. Version3000Date20261218000000 makes an application's
+ * slug unique on the instance.
  *
- * Changes the columns and adds the indexes only when they are not there yet,
+ * Changes the columns and adds the index only when they are not there yet,
  * so running it again changes nothing.
  */
 #[ModifyColumn(table: 'tables_contexts_context', name: 'slug', type: ColumnType::STRING, description: 'set to NOT NULL')]
 #[ModifyColumn(table: 'tables_contexts_rel_context_node', name: 'slug', type: ColumnType::STRING, description: 'set to NOT NULL')]
-#[AddIndex(table: 'tables_contexts_context', type: IndexType::UNIQUE, description: 'owner_type + owner_id + slug (tables_ctx_owner_slug_uq)')]
 #[AddIndex(table: 'tables_contexts_rel_context_node', type: IndexType::UNIQUE, description: 'context_id + slug (tables_ctx_node_slug_uq)')]
 class Version3000Date20261215000001 extends SimpleMigrationStep {
 	#[Override]
@@ -37,21 +37,20 @@ class Version3000Date20261215000001 extends SimpleMigrationStep {
 		/** @var ISchemaWrapper $schema */
 		$schema = $schemaClosure();
 
-		$uniqueIndexes = [
-			'tables_contexts_context' => [['owner_type', 'owner_id', 'slug'], 'tables_ctx_owner_slug_uq'],
-			'tables_contexts_rel_context_node' => [['context_id', 'slug'], 'tables_ctx_node_slug_uq'],
-		];
-		foreach ($uniqueIndexes as $tableName => [$columns, $indexName]) {
+		foreach (['tables_contexts_context', 'tables_contexts_rel_context_node'] as $tableName) {
 			if (!$schema->hasTable($tableName)) {
 				continue;
 			}
-			$table = $schema->getTable($tableName);
-			$slug = $table->getColumn('slug');
+			$slug = $schema->getTable($tableName)->getColumn('slug');
 			if (!$slug->getNotnull()) {
 				$slug->setNotnull(true);
 			}
-			if (!$table->hasIndex($indexName)) {
-				$table->addUniqueIndex($columns, $indexName);
+		}
+
+		if ($schema->hasTable('tables_contexts_rel_context_node')) {
+			$table = $schema->getTable('tables_contexts_rel_context_node');
+			if (!$table->hasIndex('tables_ctx_node_slug_uq')) {
+				$table->addUniqueIndex(['context_id', 'slug'], 'tables_ctx_node_slug_uq');
 			}
 		}
 

@@ -22,13 +22,15 @@ use Override;
 
 /**
  * Adds a slug to applications and to the tables and views in them, and
- * fills it in for the existing ones. Version3000Date20261215000001 makes both
- * columns NOT NULL and unique once every row has a slug.
+ * fills it in for the existing ones. Once every row has a slug,
+ * Version3000Date20261215000001 makes both columns NOT NULL and a node's slug
+ * unique within its application, and Version3000Date20261218000000 makes an
+ * application's slug unique on the instance.
  *
  * Adds the column only when it is missing and fills in only the rows without
  * a slug, so running it again changes nothing.
  */
-#[AddColumn(table: 'tables_contexts_context', name: 'slug', type: ColumnType::STRING, description: 'unique per owner', notes: ['existing applications are filled in: "application_<id>"'])]
+#[AddColumn(table: 'tables_contexts_context', name: 'slug', type: ColumnType::STRING, description: 'unique on the instance', notes: ['existing applications are filled in: "application_<id>"'])]
 #[AddColumn(table: 'tables_contexts_rel_context_node', name: 'slug', type: ColumnType::STRING, description: 'unique per application', notes: ['existing nodes are filled in: "table_<node id>" or "view_<node id>", with a suffix "_2", "_3", ... when taken'])]
 class Version3000Date20261215000000 extends SimpleMigrationStep {
 	private const CONTEXT_TABLE = 'tables_contexts_context';
@@ -87,7 +89,7 @@ class Version3000Date20261215000000 extends SimpleMigrationStep {
 			->set('slug', $update->createParameter('slug'))
 			->where($update->expr()->eq('id', $update->createParameter('id')));
 
-		// the id is unique, so application_{id} is free for every owner
+		// the id is unique, and the form application_<number> is reserved for these slugs
 		$count = 0;
 		foreach ($contextIds as $contextId) {
 			$update->setParameter('slug', 'application_' . $contextId);

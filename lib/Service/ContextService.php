@@ -143,14 +143,14 @@ class ContextService {
 	 * title, opening the start page.
 	 *
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes
-	 * @param ?string $slug unique among the owner's applications; application_{id} when null
+	 * @param ?string $slug unique on the instance; application_{id} when null
 	 * @throws Exception|PermissionError|InvalidArgumentException|BadRequestError
 	 */
 	public function create(string $name, string $iconName, string $description, array $nodes, string $ownerId, int $ownerType, ?string $slug = null): Context {
 		if ($slug !== null) {
 			$this->assertApplicationSlugValid($slug);
-			if (isset($this->contextMapper->findSlugsForOwner($ownerType, $ownerId)[$slug])) {
-				throw new BadRequestError('The slug ' . $slug . ' is already used by another application of the owner.');
+			if (isset($this->contextMapper->findSlugsWithBase($slug)[$slug])) {
+				throw new BadRequestError('The slug ' . $slug . ' is already used by another application.');
 			}
 		}
 
@@ -498,11 +498,6 @@ class ContextService {
 			throw new BadRequestError('User does not exist');
 		}
 
-		$isOwnerChanging = $newOwnerId !== $context->getOwnerId() || $newOwnerType !== $context->getOwnerType();
-		if ($isOwnerChanging && isset($this->contextMapper->findSlugsForOwner($newOwnerType, $newOwnerId)[$context->getSlug()])) {
-			throw new BadRequestError('The new owner already has an application with the slug ' . $context->getSlug() . '.');
-		}
-
 		$oldOwnerId = $context->getOwnerId();
 		$context->setOwnerId($newOwnerId);
 		$context->setOwnerType($newOwnerType);
@@ -513,13 +508,6 @@ class ContextService {
 				$this->shareService->transferSharesForContext($contextId, $newOwnerId, $oldOwnerId);
 				return $context;
 			}, $this->dbc);
-		} catch (Exception $e) {
-			$conflict = $this->toSlugConflict($e, 'The new owner already has an application with the slug ' . $context->getSlug() . '.');
-			if ($conflict instanceof BadRequestError) {
-				throw $conflict;
-			}
-			$this->logger->error('Failed to transfer context ownership: ' . $e->getMessage(), ['exception' => $e]);
-			throw new InternalError('Failed to transfer context ownership: ' . $e->getMessage());
 		} catch (\Exception $e) {
 			$this->logger->error('Failed to transfer context ownership: ' . $e->getMessage(), ['exception' => $e]);
 			throw new InternalError('Failed to transfer context ownership: ' . $e->getMessage());
@@ -709,17 +697,15 @@ class ContextService {
 			try {
 				$this->contextMapper->insert($context);
 			} catch (Exception $e) {
-				throw $this->toSlugConflict($e, 'The slug ' . $slug . ' is already used by another application of the owner.');
+				throw $this->toSlugConflict($e, 'The slug ' . $slug . ' is already used by another application.');
 			}
 			return;
 		}
 
 		$context->setSlug('_' . bin2hex(random_bytes(16)));
 		$this->contextMapper->insert($context);
-		$context->setSlug(self::uniqueSlug(
-			Context::DEFAULT_SLUG_PREFIX . $context->getId(),
-			$this->contextMapper->findSlugsForOwner($context->getOwnerType(), $context->getOwnerId()),
-		));
+		$defaultSlug = Context::DEFAULT_SLUG_PREFIX . $context->getId();
+		$context->setSlug(self::uniqueSlug($defaultSlug, $this->contextMapper->findSlugsWithBase($defaultSlug)));
 		$this->contextMapper->update($context);
 	}
 
@@ -817,15 +803,21 @@ class ContextService {
 	}
 
 	/**
-	 * The requested application slug when it is valid, unreserved and free, else null.
+	 * The requested application slug when it is valid and unreserved, with the
+	 * lowest free suffix when another application has it. Null when it is invalid
+	 * or reserved, or when its suffixed form is too long or reserved.
 	 *
-	 * @param array<string, true> $taken
+	 * @throws Exception
 	 */
-	private static function availableApplicationSlug(mixed $requested, array $taken): ?string {
-		if (!is_string($requested) || !TechnicalNameValidator::isValid($requested) || Context::isDefaultSlug($requested) || isset($taken[$requested])) {
+	private function importableApplicationSlug(mixed $requested): ?string {
+		if (!is_string($requested) || !TechnicalNameValidator::isValid($requested) || Context::isDefaultSlug($requested)) {
 			return null;
 		}
-		return $requested;
+		$slug = self::uniqueSlug($requested, $this->contextMapper->findSlugsWithBase($requested));
+		if (!TechnicalNameValidator::isValid($slug) || Context::isDefaultSlug($slug)) {
+			return null;
+		}
+		return $slug;
 	}
 
 	/**
@@ -971,10 +963,7 @@ class ContextService {
 		$newContext->setDescription($context['description'] ?? '');
 		$newContext->setOwnerId($table->getOwnership() ?? '');
 		$newContext->setOwnerType($context['ownerType'] ?? 0);
-		$this->insertContext($newContext, self::availableApplicationSlug(
-			$context['slug'] ?? null,
-			$this->contextMapper->findSlugsForOwner($newContext->getOwnerType(), $newContext->getOwnerId()),
-		));
+		$this->insertContext($newContext, $this->importableApplicationSlug($context['slug'] ?? null));
 
 		// insert nodes
 		$nodeRelMap = [];
