@@ -337,6 +337,32 @@ namespace OCA\Tables;
  *   target?: TablesMenuSchemeTarget|null,
  * }
  *
+ * @psalm-type TablesSchemeWidget = array{
+ *   id?: int,
+ *   type: string,
+ *   title?: ?string,
+ *   icon?: ?string,
+ *   description?: ?string,
+ *   gridX: int,
+ *   gridY: int,
+ *   gridWidth: int,
+ *   gridHeight: int,
+ *   settings?: array<string, TablesWidgetValue>|\stdClass,
+ *   source?: ?array{nodeRelId?: int, targetType?: 'table'|'view', targetUuid?: string},
+ *   parentId?: ?int,
+ *   parentTab?: ?string,
+ * }
+ *
+ * @psalm-type TablesSchemePage = array{
+ *   id?: int,
+ *   page_type: 'startpage'|'grid',
+ *   slug?: ?string,
+ *   title?: ?string,
+ *   icon?: ?string,
+ *   description?: ?string,
+ *   widgets?: list<TablesSchemeWidget>,
+ * }
+ *
  * @psalm-type TablesContextNavigation = array{
  *     id: int,
  *     shareId: int,
