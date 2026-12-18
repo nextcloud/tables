@@ -1219,7 +1219,8 @@ export type paths = {
             readonly path?: never;
             readonly cookie?: never;
         };
-        readonly get?: never;
+        /** [api v2] Get a row in a table or a view */
+        readonly get: operations["rowocs-get-row"];
         /** [api v2] Update a row in a table or a view */
         readonly put: operations["rowocs-update-row"];
         readonly post?: never;
@@ -1524,6 +1525,28 @@ export type components = {
                 };
             };
         };
+        readonly RowLink: {
+            readonly title: string;
+            readonly url: string;
+            readonly providerId: string;
+        };
+        readonly RowObject: {
+            readonly "@self": components["schemas"]["RowSelf"];
+        } & {
+            readonly [key: string]: (components["schemas"]["RowObjectValue"] | components["schemas"]["RowSelf"]) | null;
+        };
+        readonly RowObjectPage: {
+            readonly results: readonly components["schemas"]["RowObject"][];
+            /** Format: int64 */
+            readonly total: number;
+            /** Format: int64 */
+            readonly limit: number;
+            /** Format: int64 */
+            readonly page: number;
+            /** Format: int64 */
+            readonly pages: number;
+        };
+        readonly RowObjectValue: string | number | boolean | readonly number[] | components["schemas"]["RowLink"] | readonly components["schemas"]["RowUsergroup"][];
         readonly RowPage: {
             readonly results: readonly components["schemas"]["Row"][];
             /** Format: int64 */
@@ -1534,6 +1557,23 @@ export type components = {
             readonly page: number;
             /** Format: int64 */
             readonly pages: number;
+        };
+        readonly RowSelf: {
+            /** Format: int64 */
+            readonly id: number;
+            readonly uuid: string | null;
+            /** Format: int64 */
+            readonly tableId: number;
+            readonly createdBy: string | null;
+            readonly createdAt: string | null;
+            readonly updatedBy: string | null;
+            readonly updatedAt: string | null;
+        };
+        readonly RowUsergroup: {
+            readonly id: string;
+            /** Format: int64 */
+            readonly type: number;
+            readonly displayName: string;
         };
         readonly Share: {
             /** Format: int64 */
@@ -10213,8 +10253,10 @@ export interface operations {
                 readonly search?: string | null;
                 /** @description Comma separated technical names or column ids of the columns to return, the metadata of a row is always returned */
                 readonly fields?: string | null;
-                /** @description Filters as filter[field]=value or filter[field][operator]=value, all of which must match. A deep object in the query string (for example filter[age][is-greater-than]=30&filter[name]=jane), shown as a string because the API description cannot express nested query parameters. field is a technical name, a column id or a meta field; operator is one of the view filter operators that fit the field's type (without one: is-equal, or contains-item on multi-value columns; long and rich text need an operator such as contains); a value is compared as given and written as the column stores it: a decimal number; a row id for relations and id; YYYY-MM-DD HH:MM for date and time columns, YYYY-MM-DD for date columns, HH:MM for time columns; YYYY-MM-DD with an optional HH:MM or HH:MM:SS, after a space or a T, for createdAt and updatedAt, an exact moment, so compare those with is-greater-than and is-lower-than rather than is-equal; an option id for selections; true or false for checkboxes; a user, group or team id for usergroup columns, where is-equal matches a cell that holds only that id, whether as a user, a group or a team (an empty cell counts as the column default), and is-not-equal every other row */
+                /** @description Filters as filter[field]=value or filter[field][operator]=value, all of which must match. A deep object in the query string (for example filter[age][is-greater-than]=30&filter[name]=jane), shown as a string because the API description cannot express nested query parameters. field is a technical name, a column id or a meta field; operator is one of the view filter operators that fit the field's type (without one: is-equal, or contains-item on multi-value columns; long and rich text need an operator such as contains); a value is compared as given and written as the column stores it: a decimal number; a row id for relations and id; YYYY-MM-DD HH:MM for date and time columns, YYYY-MM-DD for date columns, HH:MM for time columns; YYYY-MM-DD with an optional HH:MM or HH:MM:SS, after a space or a T, for createdAt and updatedAt, in UTC unless the time ends in Z or an offset such as +02:00 (written %2B02:00 in the query string, where + means a space), an exact moment, so compare those with is-greater-than and is-lower-than rather than is-equal; an option id for selections; true or false for checkboxes; a user, group or team id for usergroup columns, where is-equal matches a cell that holds only that id, whether as a user, a group or a team (an empty cell counts as the column default), and is-not-equal every other row */
                 readonly filter?: string | null;
+                /** @description The shape of the returned rows, defaults to "cells". With "object" a row is one object with a property per column, in the column order of the table or view, keyed by its technical name and null without a value: datetimes with the offset of the instance timezone, links as {title, url, providerId}, relations as the row id of the target row (null when it no longer exists), checkboxes as true or false (the column default when the row has no value), selections as the id of their option and multiple selections as a list of option ids, and the metadata in @self, with its times in UTC; only available as JSON */
+                readonly shape?: "cells" | "object" | null;
             };
             readonly header: {
                 /** @description Required to be true for the API request to pass */
@@ -10239,7 +10281,7 @@ export interface operations {
                     readonly "application/json": {
                         readonly ocs: {
                             readonly meta: components["schemas"]["OCSMeta"];
-                            readonly data: components["schemas"]["RowPage"];
+                            readonly data: components["schemas"]["RowPage"] | components["schemas"]["RowObjectPage"];
                         };
                     };
                 };
@@ -10365,6 +10407,122 @@ export interface operations {
                 };
             };
             /** @description Invalid request parameters */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Current user is not logged in */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: unknown;
+                        };
+                    };
+                };
+            };
+            /** @description No permissions */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Not found */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Internal error */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    readonly "rowocs-get-row": {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The shape of the returned row, defaults to "cells". With "object" a row is one object with a property per column, in the column order of the table or view, keyed by its technical name and null without a value: datetimes with the offset of the instance timezone, links as {title, url, providerId}, relations as the row id of the target row (null when it no longer exists), checkboxes as true or false (the column default when the row has no value), selections as the id of their option and multiple selections as a list of option ids, and the metadata in @self, with its times in UTC; only available as JSON */
+                readonly shape?: "cells" | "object" | null;
+            };
+            readonly header: {
+                /** @description Required to be true for the API request to pass */
+                readonly "OCS-APIRequest": boolean;
+            };
+            readonly path: {
+                /** @description Indicates whether to get a row from a table or view */
+                readonly nodeCollection: "tables" | "views";
+                /** @description The identifier of the targeted table or view */
+                readonly nodeId: number;
+                /** @description The identifier of the row */
+                readonly rowId: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Row returned */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: components["schemas"]["Row"] | components["schemas"]["RowObject"];
+                        };
+                    };
+                };
+            };
+            /** @description An unknown shape or the object shape for a response that is not JSON, or the table or view is federated */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;

@@ -171,7 +171,7 @@ class RowService extends SuperService {
 				throw new PermissionError('no read access to view id = ' . $viewId);
 			}
 			$tableId = $view->getTableId();
-			$columns = $this->findColumns($view->getColumnIds());
+			$columns = $this->inViewOrder($this->findColumns($view->getColumnIds()), $view);
 			$viewFilter = $view->getFilterArray();
 			$defaultSort = $view->getSortArray();
 			$filterUserId = $this->resolveFilterUserId($userId, $view);
@@ -180,8 +180,9 @@ class RowService extends SuperService {
 				throw new PermissionError('no read access to table id = ' . $tableId);
 			}
 			try {
-				$columns = $this->columnMapper->findAllByTable($tableId);
-				$defaultSort = $this->tableMapper->find($tableId)->getSortArray();
+				$table = $this->tableMapper->find($tableId);
+				$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $table);
+				$defaultSort = $table->getSortArray();
 			} catch (DoesNotExistException) {
 				throw new NotFoundError('Table not found.');
 			} catch (MultipleObjectsReturnedException|Exception $e) {
@@ -225,8 +226,95 @@ class RowService extends SuperService {
 				$criteria['search'] ?: null,
 			);
 		}
-		$this->attachAliasPayloads($rows, $columns);
+		$returnedColumnIds = $criteria['columnIds'];
+		$this->attachAliasPayloads($rows, array_values(array_filter(
+			$columns,
+			static fn (Column $column): bool => in_array($column->getId(), $returnedColumnIds, true),
+		)));
 		return ['rows' => $rows, 'total' => $total];
+	}
+
+	/**
+	 * Finds a row within the table or view it is requested through.
+	 *
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	public function findInNode(int $rowId, ?int $tableId, ?int $viewId, string $userId): Row2 {
+		if ($viewId !== null) {
+			return $this->findInView($rowId, $viewId, $userId);
+		}
+		if ($tableId === null) {
+			throw new InternalError('A row is requested without a table or view.');
+		}
+		return $this->findInTable($rowId, $tableId, $userId);
+	}
+
+	/**
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	private function findInTable(int $rowId, int $tableId, string $userId): Row2 {
+		try {
+			$rowTableId = $this->row2Mapper->getTableIdForRow($rowId);
+		} catch (DoesNotExistException $e) {
+			throw new NotFoundError('Row not found.');
+		} catch (MultipleObjectsReturnedException|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+		if ($rowTableId !== $tableId || !$this->permissionsService->canReadRowsByElementId($tableId, 'table', $userId)) {
+			throw new NotFoundError('Row not found.');
+		}
+
+		try {
+			$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $this->tableMapper->find($tableId));
+		} catch (DoesNotExistException) {
+			throw new NotFoundError('Row not found.');
+		} catch (MultipleObjectsReturnedException|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+		$row = $this->findWithColumns($rowId, $columns);
+		$this->attachAliasPayload($row, $columns);
+		return $row;
+	}
+
+	/**
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	private function findInView(int $rowId, int $viewId, string $userId): Row2 {
+		$view = $this->findViewOrFail($viewId);
+		if (!$this->permissionsService->canReadRowsByElementId($viewId, 'view', $userId)
+			|| !$this->row2Mapper->isRowInViewPresent($rowId, $view, $userId)) {
+			throw new NotFoundError('Row not found.');
+		}
+
+		try {
+			$columns = $this->inViewOrder($this->columnMapper->findAll($view->getColumnIds()), $view);
+		} catch (Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+		$row = $this->findWithColumns($rowId, $columns);
+		$this->attachAliasPayload($row, $columns);
+		return $this->filterRowResult($view, $row);
+	}
+
+	/**
+	 * The row with the values of the given columns; without columns, the row with only its
+	 * metadata.
+	 *
+	 * @param Column[] $columns
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	private function findWithColumns(int $rowId, array $columns): Row2 {
+		if ($columns === []) {
+			return $this->row2Mapper->findWithoutValues($rowId);
+		}
+		return $this->row2Mapper->find($rowId, $columns);
 	}
 
 	/**
@@ -340,7 +428,7 @@ class RowService extends SuperService {
 				throw new PermissionError('create row at the view id = ' . $viewId . ' is not allowed.');
 			}
 
-			$columns = $this->columnMapper->findAll($view->getColumnIds());
+			$columns = $this->inViewOrder($this->columnMapper->findAll($view->getColumnIds()), $view);
 		}
 		if ($tableId) {
 			try {
@@ -358,7 +446,7 @@ class RowService extends SuperService {
 				throw new PermissionError('create row at the table id = ' . $tableId . ' is not allowed.');
 			}
 
-			$columns = $this->columnMapper->findAllByTable($tableId);
+			$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $table);
 		}
 
 		if (!$viewId && !$tableId) {
@@ -751,7 +839,7 @@ class RowService extends SuperService {
 
 			// fetch all needed columns
 			try {
-				$columns = $this->columnMapper->findAll($view->getColumnIds());
+				$columns = $this->inViewOrder($this->columnMapper->findAll($view->getColumnIds()), $view);
 			} catch (Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
@@ -776,8 +864,11 @@ class RowService extends SuperService {
 				throw new PermissionError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
 			try {
-				$columns = $this->columnMapper->findAllByTable($tableId);
-			} catch (Exception $e) {
+				$columns = $this->inTableOrder($this->columnMapper->findAllByTable($tableId), $this->tableMapper->find($tableId));
+			} catch (DoesNotExistException $e) {
+				$this->logger->error($e->getMessage(), ['exception' => $e]);
+				throw new NotFoundError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+			} catch (MultipleObjectsReturnedException|Exception $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 				throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
 			}
@@ -1049,12 +1140,49 @@ class RowService extends SuperService {
 	}
 
 	/**
+	 * The columns in the order the table shows them: as its column order lists them, then
+	 * the columns it does not list in the order they were created.
+	 *
+	 * @param Column[] $columns
+	 * @return list<Column>
+	 */
+	private function inTableOrder(array $columns, Table $table): array {
+		return $this->inOrder($columns, $table->getColumnOrderArray());
+	}
+
+	/**
+	 * The columns in the order the view shows them, by the order of its column settings.
+	 *
+	 * @param Column[] $columns
+	 * @return list<Column>
+	 */
+	private function inViewOrder(array $columns, View $view): array {
+		return $this->inOrder($columns, $view->getColumnsArray());
+	}
+
+	/**
+	 * @param Column[] $columns
+	 * @param int[] $orderedIds the ids that come first, in this order; the other columns
+	 *                          follow by id, which is the order in which they were created
+	 * @return list<Column>
+	 */
+	private function inOrder(array $columns, array $orderedIds): array {
+		$position = array_flip(array_values($orderedIds));
+		usort($columns, static fn (Column $a, Column $b): int
+			=> [isset($position[$a->getId()]) ? 0 : 1, $position[$a->getId()] ?? 0, $a->getId()]
+			<=> [isset($position[$b->getId()]) ? 0 : 1, $position[$b->getId()] ?? 0, $b->getId()]);
+		return $columns;
+	}
+
+	/**
 	 * @param Row2[] $rows
 	 * @param Column[] $columns
 	 */
 	private function attachAliasPayloads(array $rows, array $columns): void {
+		$aliasByColumnId = $this->buildAliasByColumnId($columns);
+		$columnsByAlias = $this->buildColumnsByAlias($columns, $aliasByColumnId);
 		foreach ($rows as $row) {
-			$this->attachAliasPayload($row, $columns);
+			$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $columnsByAlias);
 		}
 	}
 
@@ -1062,13 +1190,38 @@ class RowService extends SuperService {
 	 * @param Column[] $columns
 	 */
 	private function attachAliasPayload(Row2 $row, array $columns): void {
+		$aliasByColumnId = $this->buildAliasByColumnId($columns);
+		$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $this->buildColumnsByAlias($columns, $aliasByColumnId));
+	}
+
+	/**
+	 * @param Column[] $columns
+	 * @param array<int, string> $aliasByColumnId
+	 * @return array<string, Column>
+	 */
+	private function buildColumnsByAlias(array $columns, array $aliasByColumnId): array {
+		$columnsByAlias = [];
+		foreach ($columns as $column) {
+			$columnsByAlias[$aliasByColumnId[$column->getId()] ?? ('column_' . $column->getId())] = $column;
+		}
+		return $columnsByAlias;
+	}
+
+	/**
+	 * The rows of one call share the same alias maps, so that a long listing does not hold
+	 * a copy per row.
+	 *
+	 * @param array<int, string> $aliasByColumnId
+	 * @param array<string, Column> $columnsByAlias
+	 */
+	private function attachAliasPayloadByAlias(Row2 $row, array $aliasByColumnId, array $columnsByAlias): void {
+		$row->setColumnsByAlias($columnsByAlias);
+
 		$data = $row->getData() ?? [];
 		if ($data === []) {
 			$row->setDataByAlias([]);
 			return;
 		}
-
-		$aliasByColumnId = $this->buildAliasByColumnId($columns);
 
 		$dataByAlias = [];
 		foreach ($data as $cell) {

@@ -97,4 +97,25 @@ class RowSleeveMapperTest extends DatabaseTestCase {
 		$this->assertNull($this->mapper->find($first)->getUuid());
 		$this->assertNull($this->mapper->find($second)->getUuid());
 	}
+
+	public function testFindExistingIdsLeavesOutMissingRowsAndDuplicates(): void {
+		$first = $this->mapper->insert($this->sleeve());
+		$second = $this->mapper->insert($this->sleeve());
+
+		$existing = $this->mapper->findExistingIds([$first->getId(), $second->getId() + 1000, $second->getId(), $first->getId()]);
+
+		ksort($existing);
+		$this->assertSame([$first->getId() => true, $second->getId() => true], $existing);
+	}
+
+	public function testFindExistingIdsReadsEveryChunk(): void {
+		$first = $this->mapper->insert($this->sleeve());
+		$last = $this->mapper->insert($this->sleeve());
+		$missingIds = range($last->getId() + 1, $last->getId() + 1500);
+
+		$existing = $this->mapper->findExistingIds([$first->getId(), ...$missingIds, $last->getId()]);
+
+		ksort($existing);
+		$this->assertSame([$first->getId() => true, $last->getId() => true], $existing);
+	}
 }
