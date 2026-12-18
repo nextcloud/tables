@@ -38,7 +38,8 @@
 				<div v-for="column in nonMetaColumns" :key="column.id">
 					<ColumnFormComponent
 						v-model:value="localRow[column.id]"
-						:column="column" />
+						:column="column"
+						v-bind="column.type === 'relation' ? { source: relationSource } : {}" />
 					<NcNoteCard v-if="isMandatory(column) && !isValueValidForColumn(localRow[column.id], column)"
 						type="error">
 						{{ t('tables', '"{columnTitle}" should not be empty', { columnTitle: column.title }) }}
@@ -152,6 +153,9 @@ export default {
 		}
 	},
 	computed: {
+		relationSource() {
+			return this.isView ? { viewId: this.element.id } : { tableId: this.element.id }
+		},
 		showDeleteButton() {
 			return this.canDeleteData(this.element) && !this.localLoading
 		},
