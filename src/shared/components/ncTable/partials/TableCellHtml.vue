@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-editor tables-tiptap-wrapper" :style="{ opacity: !canEditCell() ? 0.6 : 1 }">
-		<div v-if="!isEditing" @click="handleStartEditing">
+		<div v-if="!isEditing" @click="editOnDoubleClick($event, handleStartEditing)">
 			<EditorContent :editor="editor" />
 		</div>
 		<div v-else

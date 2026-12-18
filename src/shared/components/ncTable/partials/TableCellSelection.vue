@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-selection">
-		<div v-if="!isEditing" class="non-edit-mode" @click="handleStartEditing">
+		<div v-if="!isEditing" class="non-edit-mode" @click="editOnDoubleClick($event, handleStartEditing)">
 			{{ column.getLabel(value) }}<span v-if="isDeleted()" :title="t('tables', 'This option is outdated.')">&nbsp;⚠️</span>
 		</div>
 		<div v-else

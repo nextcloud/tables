@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-number" :style="{ opacity: !canEditCell() ? 0.6 : 1 }">
-		<div v-if="!isEditing" class="number-display" @click="startEditing">
+		<div v-if="!isEditing" class="number-display" @click="editOnDoubleClick($event, startEditing)">
 			{{ column.numberPrefix }}{{ getValue }}{{ column.numberSuffix }}
 		</div>
 		<div v-else class="inline-editing-container">

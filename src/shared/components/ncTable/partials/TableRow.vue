@@ -18,15 +18,28 @@
 				'fixed-width': col.customSettings?.width > 0,
 				'frozen-column': index <= pinnedColumnIndex,
 				'frozen-column--last': index === pinnedColumnIndex,
+				'is-editing': editingColumnId === col.id,
 			}"
+			@mouseenter="hoveredColumnId = col.id"
+			@mouseleave="hoveredColumnId = null"
 			@click="handleCellClick(col)">
 			<component :is="getTableCellComponent(col)"
+				:ref="cell => cellComponents[col.id] = cell"
 				:column="col"
 				:row-id="row.id"
 				:value="getCellValue(col)"
 				:element-id="elementId"
 				:is-view="isView"
-				:can-edit="config.canEditRows" />
+				:can-edit="config.canEditRows"
+				@editing="isEditing => setEditingColumn(col.id, isEditing)" />
+			<button v-if="hoveredColumnId === col.id && editingColumnId !== col.id && canEditInline(col)"
+				type="button"
+				class="cell-edit-button"
+				:aria-label="t('tables', 'Edit cell')"
+				:title="t('tables', 'Edit cell')"
+				@click="cellComponents[col.id]?.handleStartEditing($event)">
+				<Pencil :size="16" />
+			</button>
 		</td>
 		<td v-if="config.showActions && (config.canEditRows || config.canDeleteRows || config.canCreateRows)"
 			:class="{sticky: config.showActions}">
@@ -69,7 +82,8 @@ import ContentCopy from 'vue-material-design-icons/ContentCopy.vue'
 import Pencil from 'vue-material-design-icons/PencilOutline.vue'
 import TrashCanOutline from 'vue-material-design-icons/TrashCanOutline.vue'
 import { getTableCellComponent } from './TableCell.js'
-import { getColumnWidthStyle, getFrozenColumnStyle } from './../mixins/columnHandler.js'
+import { ColumnTypes, getColumnWidthStyle, getFrozenColumnStyle } from './../mixins/columnHandler.js'
+import { isCellEditable } from './../mixins/cellEditMixin.js'
 import { translate as t } from '@nextcloud/l10n'
 import {
 	TYPE_META_ID, TYPE_META_CREATED_BY, TYPE_META_CREATED_AT, TYPE_META_UPDATED_BY, TYPE_META_UPDATED_AT,
@@ -132,6 +146,12 @@ export default {
 		'edit-row',
 		'update-row-selection',
 	],
+	data() {
+		return {
+			hoveredColumnId: null,
+			editingColumnId: null,
+		}
+	},
 	computed: {
 		getSelection: {
 			get: () => { return this.selected },
@@ -151,8 +171,23 @@ export default {
 			]
 		},
 	},
+	created() {
+		this.cellComponents = {}
+	},
 	methods: {
 		t,
+		canEditInline(column) {
+			// Stars and checkboxes are changed with a single click and have no separate edit mode
+			return ![ColumnTypes.NumberStars, ColumnTypes.SelectionCheck].includes(column.type)
+				&& isCellEditable(column, { canEdit: this.config.canEditRows, isView: this.isView })
+		},
+		setEditingColumn(columnId, isEditing) {
+			if (isEditing) {
+				this.editingColumnId = columnId
+			} else if (this.editingColumnId === columnId) {
+				this.editingColumnId = null
+			}
+		},
 		getColumnWidthStyle,
 		getFrozenColumnStyle,
 		getTableCellComponent,
@@ -230,6 +265,37 @@ tr.selected {
 
 :deep(.checkbox-radio-switch__icon) {
 	margin: 0;
+}
+
+td:not(.sticky) {
+	position: relative;
+}
+
+.cell-edit-button {
+	position: absolute;
+	inset-block-start: 4px;
+	inset-inline-end: 4px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: var(--default-clickable-area);
+	height: var(--default-clickable-area);
+	min-height: 0;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: var(--border-radius-element, var(--border-radius-large));
+	background-color: var(--color-main-background);
+	color: var(--color-text-maxcontrast);
+	box-shadow: 0 0 0 1px var(--color-border);
+	cursor: pointer;
+	z-index: 1;
+
+	&:hover,
+	&:focus-visible {
+		color: var(--color-main-text);
+		background-color: var(--color-background-hover);
+	}
 }
 
 td.fixed-width {

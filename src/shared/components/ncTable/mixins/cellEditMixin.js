@@ -7,7 +7,23 @@ import { translate as t } from '@nextcloud/l10n'
 import { mapActions } from 'pinia'
 import { useDataStore } from '../../../../store/data.js'
 
+/**
+ * @param {object} column The column of the cell
+ * @param {object} options Editing context
+ * @param {boolean} options.canEdit Whether rows can be edited at all
+ * @param {boolean} options.isView Whether the cell is shown in a view
+ * @return {boolean}
+ */
+export function isCellEditable(column, { canEdit, isView }) {
+	if (!canEdit || column.id < 0) {
+		return false
+	}
+	return !(isView && column?.viewColumnInformation?.readonly)
+}
+
 export default {
+	emits: ['editing'],
+
 	props: {
 		column: {
 			type: Object,
@@ -42,26 +58,33 @@ export default {
 		}
 	},
 
+	watch: {
+		isEditing(isEditing) {
+			this.$emit('editing', isEditing)
+		},
+	},
+
 	methods: {
 		...mapActions(useDataStore, ['updateRow', 'updatePublicRow']),
 
 		canEditCell() {
-			// Prevent editing if row editing is globally disabled
-			if (!this.canEdit) {
-				return false
-			}
+			return isCellEditable(this.column, this)
+		},
 
-			// Prevent editing for meta columns
-			if (this.column.id < 0) {
-				return false
+		/**
+		 * Start editing on a double click or keyboard activation, so a single mouse click only selects or follows links
+		 *
+		 * @param {MouseEvent} event The click event
+		 * @param {(event: MouseEvent) => void} start The handler that starts editing
+		 */
+		editOnDoubleClick(event, start) {
+			if (event.detail !== 1) {
+				start(event)
 			}
+		},
 
-			// Prevent editing for readonly columns
-			if (this.isView && this.column?.viewColumnInformation?.readonly) {
-				return false
-			}
-
-			return true
+		handleStartEditing() {
+			this.startEditing()
 		},
 
 		startEditing() {
