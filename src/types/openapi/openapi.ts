@@ -7365,7 +7365,7 @@ export interface operations {
                         readonly slug?: string;
                     }[];
                     /**
-                     * @description Slug of the context, unique among the owner's contexts; application_<number> is reserved for automatic slugs, and application_{id} is used when omitted
+                     * @description Slug of the context, unique on the instance and fixed once given; application_<number> is reserved for automatic slugs, and application_{id} is used when omitted
                      * @default null
                      */
                     readonly slug?: string | null;
@@ -7548,7 +7548,7 @@ export interface operations {
                     readonly iconName?: string | null;
                     /** @description provide this parameter to set a new description */
                     readonly description?: string | null;
-                    /** @description provide this parameter to set a new list of nodes. Each table or view must be listed only once. An added node can get a slug other than the reserved table_<number> and view_<number>, a node that is kept keeps its slug, and a node that is removed frees its slug. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read. */
+                    /** @description provide this parameter to set a new list of nodes. Each table or view must be listed only once. An added node can get a slug other than the reserved table_<number> and view_<number>, a node that is kept keeps its slug, and a node that is removed frees its slug. A node gets another slug only by being removed and added again, which deletes its menu items, widget sources and page placements and gives it a new relation id. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read. */
                     readonly nodes?: readonly {
                         /** Format: int64 */
                         readonly id: number;
@@ -7560,6 +7560,11 @@ export interface operations {
                         readonly order?: number;
                         readonly slug?: string;
                     }[] | null;
+                    /**
+                     * @description the slug of the context, which cannot be changed: another slug than the current one is refused
+                     * @default null
+                     */
+                    readonly slug?: string | null;
                 };
             };
         };
@@ -7578,7 +7583,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description invalid or taken slug, a slug change on a kept node, or another bad request */
+            /** @description invalid or taken slug, a slug change on the context or a kept node, or another bad request */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;
