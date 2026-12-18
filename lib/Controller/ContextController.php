@@ -148,19 +148,20 @@ class ContextController extends AOCSController {
 	 * @param ?string $name provide this parameter to set a new name
 	 * @param ?string $iconName provide this parameter to set a new icon
 	 * @param ?string $description provide this parameter to set a new description
-	 * @param ?list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes provide this parameter to set a new list of nodes. Each table or view must be listed only once. An added node can get a slug other than the reserved table_<number> and view_<number>, a node that is kept keeps its slug, and a node that is removed frees its slug. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.
+	 * @param ?list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes provide this parameter to set a new list of nodes. Each table or view must be listed only once. An added node can get a slug other than the reserved table_<number> and view_<number>, a node that is kept keeps its slug, and a node that is removed frees its slug. A node gets another slug only by being removed and added again, which deletes its menu items, widget sources and page placements and gives it a new relation id. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.
+	 * @param ?string $slug the slug of the context, which cannot be changed: another slug than the current one is refused
 	 *
 	 * @return DataResponse<Http::STATUS_OK, TablesContext, array{}>|DataResponse<Http::STATUS_INTERNAL_SERVER_ERROR|Http::STATUS_NOT_FOUND|Http::STATUS_FORBIDDEN|Http::STATUS_BAD_REQUEST, array{message: string}, array{}>
 	 *
 	 * 200: returning the full context information
-	 * 400: invalid or taken slug, a slug change on a kept node, or another bad request
+	 * 400: invalid or taken slug, a slug change on the context or a kept node, or another bad request
 	 * 403: No permissions
 	 * 404: Not found
 	 *
 	 * @CanManageContext
 	 */
 	#[NoAdminRequired]
-	public function update(int $contextId, ?string $name, ?string $iconName, ?string $description, ?array $nodes): DataResponse {
+	public function update(int $contextId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug = null): DataResponse {
 		try {
 			if ($iconName !== null && !IconHelper::isValid($iconName)) {
 				return new DataResponse(['message' => 'Invalid icon name'], Http::STATUS_BAD_REQUEST);
@@ -177,6 +178,7 @@ class ContextController extends AOCSController {
 				$iconName,
 				$description,
 				$nodeInputs?->jsonSerialize(),
+				$slug,
 			)->jsonSerialize());
 		} catch (Exception|MultipleObjectsReturnedException $e) {
 			return $this->handleError($e);

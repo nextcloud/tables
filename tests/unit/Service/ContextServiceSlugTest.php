@@ -282,6 +282,25 @@ final class ContextServiceSlugTest extends TestCase {
 		$this->assertSame('CRM 2', $updated->getName());
 	}
 
+	public function testUpdateAcceptsTheCurrentApplicationSlug(): void {
+		$this->contextMapper->method('findById')->willReturn($this->context(7, 'crm', 'alice'));
+		$this->contextMapper->expects($this->once())->method('update')->willReturnArgument(0);
+
+		$updated = $this->service->update(7, 'alice', 'CRM 2', null, null, null, 'crm');
+
+		$this->assertSame('crm', $updated->getSlug());
+	}
+
+	public function testUpdateRefusesAnotherApplicationSlugBeforeWritingAnything(): void {
+		$this->contextMapper->method('findById')->willReturn($this->context(7, 'crm', 'alice'));
+		$this->expectNothingWritten();
+		$this->dbc->expects($this->once())->method('rollBack');
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('The slug of an application cannot be changed.');
+		$this->service->update(7, 'alice', 'CRM 2', null, null, null, 'crm3');
+	}
+
 	public function testUpdateRefusesToChangeTheSlugOfAKeptNode(): void {
 		$this->contextMapper->method('findById')->willReturn($this->contextWithTable(7, 5, 'customers'));
 		$this->expectNothingWritten();

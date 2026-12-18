@@ -182,20 +182,23 @@ class ContextService {
 	}
 
 	/**
-	 * Slugs are fixed once given: a node the application keeps cannot get a new
-	 * slug. The slugs in the request are checked against the nodes the
+	 * Slugs are fixed once given: the application and a node it keeps cannot get a
+	 * new slug. A node gets another slug only by being removed and added again,
+	 * which deletes its menu items, widget sources and page placements and gives
+	 * it a new relation id. The slugs in the request are checked against the nodes the
 	 * application has after the update, before anything is written, so an added
 	 * node can take the slug of a node removed in the same request. All changes
 	 * are written in one transaction.
 	 *
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes
+	 * @param ?string $slug the current slug of the application; another slug is refused
 	 * @throws Exception
 	 * @throws DoesNotExistException
 	 * @throws PermissionError|MultipleObjectsReturnedException|BadRequestError
 	 */
-	public function update(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes): Context {
+	public function update(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug = null): Context {
 		// a refused or failing request changes nothing
-		[$context, $changes] = $this->atomic(fn (): array => $this->updateInTransaction($contextId, $userId, $name, $iconName, $description, $nodes), $this->dbc);
+		[$context, $changes] = $this->atomic(fn (): array => $this->updateInTransaction($contextId, $userId, $name, $iconName, $description, $nodes, $slug), $this->dbc);
 		$this->auditLogService->log(Operation::ContextUpdated, 'Tables application with ID %s was updated', ['contextId' => $contextId] + $changes);
 		return $context;
 	}
@@ -205,9 +208,13 @@ class ContextService {
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}>|null $nodes
 	 * @throws Exception|PermissionError|NotFoundError|BadRequestError
 	 */
-	private function updateInTransaction(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes): array {
+	private function updateInTransaction(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug): array {
 		$this->contextMapper->lock($contextId);
 		$context = $this->contextMapper->findById($contextId, $userId);
+
+		if ($slug !== null && $slug !== $context->getSlug()) {
+			throw new BadRequestError('The slug of an application cannot be changed.');
+		}
 
 		if ($name !== null) {
 			$context->setName(trim($name));
