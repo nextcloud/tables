@@ -303,11 +303,11 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	/**
 	 * Test various filter operations using data provider
 	 *
-	 * @dataProvider filterDataProvider
 	 * @param array $filter Filter configuration to apply
 	 * @param array $expectedNameOrder Expected names in result order
 	 * @param string $description Test case description
 	 */
+	#[DataProvider('filterDataProvider')]
 	public function testFindAllWithVariousFilters($filter, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 
@@ -425,9 +425,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		return $convertedFilter;
 	}
 
-	/**
-	 * @dataProvider filterDataProvider
-	 */
+	#[DataProvider('filterDataProvider')]
 	public function testCountRowsForViewMatchesFilteredRows($filter, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 
@@ -454,9 +452,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$this->assertSame(5, $this->mapper->countRowsForView($view, 'test_user'), 'View without filters should count all table rows');
 	}
 
-	/**
-	 * @dataProvider filterDataProvider
-	 */
+	#[DataProvider('filterDataProvider')]
 	public function testIsRowInViewPresentMatchesFilteredRows($filter, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 		$nameColumnId = $this->extractTestIdentMapping(self::$testDataResult['columns'])['name'];
@@ -538,9 +534,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		];
 	}
 
-	/**
-	 * @dataProvider usergroupMeFilterDataProvider
-	 */
+	#[DataProvider('usergroupMeFilterDataProvider')]
 	public function testUsergroupFilterWithMePlaceholder(string $operator, string $usergroupDefault, array $expectedRows): void {
 		$tableId = $this->createTestTable()['id'];
 		$columnId = $this->createTestColumn($tableId, ['type' => Column::TYPE_USERGROUP, 'usergroup_default' => $usergroupDefault])['id'];

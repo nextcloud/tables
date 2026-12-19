@@ -22,6 +22,7 @@ use OCA\Tables\Service\RowService;
 use OCA\Tables\Service\TableService;
 use OCA\Tables\Service\ViewService;
 use OCP\IL10N;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -239,9 +240,7 @@ final class AnalyticsDatasourceTest extends TestCase {
 		], $result['data']);
 	}
 
-	/**
-	 * @dataProvider emptyTextValuesProvider
-	 */
+	#[DataProvider('emptyTextValuesProvider')]
 	public function testReadDataFormatsEmptyTextValues(string $subtype, ?string $value): void {
 		$textColumn = $this->createColumn(1, 'Empty text', 'text', $subtype);
 		$defaultColumn = $this->createColumn(2, 'Default text', 'text', 'line');

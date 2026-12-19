@@ -27,9 +27,11 @@ class IconHelper {
 	 * empty one.
 	 *
 	 * @param string $of what the icon belongs to, such as "a menu item" or "widget 2"
+	 * @param null|string $icon
+	 *
 	 * @throws BadRequestError
 	 */
-	public static function optional(mixed $icon, string $of): ?string {
+	public static function optional(string|null $icon, string $of): ?string {
 		if ($icon === null) {
 			return null;
 		}
