@@ -588,6 +588,77 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$this->assertEqualsCanonicalizing($expectedRows, array_map(fn (int $rowId) => $rowIdents[$rowId], $rowsInView));
 	}
 
+	public static function usergroupLiteralFilterDataProvider(): array {
+		$aliceAsDefault = json_encode([['id' => 'alice', 'type' => UsergroupType::USER]]);
+		$groupAliceAsDefault = json_encode([['id' => 'alice', 'type' => UsergroupType::GROUP]]);
+		$aliceAndBobAsDefault = json_encode([['id' => 'alice', 'type' => UsergroupType::USER], ['id' => 'bob', 'type' => UsergroupType::USER]]);
+		$all = ['only_alice', 'alice_and_bob', 'group_alice', 'team_alice', 'user_and_group_alice', 'bob', 'similar_name', 'empty'];
+		$equal = ['only_alice', 'group_alice', 'team_alice'];
+		return [
+			'is-equal' => ['is-equal', '', $equal],
+			'is-not-equal' => ['is-not-equal', '', array_values(array_diff($all, $equal))],
+			'is-equal, alice as default' => ['is-equal', $aliceAsDefault, [...$equal, 'empty']],
+			'is-not-equal, alice as default' => ['is-not-equal', $aliceAsDefault, array_values(array_diff($all, [...$equal, 'empty']))],
+			'is-equal, group alice as default' => ['is-equal', $groupAliceAsDefault, [...$equal, 'empty']],
+			'is-equal, alice and bob as default' => ['is-equal', $aliceAndBobAsDefault, $equal],
+			'is-not-equal, alice and bob as default' => ['is-not-equal', $aliceAndBobAsDefault, array_values(array_diff($all, $equal))],
+		];
+	}
+
+	/**
+	 * A request filter (literal) on a usergroup column compares values: is-equal matches a
+	 * cell holding exactly one entry with that value, whether a user, a group or a team.
+	 *
+	 * @dataProvider usergroupLiteralFilterDataProvider
+	 */
+	public function testUsergroupLiteralEqualityFilter(string $operator, string $usergroupDefault, array $expectedRows): void {
+		[$tableId, $columnId, $rowIdents] = $this->createUsergroupRows($usergroupDefault, [
+			'only_alice' => [['alice', UsergroupType::USER]],
+			'alice_and_bob' => [['alice', UsergroupType::USER], ['bob', UsergroupType::USER]],
+			'group_alice' => [['alice', UsergroupType::GROUP]],
+			'team_alice' => [['alice', UsergroupType::CIRCLE]],
+			'user_and_group_alice' => [['alice', UsergroupType::USER], ['alice', UsergroupType::GROUP]],
+			'bob' => [['bob', UsergroupType::USER]],
+			'similar_name' => [['alice2', UsergroupType::USER]],
+			'empty' => [],
+		]);
+		$filter = [[['columnId' => $columnId, 'operator' => $operator, 'value' => 'alice', 'literal' => true]]];
+
+		$rows = $this->mapper->findAll([$columnId], $tableId, null, null, $filter, null, 'test_user');
+		$this->assertEqualsCanonicalizing($expectedRows, array_map(fn ($row) => $rowIdents[$row->getId()], $rows));
+		$this->assertSame(count($expectedRows), $this->mapper->countRows($tableId, [$columnId], $filter, 'test_user'));
+	}
+
+	/**
+	 * @param array<string, list<array{string, int}>> $cellsByRow entries (value, value type) per row ident
+	 * @return array{int, int, array<int, string>} the table id, the column id and the row idents by row id
+	 */
+	private function createUsergroupRows(string $usergroupDefault, array $cellsByRow): array {
+		$tableId = $this->createTestTable()['id'];
+		$columnId = $this->createTestColumn($tableId, ['type' => Column::TYPE_USERGROUP, 'usergroup_default' => $usergroupDefault])['id'];
+		$insertCell = $this->connection->getQueryBuilder();
+		$insertCell->insert('tables_row_cells_usergroup')
+			->setValue('row_id', $insertCell->createParameter('rowId'))
+			->setValue('column_id', $insertCell->createNamedParameter($columnId, IQueryBuilder::PARAM_INT))
+			->setValue('value', $insertCell->createParameter('value'))
+			->setValue('value_type', $insertCell->createParameter('valueType'))
+			->setValue('last_edit_at', $insertCell->createNamedParameter(date('Y-m-d H:i:s')))
+			->setValue('last_edit_by', $insertCell->createNamedParameter('user1'));
+		$rowIdents = [];
+		foreach ($cellsByRow as $rowIdent => $cells) {
+			$rowId = $this->createTestRow($tableId)['id'];
+			$rowIdents[$rowId] = $rowIdent;
+			foreach ($cells as [$value, $valueType]) {
+				$insertCell->setParameter('rowId', $rowId, IQueryBuilder::PARAM_INT)
+					->setParameter('value', $value)
+					->setParameter('valueType', $valueType, IQueryBuilder::PARAM_INT)
+					->executeStatement();
+			}
+		}
+		$this->setupRealColumnMapper($tableId);
+		return [$tableId, $columnId, $rowIdents];
+	}
+
 	public function testCountRowsForTables(): void {
 		$this->assertSame([], $this->mapper->countRowsForTables([]), 'Empty input should return an empty map');
 
