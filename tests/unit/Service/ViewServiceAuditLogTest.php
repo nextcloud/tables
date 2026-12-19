@@ -29,6 +29,7 @@ use OCA\Tables\Service\ValueObject\Title;
 use OCA\Tables\Service\ViewService;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IL10N;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -102,9 +103,7 @@ final class ViewServiceAuditLogTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidTechnicalNames
-	 */
+	#[DataProvider('invalidTechnicalNames')]
 	public function testCreateRefusesAnInvalidTechnicalNameWithItsMessage(string $technicalName, string $message): void {
 		$table = new Table();
 		$table->setId(5);

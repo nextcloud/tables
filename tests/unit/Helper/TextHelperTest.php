@@ -11,6 +11,7 @@ namespace OCA\Tables\Tests\Unit\Helper;
 
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Helper\TextHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class TextHelperTest extends TestCase {
@@ -28,9 +29,7 @@ class TextHelperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider texts
-	 */
+	#[DataProvider('texts')]
 	public function testAnOptionalTextIsTrimmedOfEveryBlank(mixed $text, ?string $expected): void {
 		$this->assertSame($expected, TextHelper::optional($text, 10));
 	}
@@ -42,9 +41,7 @@ class TextHelperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider refusedTexts
-	 */
+	#[DataProvider('refusedTexts')]
 	public function testATextThatIsNoTextOrTooLongIsRefused(mixed $text): void {
 		$this->expectException(\InvalidArgumentException::class);
 		TextHelper::optional($text, 10);
@@ -68,10 +65,10 @@ class TextHelperTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider titlesAndDescriptions
 	 * @param 'title'|'description' $method
 	 * @param ?string $expected the text kept, or the start of the message it is refused with
 	 */
+	#[DataProvider('titlesAndDescriptions')]
 	public function testATitleOrDescriptionIsTrimmedOrRefused(string $method, mixed $text, ?string $expected): void {
 		if ($expected !== null && str_starts_with($expected, 'The ')) {
 			$this->expectException(BadRequestError::class);

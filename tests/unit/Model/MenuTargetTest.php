@@ -11,6 +11,7 @@ namespace OCA\Tables\Tests\Unit\Model;
 
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Model\MenuTarget;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class MenuTargetTest extends TestCase {
@@ -22,9 +23,7 @@ class MenuTargetTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider targets
-	 */
+	#[DataProvider('targets')]
 	public function testATargetOpensOneThing(array $target, array $expected): void {
 		$this->assertSame($expected, MenuTarget::fromArray($target)->toArray());
 	}
@@ -43,9 +42,7 @@ class MenuTargetTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider malformedTargets
-	 */
+	#[DataProvider('malformedTargets')]
 	public function testAMalformedTargetIsRefused(array $target, string $message): void {
 		$this->expectException(BadRequestError::class);
 		$this->expectExceptionMessage($message);

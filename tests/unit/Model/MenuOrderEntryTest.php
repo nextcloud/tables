@@ -11,6 +11,7 @@ namespace OCA\Tables\Tests\Unit\Model;
 
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Model\MenuOrderEntry;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class MenuOrderEntryTest extends TestCase {
@@ -33,9 +34,7 @@ class MenuOrderEntryTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider malformedOrders
-	 */
+	#[DataProvider('malformedOrders')]
 	public function testAMalformedOrderIsRefused(array $order, string $message): void {
 		$this->expectException(BadRequestError::class);
 		$this->expectExceptionMessage($message);

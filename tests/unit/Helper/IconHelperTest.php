@@ -11,6 +11,7 @@ namespace OCA\Tables\Tests\Unit\Helper;
 
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Helper\IconHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class IconHelperTest extends TestCase {
@@ -40,9 +41,7 @@ class IconHelperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider refusedIcons
-	 */
+	#[DataProvider('refusedIcons')]
 	public function testAnOptionalIconThatIsNoNamedIconIsRefused(mixed $icon): void {
 		$this->expectException(BadRequestError::class);
 		$this->expectExceptionMessage('The icon of a menu item must be the name of an icon.');
