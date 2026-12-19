@@ -22,6 +22,7 @@ use OCA\Tables\Helper\CircleHelper;
 use OCA\Tables\Helper\GroupHelper;
 use OCA\Tables\Helper\UserHelper;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
+use OCP\DB\Exception;
 
 /**
  * Runs against the database: the pages of a context as the mapper reads them.
@@ -109,13 +110,42 @@ class ContextMapperTest extends DatabaseTestCase {
 		$this->assertSame('Mapper test', $this->mapper->findById($context->getId(), self::OWNER)->getName());
 	}
 
-	private function createContext(): Context {
+	public function testFindsTheSlugsWithABaseAndNoOthers(): void {
+		$base = 'mapper_base_' . bin2hex(random_bytes(4));
+		foreach ([$base, $base . '_2', $base . '_x', $base . '2', 'a' . $base, $base . 'x_2'] as $slug) {
+			$this->createContext($slug);
+		}
+
+		$this->assertEqualsCanonicalizing([$base, $base . '_2', $base . '_x'], array_keys($this->mapper->findSlugsWithBase($base)));
+	}
+
+	public function testTheSlugIsUniqueOnTheInstance(): void {
+		$slug = 'mapper_unique_' . bin2hex(random_bytes(4));
+		$this->createContext($slug);
+
+		$context = new Context();
+		$context->setName('Other owner');
+		$context->setIcon('tables');
+		$context->setDescription('');
+		$context->setOwnerId(self::OWNER . '-other');
+		$context->setOwnerType(Application::OWNER_TYPE_USER);
+		$context->setSlug($slug);
+		try {
+			$this->contexts[] = $this->mapper->insert($context);
+			$this->fail('A second application got the slug.');
+		} catch (Exception $e) {
+			$this->assertSame(Exception::REASON_UNIQUE_CONSTRAINT_VIOLATION, $e->getReason());
+		}
+	}
+
+	private function createContext(?string $slug = null): Context {
 		$context = new Context();
 		$context->setName('Mapper test');
 		$context->setIcon('tables');
 		$context->setDescription('');
 		$context->setOwnerId(self::OWNER);
 		$context->setOwnerType(Application::OWNER_TYPE_USER);
+		$context->setSlug($slug ?? 'mapper_test_' . bin2hex(random_bytes(8)));
 		$this->contexts[] = $context = $this->mapper->insert($context);
 		return $context;
 	}
@@ -126,6 +156,7 @@ class ContextMapperTest extends DatabaseTestCase {
 		$relation->setNodeId($nodeId);
 		$relation->setNodeType(Application::NODE_TYPE_TABLE);
 		$relation->setPermissions(Application::PERMISSION_READ);
+		$relation->setSlug('table_' . $nodeId);
 		return $this->nodeRelMapper->insert($relation);
 	}
 

@@ -60,6 +60,18 @@ class ContextNodeInputSetTest extends TestCase {
 		], $nodeSet->jsonSerialize());
 	}
 
+	public function testCreateFromInputArrayKeepsTheSlug(): void {
+		$nodeSet = ContextNodeInputSet::createFromInputArray([
+			['id' => 5, 'type' => 0, 'slug' => 'clients'],
+			['id' => 6, 'type' => 1],
+		]);
+
+		$this->assertSame([
+			['id' => 5, 'type' => 0, 'slug' => 'clients'],
+			['id' => 6, 'type' => 1],
+		], $nodeSet->jsonSerialize());
+	}
+
 	public function testCreateFromInputArrayAcceptsATableAndAViewWithTheSameId(): void {
 		$nodeSet = ContextNodeInputSet::createFromInputArray([
 			['id' => 5, 'type' => Application::NODE_TYPE_TABLE],
@@ -147,6 +159,8 @@ class ContextNodeInputSetTest extends TestCase {
 	public static function invalidNodeProvider(): array {
 		return [
 			'missing id' => [['type' => 0], 'Unexpected node id'],
+			'number as slug' => [['id' => 5, 'type' => 0, 'slug' => 5], 'A node slug must be a string.'],
+			'array as slug' => [['id' => 5, 'type' => 0, 'slug' => ['clients']], 'A node slug must be a string.'],
 			'word as id' => [['id' => 'abc', 'type' => 0], 'Unexpected node id'],
 			'decimal string as id' => [['id' => '5.7', 'type' => 0], 'Unexpected node id'],
 			'empty string as id' => [['id' => '', 'type' => 0], 'Unexpected node id'],

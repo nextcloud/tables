@@ -15,7 +15,7 @@ use OCA\Tables\AppInfo\Application;
 
 /**
  * A table or view as it is requested for an application (context), together
- * with the permissions it is offered with, if they are given.
+ * with the permissions it is offered with and its slug, if they are given.
  */
 class ContextNodeInput implements JsonSerializable {
 	/** The values are stored in signed 32-bit integer columns */
@@ -33,6 +33,7 @@ class ContextNodeInput implements JsonSerializable {
 		private readonly int $nodeType,
 		private readonly ?int $permissions,
 		private readonly ?int $order,
+		private readonly ?string $slug,
 	) {
 	}
 
@@ -54,6 +55,9 @@ class ContextNodeInput implements JsonSerializable {
 			order: isset($inputNode['order'])
 				? self::toInteger($inputNode['order'], 'Unexpected node order')
 				: null,
+			slug: isset($inputNode['slug'])
+				? self::toSlug($inputNode['slug'])
+				: null,
 		);
 	}
 
@@ -66,7 +70,7 @@ class ContextNodeInput implements JsonSerializable {
 	}
 
 	/**
-	 * @return array{id: int, type: int, permissions?: int, order?: int}
+	 * @return array{id: int, type: int, permissions?: int, order?: int, slug?: string}
 	 */
 	public function jsonSerialize(): array {
 		$node = [
@@ -78,6 +82,9 @@ class ContextNodeInput implements JsonSerializable {
 		}
 		if ($this->order !== null) {
 			$node['order'] = $this->order;
+		}
+		if ($this->slug !== null) {
+			$node['slug'] = $this->slug;
 		}
 		return $node;
 	}
@@ -96,6 +103,18 @@ class ContextNodeInput implements JsonSerializable {
 			throw new InvalidArgumentException(self::PERMISSIONS_ERROR);
 		}
 		return $permissions;
+	}
+
+	/**
+	 * Accepts a string; whether it is a valid, unreserved and free slug is checked where the node is added.
+	 *
+	 * @throws InvalidArgumentException
+	 */
+	private static function toSlug(mixed $value): string {
+		if (!is_string($value)) {
+			throw new InvalidArgumentException('A node slug must be a string.');
+		}
+		return $value;
 	}
 
 	/**
