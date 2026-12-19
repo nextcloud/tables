@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Db;
 
 use OCA\Tables\Db\RowSleeve;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class RowSleeveTest extends TestCase {
@@ -51,7 +52,7 @@ class RowSleeveTest extends TestCase {
 		$this->assertSame(self::UUID, $sleeve->getUuid());
 	}
 
-	/** @dataProvider immutableChanges */
+	#[DataProvider('immutableChanges')]
 	public function testAssignedIdentityCannotChange(?string $uuid): void {
 		$sleeve = RowSleeve::fromRow(['uuid' => self::UUID]);
 		$this->expectException(\InvalidArgumentException::class);
@@ -62,7 +63,7 @@ class RowSleeveTest extends TestCase {
 		return [[null], ['019f90c5-8576-7f0b-9b14-9bf49b2826c0']];
 	}
 
-	/** @dataProvider invalidUuids */
+	#[DataProvider('invalidUuids')]
 	public function testInvalidUuidFails(string $uuid): void {
 		$this->expectException(\InvalidArgumentException::class);
 		(new RowSleeve())->setUuid($uuid);

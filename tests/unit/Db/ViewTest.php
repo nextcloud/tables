@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Db;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Db\View;
 use OCA\Tables\Model\Permissions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ViewTest extends TestCase {
@@ -48,9 +49,7 @@ class ViewTest extends TestCase {
 		$this->assertSame(4, $viewSettings->getCardTitleSource());
 	}
 
-	/**
-	 * @dataProvider provideUnusableViewSettings
-	 */
+	#[DataProvider('provideUnusableViewSettings')]
 	public function testUnusableViewSettingsReadAsNoSources(?string $stored): void {
 		// One malformed row must not fail every endpoint that serialises the view.
 		$view = new View();

@@ -16,6 +16,7 @@ use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Helper\CircleHelper;
 use OCA\Tables\Helper\UserHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Test\TestCase;
@@ -73,9 +74,7 @@ class PermissionsServiceTest extends TestCase {
 		self::assertEquals($userId, $permissionsService->preCheckUserId($userId));
 	}
 
-	/**
-	 * @dataProvider relationTargetTypeProvider
-	 */
+	#[DataProvider('relationTargetTypeProvider')]
 	public function testCanReadRelationTargetChecksRowReadPermission(string $relationType) {
 		$permissionsService = $this->getPermissionServiceWithMockedRowReadCheck();
 		$permissionsService->expects(self::once())

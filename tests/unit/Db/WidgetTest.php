@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Db;
 
 use OCA\Tables\Db\Widget;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class WidgetTest extends TestCase {
@@ -22,9 +23,7 @@ class WidgetTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider storedSettings
-	 */
+	#[DataProvider('storedSettings')]
 	public function testSettingsSerialiseAsAJsonObject(?string $stored, string $serialised): void {
 		$widget = new Widget();
 		$widget->setSettings($stored);
