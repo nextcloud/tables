@@ -80,6 +80,21 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	 */
 	public static function filterDataProvider(): array {
 		return [
+			'stored selection list with scalar operator' => [
+				[['columnId' => 'status', 'operator' => 'contains', 'value' => [['id' => 1, 'label' => 'open']]]],
+				[],
+				'An incompatible selection filter must not expose rows'
+			],
+			'stored invalid creation date' => [
+				[['columnId' => 'created_at', 'operator' => 'is-equal', 'value' => 'garbage']],
+				[],
+				'An invalid creation date must not expose rows'
+			],
+			'stored invalid update date' => [
+				[['columnId' => 'updated_at', 'operator' => 'is-equal', 'value' => '@datetime-exact-date:garbage']],
+				[],
+				'An invalid update date must not expose rows'
+			],
 			// Text filters
 			'begins-with matching' => [
 				[['columnId' => 'name', 'operator' => 'begins-with', 'value' => 'Al']],
@@ -442,6 +457,21 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 
 		$this->assertSame(count($expectedNameOrder), $count, 'countRowsForView should return ' . count($expectedNameOrder) . " for: $description");
 		$this->assertSame(count($rows), $count, "countRowsForView should match findAll row count for: $description");
+	}
+
+	public function testInvalidFilterLogsViewId(): void {
+		$this->setupRealColumnMapper(self::$testTableId);
+		$view = new View();
+		$view->setId(99);
+		$view->setTableId(self::$testTableId);
+		$view->setFilterArray($this->buildConvertedFilter([['columnId' => 'created_at', 'operator' => 'is-equal', 'value' => 'garbage']]));
+
+		$this->logger->expects($this->exactly(3))->method('warning')
+			->with($this->stringContains('{viewId}'), ['viewId' => 99]);
+
+		$this->mapper->countRowsForView($view, 'test_user');
+		$this->mapper->findAll(self::$testColumnIds, self::$testTableId, filter: $view->getFilterArray(), userId: 'test_user', viewId: $view->getId());
+		$this->mapper->isRowInViewPresent(1, $view, 'test_user');
 	}
 
 	public function testCountRowsForViewWithoutFilter(): void {
