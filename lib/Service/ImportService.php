@@ -679,9 +679,14 @@ class ImportService extends SuperService {
 					$value = in_array($cell->getFormattedValue(), ['TRUE', '1'], true) ? 'true' : 'false';
 				}
 
+				$parsedValue = $this->parseValueByColumnType($value, $column, $columnBusinesses[$column->getId()]);
+				// A null value would clear the existing assignments on update.
+				if ($column->getType() === Column::TYPE_USERGROUP && $parsedValue === '') {
+					return;
+				}
 				$data[] = [
 					'columnId' => $column->getId(),
-					'value' => json_decode($this->parseValueByColumnType($value, $column, $columnBusinesses[$column->getId()])),
+					'value' => json_decode($parsedValue, true),
 				];
 			}
 

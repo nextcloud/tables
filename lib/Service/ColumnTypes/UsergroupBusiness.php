@@ -13,6 +13,7 @@ use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Helper\CircleHelper;
 use OCP\IGroupManager;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use Psr\Log\LoggerInterface;
 
 class UsergroupBusiness extends SuperBusiness {
@@ -22,6 +23,7 @@ class UsergroupBusiness extends SuperBusiness {
 		protected CircleHelper $circleHelper,
 		protected IUserManager $userManager,
 		protected IGroupManager $groupManager,
+		private IUserSession $userSession,
 	) {
 		parent::__construct($logger);
 	}
@@ -94,6 +96,36 @@ class UsergroupBusiness extends SuperBusiness {
 		return json_encode($value);
 	}
 
+	public function canBeParsedDisplayValue($value, Column $column): bool {
+		return $this->parseDisplayValue($value, $column) !== false;
+	}
+
+	public function parseDisplayValue($value, Column $column): string|false {
+		if (!is_string($value) || str_starts_with(ltrim($value), '[')) {
+			if (!$this->canBeParsed($value, $column)) {
+				return false;
+			}
+			return is_string($value) ? $value : $this->parseValue($value, $column);
+		}
+
+		$entries = [];
+		foreach (explode(', ', $value) as $id) {
+			// The CSV contains no type, so prefer an enabled user, then a group, then a team.
+			if ($column->getUsergroupSelectUsers() && $this->userManager->get($id)) {
+				$type = UsergroupType::USER;
+			} elseif ($column->getUsergroupSelectGroups() && $this->groupManager->get($id)) {
+				$type = UsergroupType::GROUP;
+			} elseif ($column->getUsergroupSelectTeams() && $this->circleHelper->circleExists($id, $this->userSession->getUser()?->getUID() ?? '')) {
+				$type = UsergroupType::CIRCLE;
+			} else {
+				return false;
+			}
+			$entries[] = ['id' => $id, 'type' => $type];
+		}
+
+		return $this->parseValue($entries, $column);
+	}
+
 	/**
 	 * @param mixed $value parsable is json encoded array{id: string, type: int}
 	 * @param Column $column
@@ -108,8 +140,12 @@ class UsergroupBusiness extends SuperBusiness {
 			$value = json_decode($value, true);
 		}
 
-		foreach ($value as $v) {
-			if ((array_key_exists('id', $v) && !is_string($v['id'])) && (array_key_exists('type', $v) && !is_int($v['type']))) {
+		if (!is_array($value)) {
+			return false;
+		}
+
+		foreach ($value as $entry) {
+			if (!is_string($entry['id'] ?? null) || !in_array($entry['type'] ?? null, UsergroupType::ALL, true)) {
 				return false;
 			}
 		}
