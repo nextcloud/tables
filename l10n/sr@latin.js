@@ -70,6 +70,8 @@ OC.L10N.register(
     "Layout" : "Raspored",
     "Automatic" : "Automatski",
     "Saving..." : "Upisujem...",
+    "Add to favorites" : "Dodaj u omiljene",
+    "Remove from favorites" : "Izbaci iz omiljenih",
     "Copy" : "Kopiraj",
     "Loading …" : "Učitavanje...",
     "Favorites" : "Omiljene",
