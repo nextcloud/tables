@@ -610,7 +610,7 @@ OC.L10N.register(
     "Share with accounts or groups" : "Dela med konton eller grupper",
     "User, group or team …" : "Användare, grupp eller team …",
     "User or group …" : "Användare eller grupp …",
-    "Failed to fetch share recommendations" : "Det gick inte att hämta delningsrekommendationer",
+    "Failed to fetch share recommendations" : "Det gick inte att hämta rekommendationer för delning",
     "Receiver type" : "Mottagartyp",
     "Create time" : "Skapad tid",
     "Share ID" : "Delnings-ID",
