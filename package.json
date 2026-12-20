@@ -67,7 +67,7 @@
     "npm": "^11.3.0"
   },
   "devDependencies": {
-    "@cypress/vue": "^7.0.1",
+    "@cypress/vue": "^7.0.2",
     "@nextcloud/browserslist-config": "^3.1.2",
     "@nextcloud/cypress": "^1.1.0",
     "@nextcloud/e2e-test-server": "^0.6.1",
