@@ -90,10 +90,17 @@ class Version3000Date20261215000000 extends SimpleMigrationStep {
 
 		// the id is unique, and the form application_<number> is reserved for these slugs
 		$count = 0;
-		foreach ($contextIds as $contextId) {
-			$update->setParameter('slug', 'application_' . $contextId);
-			$update->setParameter('id', $contextId, IQueryBuilder::PARAM_INT);
-			$count += $update->executeStatement();
+		$this->connection->beginTransaction();
+		try {
+			foreach ($contextIds as $contextId) {
+				$update->setParameter('slug', 'application_' . $contextId);
+				$update->setParameter('id', $contextId, IQueryBuilder::PARAM_INT);
+				$count += $update->executeStatement();
+			}
+			$this->connection->commit();
+		} catch (\Throwable $e) {
+			$this->connection->rollBack();
+			throw $e;
 		}
 		return $count;
 	}
@@ -116,10 +123,17 @@ class Version3000Date20261215000000 extends SimpleMigrationStep {
 			->where($update->expr()->eq('id', $update->createParameter('id')));
 
 		$count = 0;
-		foreach ($slugs as $nodeRelId => $slug) {
-			$update->setParameter('slug', $slug);
-			$update->setParameter('id', $nodeRelId, IQueryBuilder::PARAM_INT);
-			$count += $update->executeStatement();
+		$this->connection->beginTransaction();
+		try {
+			foreach ($slugs as $nodeRelId => $slug) {
+				$update->setParameter('slug', $slug);
+				$update->setParameter('id', $nodeRelId, IQueryBuilder::PARAM_INT);
+				$count += $update->executeStatement();
+			}
+			$this->connection->commit();
+		} catch (\Throwable $e) {
+			$this->connection->rollBack();
+			throw $e;
 		}
 		return $count;
 	}
