@@ -37,6 +37,7 @@ use OCA\Tables\Model\SortRuleSet;
 use OCA\Tables\Model\ViewSettings;
 use OCA\Tables\Model\WidgetInput;
 use OCA\Tables\Service\Support\AuditLogServiceInterface;
+use OCA\Tables\Service\ValueObject\ContextNodeInput;
 use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
@@ -248,12 +249,12 @@ class ContextService {
 			// the known relationships` keys to a compatible format.
 			$oldNodeResolvableIdMapper = [];
 			foreach ($currentNodes as $i => $oldNode) {
-				$key = sprintf('t%di%d', $oldNode['node_type'], $oldNode['node_id']);
+				$key = ContextNodeInput::nodeKey($oldNode['node_type'], $oldNode['node_id']);
 				$oldNodeResolvableIdMapper[$key] = $i;
 			}
 
 			foreach ($nodes as $index => $node) {
-				$key = sprintf('t%di%d', $node['type'], $node['id']);
+				$key = ContextNodeInput::nodeKey($node['type'], $node['id']);
 				$nodeOrders[$key] = isset($node['order']) ? (int)$node['order'] : ($index + 1) * 10;
 				if (isset($oldNodeResolvableIdMapper[$key])) {
 					$nodesBeingKept[$key] = $node;
@@ -350,7 +351,7 @@ class ContextService {
 			if ($startPageId !== null && isset($currentPages[$startPageId]['content'])) {
 				$nodeTypeIdToRelId = [];
 				foreach ($currentNodes as $relId => $nodeData) {
-					$key = sprintf('t%di%d', $nodeData['node_type'], $nodeData['node_id']);
+					$key = ContextNodeInput::nodeKey($nodeData['node_type'], $nodeData['node_id']);
 					$nodeTypeIdToRelId[$key] = $relId;
 				}
 
@@ -361,7 +362,7 @@ class ContextService {
 
 				$contentsToUpdate = [];
 				foreach ($nodes as $node) {
-					$key = sprintf('t%di%d', $node['type'], $node['id']);
+					$key = ContextNodeInput::nodeKey($node['type'], $node['id']);
 					if (isset($nodeTypeIdToRelId[$key])) {
 						$relId = $nodeTypeIdToRelId[$key];
 						if (isset($relIdToContentId[$relId])) {
@@ -407,13 +408,13 @@ class ContextService {
 	private function assertNodeSlugsAfterUpdate(Context $context, array $nodes): void {
 		$currentSlugs = [];
 		foreach ($context->getNodes() ?? [] as $currentNode) {
-			$currentSlugs[sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id'])] = $currentNode['slug'] ?? null;
+			$currentSlugs[ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id'])] = $currentNode['slug'] ?? null;
 		}
 
 		// the API refuses a node listed more than once; for any other caller the last entry counts
 		$nodesByKey = [];
 		foreach ($nodes as $node) {
-			$nodesByKey[sprintf('t%di%d', $node['type'], $node['id'])] = $node;
+			$nodesByKey[ContextNodeInput::nodeKey($node['type'], $node['id'])] = $node;
 		}
 
 		$slugsAfterUpdate = [];
@@ -1494,13 +1495,13 @@ class ContextService {
 		$takenSlugs = self::slugsKeptByImport($currentNodes, $nodes);
 		$currentKeys = [];
 		foreach ($currentNodes as $currentNode) {
-			$currentKeys[sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id'])] = true;
+			$currentKeys[ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id'])] = true;
 		}
 
 		// the update takes every node only once, so a node listed more than once keeps its last entry, values and position
 		$nodesByKey = [];
 		foreach ($nodes as $node) {
-			$key = sprintf('t%di%d', $node['type'], $node['id']);
+			$key = ContextNodeInput::nodeKey($node['type'], $node['id']);
 			unset($nodesByKey[$key]);
 			$nodesByKey[$key] = $node;
 		}
@@ -1533,17 +1534,17 @@ class ContextService {
 	private static function slugsKeptByImport(array $currentNodes, array $nodes): array {
 		$listedKeys = [];
 		foreach ($nodes as $node) {
-			$listedKeys[sprintf('t%di%d', $node['type'], $node['id'])] = true;
+			$listedKeys[ContextNodeInput::nodeKey($node['type'], $node['id'])] = true;
 		}
 		$relationCounts = [];
 		foreach ($currentNodes as $currentNode) {
-			$key = sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id']);
+			$key = ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id']);
 			$relationCounts[$key] = ($relationCounts[$key] ?? 0) + 1;
 		}
 
 		$keptSlugs = [];
 		foreach ($currentNodes as $currentNode) {
-			$key = sprintf('t%di%d', $currentNode['node_type'], $currentNode['node_id']);
+			$key = ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id']);
 			if ($currentNode['slug'] !== null && (isset($listedKeys[$key]) || $relationCounts[$key] > 1)) {
 				$keptSlugs[$currentNode['slug']] = true;
 			}

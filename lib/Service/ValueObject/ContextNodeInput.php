@@ -66,7 +66,14 @@ class ContextNodeInput implements JsonSerializable {
 	 * can have the same ID.
 	 */
 	public function getNodeKey(): string {
-		return sprintf('t%di%d', $this->nodeType, $this->nodeId);
+		return self::nodeKey($this->nodeType, $this->nodeId);
+	}
+
+	/**
+	 * Identifies a table or view by its type and ID.
+	 */
+	public static function nodeKey(int $nodeType, int $nodeId): string {
+		return sprintf('t%di%d', $nodeType, $nodeId);
 	}
 
 	/**
