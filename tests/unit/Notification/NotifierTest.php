@@ -103,7 +103,7 @@ final class NotifierTest extends TestCase {
 	public function testTableContextChecksTablePermission(): void {
 		$this->permissionsService->expects($this->once())
 			->method('canAccessNodeById')
-			->with(Application::NODE_TYPE_TABLE, self::TABLE_ID)
+			->with(Application::NODE_TYPE_TABLE, self::TABLE_ID, self::RECIPIENT)
 			->willReturn(false);
 
 		$this->expectException(UnknownNotificationException::class);
@@ -114,7 +114,7 @@ final class NotifierTest extends TestCase {
 		// a recipient with only a view share cannot read the table
 		$this->permissionsService->expects($this->once())
 			->method('canAccessNodeById')
-			->with(Application::NODE_TYPE_VIEW, self::VIEW_ID)
+			->with(Application::NODE_TYPE_VIEW, self::VIEW_ID, self::RECIPIENT)
 			->willReturn(true);
 
 		$this->prepare(ActivityManager::SUBJECT_ROW_ASSIGN, $this->viewParams(null));
@@ -247,7 +247,7 @@ final class NotifierTest extends TestCase {
 	public function testTableContextWithViewParamsStillChecksTable(): void {
 		$this->permissionsService->expects($this->once())
 			->method('canAccessNodeById')
-			->with(Application::NODE_TYPE_TABLE, self::TABLE_ID)
+			->with(Application::NODE_TYPE_TABLE, self::TABLE_ID, self::RECIPIENT)
 			->willReturn(false);
 
 		$params = $this->viewParams(null);
@@ -257,13 +257,20 @@ final class NotifierTest extends TestCase {
 		$this->prepare(ActivityManager::SUBJECT_ROW_UPDATE, $params);
 	}
 
-	private function prepare(string $subject, array $params): void {
+	public function testEmptyRecipientIsDenied(): void {
+		$this->permissionsService->expects($this->never())->method('canAccessNodeById');
+
+		$this->expectException(UnknownNotificationException::class);
+		$this->prepare(ActivityManager::SUBJECT_ROW_UPDATE, $this->tableParams(), '');
+	}
+
+	private function prepare(string $subject, array $params, string $recipient = self::RECIPIENT): void {
 		$notification = $this->createMock(INotification::class);
 		$notification->method('getApp')->willReturn('tables');
 		$notification->method('getObjectType')->willReturn(ActivityManager::TABLES_OBJECT_ROW);
 		$notification->method('getSubject')->willReturn($subject);
 		$notification->method('getSubjectParameters')->willReturn($params);
-		$notification->method('getUser')->willReturn(self::RECIPIENT);
+		$notification->method('getUser')->willReturn($recipient);
 		$notification->method('setIcon')->willReturnSelf();
 		$notification->method('setLink')->willReturnSelf();
 		$notification->method('setParsedSubject')->willReturnCallback(function (string $parsed) use ($notification): INotification {
@@ -299,7 +306,7 @@ final class NotifierTest extends TestCase {
 		$view = new View();
 		$view->setId(self::VIEW_ID);
 		$view->setColumnsArray($columnIds);
-		$this->viewService->method('find')->willReturn($view);
+		$this->viewService->method('find')->with(self::VIEW_ID, true, self::RECIPIENT)->willReturn($view);
 	}
 
 	private function titleColumn(): Column {
