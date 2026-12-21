@@ -17,6 +17,7 @@ use OCA\Tables\Service\ContextService;
 use OCA\Tables\Service\TableService;
 use OCA\Tables\Service\ViewService;
 use OCP\AppFramework\Http;
+use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\IDBConnection;
 use OCP\IL10N;
 use OCP\IRequest;
@@ -43,6 +44,13 @@ class ContextControllerTest extends TestCase {
 			$this->createMock(ColumnService::class),
 			$this->createMock(ViewService::class),
 		);
+	}
+
+	public function testCreateIsRateLimited(): void {
+		$attributes = (new \ReflectionMethod(ContextController::class, 'create'))->getAttributes(UserRateLimit::class);
+
+		$this->assertCount(1, $attributes);
+		$this->assertSame(['limit' => 20, 'period' => 60], $attributes[0]->getArguments());
 	}
 
 	public function testCreateRefusesANodeSlugThatIsNoString(): void {
