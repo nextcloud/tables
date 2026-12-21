@@ -7365,7 +7365,7 @@ export interface operations {
                         readonly slug?: string;
                     }[];
                     /**
-                     * @description Slug of the context, unique on the instance and fixed once given; application_<number> is reserved for automatic slugs, and application_{id} is used when omitted
+                     * @description Slug of the context, unique on the instance and fixed once given; application_<number> is reserved for automatic slugs, and application_{id} is used when omitted. A slug is a name for the whole instance: creating an application with a slug that another application has is refused, so the slug must not hold confidential information
                      * @default null
                      */
                     readonly slug?: string | null;
