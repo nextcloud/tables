@@ -198,8 +198,17 @@ class ContextService {
 	 * @throws PermissionError|MultipleObjectsReturnedException|BadRequestError
 	 */
 	public function update(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug = null): Context {
+		return $this->updateAndLog($contextId, $userId, $name, $iconName, $description, $nodes, $slug, false);
+	}
+
+	/**
+	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}>|null $nodes
+	 * @param bool $slugsFromScheme whether a new node whose slug cannot be used gets the default slug, instead of the update being refused
+	 * @throws Exception|PermissionError|NotFoundError|BadRequestError
+	 */
+	private function updateAndLog(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug, bool $slugsFromScheme): Context {
 		// a refused or failing request changes nothing
-		[$context, $changes] = $this->atomic(fn (): array => $this->updateInTransaction($contextId, $userId, $name, $iconName, $description, $nodes, $slug), $this->dbc);
+		[$context, $changes] = $this->atomic(fn (): array => $this->updateInTransaction($contextId, $userId, $name, $iconName, $description, $nodes, $slug, $slugsFromScheme), $this->dbc);
 		$this->auditLogService->log(Operation::ContextUpdated, 'Tables application with ID %s was updated', ['contextId' => $contextId] + $changes);
 		return $context;
 	}
@@ -209,7 +218,7 @@ class ContextService {
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}>|null $nodes
 	 * @throws Exception|PermissionError|NotFoundError|BadRequestError
 	 */
-	private function updateInTransaction(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug): array {
+	private function updateInTransaction(int $contextId, string $userId, ?string $name, ?string $iconName, ?string $description, ?array $nodes, ?string $slug, bool $slugsFromScheme): array {
 		$this->contextMapper->lock($contextId);
 		$context = $this->contextMapper->findById($contextId, $userId);
 
@@ -228,7 +237,11 @@ class ContextService {
 		}
 
 		if ($nodes !== null) {
-			$this->assertNodeSlugsAfterUpdate($context, $nodes);
+			$keptSlugs = $this->slugsKeptByUpdate($contextId, $context->getNodes() ?? [], $nodes);
+			if ($slugsFromScheme) {
+				$nodes = $this->withImportableNodeSlugs($nodes, $context->getNodes() ?? [], $keptSlugs);
+			}
+			$this->assertNodeSlugsAfterUpdate($context->getNodes() ?? [], $nodes, $keptSlugs);
 		}
 
 		$hasUpdatedNodeInformation = false;
@@ -247,11 +260,7 @@ class ContextService {
 			// new node relationships do not have an ID. We can recognize them
 			// through their nodeType and nodeIds. For this we need to transform
 			// the known relationships` keys to a compatible format.
-			$oldNodeResolvableIdMapper = [];
-			foreach ($currentNodes as $i => $oldNode) {
-				$key = ContextNodeInput::nodeKey($oldNode['node_type'], $oldNode['node_id']);
-				$oldNodeResolvableIdMapper[$key] = $i;
-			}
+			$oldNodeResolvableIdMapper = self::relationIdsByNodeKey($currentNodes);
 
 			foreach ($nodes as $index => $node) {
 				$key = ContextNodeInput::nodeKey($node['type'], $node['id']);
@@ -402,14 +411,17 @@ class ContextService {
 	}
 
 	/**
+	 * A node the application keeps may repeat the slug of any of its relations,
+	 * and a node that is added may only take a slug that no relation staying in
+	 * the application has.
+	 *
+	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes
 	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes
+	 * @param array<string, true> $keptSlugs the slugs of every relation that stays
 	 * @throws BadRequestError
 	 */
-	private function assertNodeSlugsAfterUpdate(Context $context, array $nodes): void {
-		$currentSlugs = [];
-		foreach ($context->getNodes() ?? [] as $currentNode) {
-			$currentSlugs[ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id'])] = $currentNode['slug'] ?? null;
-		}
+	private function assertNodeSlugsAfterUpdate(array $currentNodes, array $nodes, array $keptSlugs): void {
+		$currentSlugs = self::slugsByNodeKey($currentNodes);
 
 		// the API refuses a node listed more than once; for any other caller the last entry counts
 		$nodesByKey = [];
@@ -417,28 +429,82 @@ class ContextService {
 			$nodesByKey[ContextNodeInput::nodeKey($node['type'], $node['id'])] = $node;
 		}
 
-		$slugsAfterUpdate = [];
+		$slugsAfterUpdate = $keptSlugs;
 		foreach ($nodesByKey as $key => $node) {
 			$requestedSlug = $node['slug'] ?? null;
-			if (array_key_exists($key, $currentSlugs)) {
-				if ($requestedSlug !== null && $requestedSlug !== $currentSlugs[$key]) {
+			if (isset($currentSlugs[$key])) {
+				if ($requestedSlug !== null && !isset($currentSlugs[$key][$requestedSlug])) {
 					throw new BadRequestError('The slug of a node in an application cannot be changed.');
 				}
-				$slugAfterUpdate = $currentSlugs[$key];
-			} else {
-				if ($requestedSlug !== null) {
-					$this->assertNodeSlugValid($requestedSlug);
-				}
-				$slugAfterUpdate = $requestedSlug;
-			}
-			if ($slugAfterUpdate === null) {
 				continue;
 			}
-			if (isset($slugsAfterUpdate[$slugAfterUpdate])) {
-				throw new BadRequestError('The slug ' . $slugAfterUpdate . ' is already used in this application.');
+			if ($requestedSlug === null) {
+				continue;
 			}
-			$slugsAfterUpdate[$slugAfterUpdate] = true;
+			$this->assertNodeSlugValid($requestedSlug);
+			if (isset($slugsAfterUpdate[$requestedSlug])) {
+				throw new BadRequestError('The slug ' . $requestedSlug . ' is already used in this application.');
+			}
+			$slugsAfterUpdate[$requestedSlug] = true;
 		}
+	}
+
+	/**
+	 * The slugs of the relations that stay in the application after an update with
+	 * the given nodes: all of its relations, also those no page shows, except the
+	 * relation the update removes for each node it does not list. Read after the
+	 * application is locked.
+	 *
+	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes
+	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes
+	 * @return array<string, true>
+	 * @throws Exception
+	 */
+	private function slugsKeptByUpdate(int $contextId, array $currentNodes, array $nodes): array {
+		$listedKeys = [];
+		foreach ($nodes as $node) {
+			$listedKeys[ContextNodeInput::nodeKey($node['type'], $node['id'])] = true;
+		}
+		$removedSlugs = [];
+		foreach (array_diff_key(self::relationIdsByNodeKey($currentNodes), $listedKeys) as $relationId) {
+			$removedSlug = $currentNodes[$relationId]['slug'] ?? null;
+			if ($removedSlug !== null) {
+				$removedSlugs[$removedSlug] = true;
+			}
+		}
+		return array_diff_key($this->contextNodeRelMapper->findSlugsByContextId($contextId), $removedSlugs);
+	}
+
+	/**
+	 * The relation an update resolves for each node: of several relations to one
+	 * node, the last one.
+	 *
+	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes
+	 * @return array<string, int> the relation id by node key
+	 */
+	private static function relationIdsByNodeKey(array $currentNodes): array {
+		$relationIds = [];
+		foreach ($currentNodes as $relationId => $currentNode) {
+			$relationIds[ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id'])] = $relationId;
+		}
+		return $relationIds;
+	}
+
+	/**
+	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes
+	 * @return array<string, array<string, true>> the slugs of all relations to each node, by node key
+	 */
+	private static function slugsByNodeKey(array $currentNodes): array {
+		$slugs = [];
+		foreach ($currentNodes as $currentNode) {
+			$key = ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id']);
+			$slugs[$key] ??= [];
+			$slug = $currentNode['slug'] ?? null;
+			if ($slug !== null) {
+				$slugs[$key][$slug] = true;
+			}
+		}
+		return $slugs;
 	}
 
 	/**
@@ -1451,8 +1517,6 @@ class ContextService {
 			$tableService->updateTableStructure($table->getId(), $tableScheme['columns'], $tableScheme['views'], $tableScheme['columnOrder'], $tableScheme['sort'], $userId);
 		}
 
-		$currentNodes = $this->contextMapper->findById($contextId, $userId)->getNodes() ?? [];
-
 		// Resolve node ids for the new tables and views
 		$resolvedNodes = [];
 		foreach ($nodes as $node) {
@@ -1463,40 +1527,33 @@ class ContextService {
 			} else {
 				continue;
 			}
-			$resolvedNodes[] = [
+			$resolvedNode = [
 				'id' => $nodeId,
 				'type' => $node['node_type'],
 				'permissions' => $node['permissions'],
-				'slug' => $node['slug'] ?? null,
 			];
+			if (is_string($node['slug'] ?? null)) {
+				$resolvedNode['slug'] = $node['slug'];
+			}
+			$resolvedNodes[] = $resolvedNode;
 		}
 
-		return $this->update(
-			$contextId,
-			$userId,
-			$name,
-			$iconName,
-			$description,
-			$this->withImportableNodeSlugs($resolvedNodes, $currentNodes),
-		);
+		return $this->updateAndLog($contextId, $userId, $name, $iconName, $description, $resolvedNodes, null, true);
 	}
 
 	/**
 	 * Nodes the application already has keep their slug. A new node takes the
-	 * slug from the scheme when it is valid, unreserved and not kept by another
-	 * relation of the application, else it gets the default.
+	 * slug from the scheme when it is valid, unreserved and not taken by a
+	 * relation that stays in the application, else it gets the default.
 	 * A node the scheme lists more than once is imported once, with its last entry and at its place.
 	 *
-	 * @param list<array{id: int, type: int, permissions: int, slug: mixed}> $nodes
+	 * @psalm-param list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}> $nodes
 	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes the relations of the application by id
-	 * @return list<array{id: int, type: int, permissions: int, slug?: string}>
+	 * @param array<string, true> $takenSlugs the slugs of the relations that stay
+	 * @return list<array{id: int, type: int, permissions?: int, order?: int, slug?: string}>
 	 */
-	private function withImportableNodeSlugs(array $nodes, array $currentNodes): array {
-		$takenSlugs = self::slugsKeptByImport($currentNodes, $nodes);
-		$currentKeys = [];
-		foreach ($currentNodes as $currentNode) {
-			$currentKeys[ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id'])] = true;
-		}
+	private function withImportableNodeSlugs(array $nodes, array $currentNodes, array $takenSlugs): array {
+		$currentKeys = self::relationIdsByNodeKey($currentNodes);
 
 		// the update takes every node only once, so a node listed more than once keeps its last entry, values and position
 		$nodesByKey = [];
@@ -1508,10 +1565,9 @@ class ContextService {
 
 		$importableNodes = [];
 		foreach ($nodesByKey as $key => $node) {
-			$requestedSlug = $node['slug'];
+			$requestedSlug = $node['slug'] ?? null;
 			unset($node['slug']);
-			$isNew = !isset($currentKeys[$key]);
-			$slug = $isNew ? self::availableNodeSlug($requestedSlug, $takenSlugs) : null;
+			$slug = isset($currentKeys[$key]) ? null : self::availableNodeSlug($requestedSlug, $takenSlugs);
 			if ($slug !== null) {
 				$node['slug'] = $slug;
 				$takenSlugs[$slug] = true;
@@ -1519,36 +1575,5 @@ class ContextService {
 			$importableNodes[] = $node;
 		}
 		return $importableNodes;
-	}
-
-	/**
-	 * The slugs of the relations that stay in the application after the import.
-	 * The update removes the relation of a node the scheme does not list, but
-	 * only when the application has one relation to it: of several relations to
-	 * one node it resolves only one, so their slugs all count as kept.
-	 *
-	 * @param array<int, array{id: int, node_id: int, node_type: int, permissions: int, slug: ?string}> $currentNodes
-	 * @param list<array{id: int, type: int, permissions: int, slug: mixed}> $nodes
-	 * @return array<string, true>
-	 */
-	private static function slugsKeptByImport(array $currentNodes, array $nodes): array {
-		$listedKeys = [];
-		foreach ($nodes as $node) {
-			$listedKeys[ContextNodeInput::nodeKey($node['type'], $node['id'])] = true;
-		}
-		$relationCounts = [];
-		foreach ($currentNodes as $currentNode) {
-			$key = ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id']);
-			$relationCounts[$key] = ($relationCounts[$key] ?? 0) + 1;
-		}
-
-		$keptSlugs = [];
-		foreach ($currentNodes as $currentNode) {
-			$key = ContextNodeInput::nodeKey($currentNode['node_type'], $currentNode['node_id']);
-			if ($currentNode['slug'] !== null && (isset($listedKeys[$key]) || $relationCounts[$key] > 1)) {
-				$keptSlugs[$currentNode['slug']] = true;
-			}
-		}
-		return $keptSlugs;
 	}
 }

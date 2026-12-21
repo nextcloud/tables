@@ -124,7 +124,7 @@ final class ContextServiceSlugTest extends TestCase {
 	 * @dataProvider reservedNodeSlugs
 	 */
 	public function testUpdateRefusesAReservedSlugForAnAddedNodeBeforeWritingAnything(string $slug): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers']));
 		$this->expectNothingWritten();
 
 		$this->expectException(BadRequestError::class);
@@ -273,7 +273,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateKeepsTheApplicationSlug(): void {
-		$this->contextMapper->method('findById')->willReturn($this->context(7, 'crm', 'alice'));
+		$this->givenApplication($this->context(7, 'crm', 'alice'));
 		$this->contextMapper->expects($this->once())->method('update')->willReturnArgument(0);
 
 		$updated = $this->service->update(7, 'alice', 'CRM 2', null, null, null);
@@ -283,7 +283,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateAcceptsTheCurrentApplicationSlug(): void {
-		$this->contextMapper->method('findById')->willReturn($this->context(7, 'crm', 'alice'));
+		$this->givenApplication($this->context(7, 'crm', 'alice'));
 		$this->contextMapper->expects($this->once())->method('update')->willReturnArgument(0);
 
 		$updated = $this->service->update(7, 'alice', 'CRM 2', null, null, null, 'crm');
@@ -292,7 +292,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRefusesAnotherApplicationSlugBeforeWritingAnything(): void {
-		$this->contextMapper->method('findById')->willReturn($this->context(7, 'crm', 'alice'));
+		$this->givenApplication($this->context(7, 'crm', 'alice'));
 		$this->expectNothingWritten();
 		$this->dbc->expects($this->once())->method('rollBack');
 
@@ -302,7 +302,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRefusesToChangeTheSlugOfAKeptNode(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTable(7, 5, 'customers'));
+		$this->givenApplication($this->contextWithTable(7, 5, 'customers'));
 		$this->expectNothingWritten();
 		$this->contextNodeRelMapper->expects($this->never())->method('update');
 
@@ -313,7 +313,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateAcceptsTheCurrentSlugOfAKeptNode(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTable(7, 5, 'customers'));
+		$this->givenApplication($this->contextWithTable(7, 5, 'customers'));
 		$this->contextNodeRelMapper->method('findById')->willReturnCallback(fn (int $id): ContextNodeRelation => $this->relation($id));
 		$this->contextNodeRelMapper->expects($this->once())->method('update')
 			->with($this->callback(static fn (ContextNodeRelation $relation): bool => $relation->getPermissions() === Application::PERMISSION_MANAGE && $relation->getSlug() === null))
@@ -364,7 +364,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRefusesToSwapTheSlugsOfTwoKeptNodes(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers', 6 => 'clients']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers', 6 => 'clients']));
 		$this->expectNothingWritten();
 		$this->contextNodeRelMapper->expects($this->never())->method('update');
 
@@ -376,7 +376,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRefusesAKeptNodeTheSlugOfANodeRemovedInTheSameRequest(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers', 6 => 'clients']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers', 6 => 'clients']));
 		$this->expectNothingWritten();
 		$this->contextNodeRelMapper->expects($this->never())->method('delete');
 
@@ -387,7 +387,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRefusesTwoAddedNodesWithTheSameSlugBeforeWritingAnything(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers']));
 		$this->expectNothingWritten();
 		$this->contextNodeRelMapper->expects($this->never())->method('insert');
 
@@ -399,7 +399,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRefusesAnAddedNodeTakingTheSlugOfAKeptNodeBeforeWritingAnything(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers']));
 		$this->expectNothingWritten();
 		$this->contextNodeRelMapper->expects($this->never())->method('insert');
 
@@ -411,7 +411,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testUpdateRollsBackEarlierChangesWhenALaterWriteFails(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers', 6 => 'clients']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers', 6 => 'clients']));
 		$this->contextNodeRelMapper->method('findById')->willReturnCallback(fn (int $id): ContextNodeRelation => $this->relation($id));
 		$this->contextNodeRelMapper->method('update')->willReturnArgument(0);
 		$this->contextMapper->method('update')->willThrowException($this->createMock(Exception::class));
@@ -427,9 +427,8 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	public function testRemovingANodeFreesItsSlugForAnAddedNode(): void {
-		$this->contextMapper->method('findById')->willReturn($this->contextWithTables(7, [5 => 'customers']));
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers']));
 		$this->contextNodeRelMapper->method('findById')->willReturnCallback(fn (int $id): ContextNodeRelation => $this->relation($id));
-		$this->contextNodeRelMapper->method('findSlugsByContextId')->willReturn([]);
 		$this->contextNodeRelMapper->method('delete')->willReturnArgument(0);
 		$this->permissionsService->method('canManageNodeById')->willReturn(true);
 		$existingContent = new PageContent();
@@ -459,7 +458,7 @@ final class ContextServiceSlugTest extends TestCase {
 		$context = $this->context(7, 'crm', 'alice');
 		$context->setNodes([]);
 		$context->setPages([]);
-		$this->contextMapper->method('findById')->willReturn($context);
+		$this->givenApplication($context);
 
 		$this->assertSame('crm', $this->service->getScheme(7, 'alice')->jsonSerialize()['slug']);
 	}
@@ -510,7 +509,11 @@ final class ContextServiceSlugTest extends TestCase {
 		$this->assertSame([6 => 'table_6', 8 => 'table_8'], $insertedSlugs);
 	}
 
-	public function testSchemeImportCountsTheSlugsOfSeveralRelationsToAnUnlistedNodeAsTaken(): void {
+	/**
+	 * Of several relations to a node the scheme does not list, the update removes
+	 * one; the slugs of the others stay taken.
+	 */
+	public function testSchemeImportLeavesOnlyTheSlugOfTheRemovedRelationOfAnUnlistedNodeToANewNode(): void {
 		$this->prepareSchemeImport([], $this->contextWithRelations(7, [[5, 'customers'], [5, 'orders']]));
 		$insertedSlugs = [];
 		$this->contextNodeRelMapper->method('insert')
@@ -526,7 +529,66 @@ final class ContextServiceSlugTest extends TestCase {
 			['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => 'uuid-8', 'permissions' => Application::PERMISSION_READ, 'slug' => 'orders'],
 		], ['addTables' => [], 'modifyTables' => []], 'alice');
 
-		$this->assertSame([6 => 'table_6', 8 => 'table_8'], $insertedSlugs);
+		$this->assertSame([6 => 'table_6', 8 => 'orders'], $insertedSlugs);
+	}
+
+	/**
+	 * A user migration can leave a relation without a place on the start page,
+	 * so findById() does not list it.
+	 */
+	public function testSchemeImportCountsTheSlugOfARelationTheStartPageDoesNotShowAsTaken(): void {
+		$this->prepareSchemeImport(['invoices' => true]);
+		$insertedSlugs = [];
+		$this->contextNodeRelMapper->method('insert')
+			->willReturnCallback(static function (ContextNodeRelation $relation) use (&$insertedSlugs): ContextNodeRelation {
+				$insertedSlugs[$relation->getNodeId()] = $relation->getSlug();
+				$relation->setId(10 + $relation->getNodeId());
+				return $relation;
+			});
+		$this->contextMapper->method('update')->willReturnArgument(0);
+
+		$this->service->importScheme(7, 'CRM', 'icon', '', [
+			['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => 'uuid-5', 'permissions' => Application::PERMISSION_READ],
+			['node_type' => Application::NODE_TYPE_TABLE, 'node_uuid' => 'uuid-6', 'permissions' => Application::PERMISSION_READ, 'slug' => 'invoices'],
+		], ['addTables' => [], 'modifyTables' => []], 'alice');
+
+		$this->assertSame([6 => 'table_6'], $insertedSlugs);
+	}
+
+	public function testUpdateRefusesAnAddedNodeTheSlugOfARelationTheStartPageDoesNotShowBeforeWritingAnything(): void {
+		$this->givenApplication($this->contextWithTables(7, [5 => 'customers']), ['invoices' => true]);
+		$this->expectNothingWritten();
+
+		$this->expectException(BadRequestError::class);
+		$this->expectExceptionMessage('The slug invoices is already used in this application.');
+		$this->service->update(7, 'alice', null, null, null, [
+			['id' => 5, 'type' => Application::NODE_TYPE_TABLE, 'permissions' => Application::PERMISSION_READ, 'order' => 10],
+			['id' => 6, 'type' => Application::NODE_TYPE_TABLE, 'permissions' => Application::PERMISSION_READ, 'order' => 20, 'slug' => 'invoices'],
+		]);
+	}
+
+	/**
+	 * @dataProvider slugsOfTwoRelationsToOneNode
+	 */
+	public function testUpdateKeepsANodeWithTheSlugOfAnyOfItsRelations(string $slug): void {
+		$this->givenApplication($this->contextWithRelations(7, [[5, 'customers'], [5, 'orders']]));
+		$this->contextNodeRelMapper->expects($this->never())->method('insert');
+		$this->contextNodeRelMapper->expects($this->never())->method('update');
+		$this->contextNodeRelMapper->expects($this->never())->method('delete');
+		$this->contextMapper->expects($this->once())->method('update')->willReturnArgument(0);
+
+		$updated = $this->service->update(7, 'alice', null, null, null, [
+			['id' => 5, 'type' => Application::NODE_TYPE_TABLE, 'permissions' => Application::PERMISSION_READ, 'slug' => $slug],
+		]);
+
+		$this->assertSame(['customers', 'orders'], array_column($updated->getNodes(), 'slug'));
+	}
+
+	public static function slugsOfTwoRelationsToOneNode(): array {
+		return [
+			'the first relation' => ['customers'],
+			'the last relation' => ['orders'],
+		];
 	}
 
 	public function testSchemeImportLeavesTheSlugOfARemovedNodeToANewNode(): void {
@@ -697,7 +759,7 @@ final class ContextServiceSlugTest extends TestCase {
 	}
 
 	private function prepareTransfer(): void {
-		$this->contextMapper->method('findById')->willReturn($this->context(7, 'crm', 'alice'));
+		$this->givenApplication($this->context(7, 'crm', 'alice'));
 		$this->userManager->method('userExists')->willReturn(true);
 	}
 
@@ -842,7 +904,7 @@ final class ContextServiceSlugTest extends TestCase {
 	 * @param array<string, true> $takenNodeSlugs
 	 */
 	private function prepareSchemeImport(array $takenNodeSlugs = [], ?Context $context = null): void {
-		$this->contextMapper->method('findById')->willReturn($context ?? $this->contextWithTables(7, [5 => 'customers']));
+		$this->givenApplication($context ?? $this->contextWithTables(7, [5 => 'customers']), $takenNodeSlugs);
 		$this->tableMapper->method('findByUuid')->willReturnCallback(static function (string $uuid): Table {
 			$table = new Table();
 			$table->setId((int)substr($uuid, 5));
@@ -850,12 +912,32 @@ final class ContextServiceSlugTest extends TestCase {
 		});
 		$this->contextNodeRelMapper->method('findById')->willReturnCallback(fn (int $id): ContextNodeRelation => $this->relation($id));
 		$this->contextNodeRelMapper->method('delete')->willReturnArgument(0);
-		$this->contextNodeRelMapper->method('findSlugsByContextId')->willReturn($takenNodeSlugs);
 		$this->permissionsService->method('canManageNodeById')->willReturn(true);
 		$existingContent = new PageContent();
 		$existingContent->setId(9);
 		$existingContent->setPageId(4);
 		$this->pageContentMapper->method('findByPageAndNodeRelation')->willReturn($existingContent);
+	}
+
+	/**
+	 * The application as findById() loads it, and the slugs of all its relations
+	 * as the relation table holds them, without the relations deleted since.
+	 *
+	 * @param array<string, true> $hiddenNodeSlugs the slugs of relations the start page does not show
+	 */
+	private function givenApplication(Context $context, array $hiddenNodeSlugs = []): void {
+		$this->contextMapper->method('findById')->willReturn($context);
+		$slugsByRelationId = [];
+		foreach ($context->getNodes() ?? [] as $relationId => $node) {
+			$slugsByRelationId[$relationId] = $node['slug'];
+		}
+		$this->contextNodeRelMapper->method('delete')->willReturnCallback(static function (ContextNodeRelation $relation) use (&$slugsByRelationId): ContextNodeRelation {
+			unset($slugsByRelationId[$relation->getId()]);
+			return $relation;
+		});
+		$this->contextNodeRelMapper->method('findSlugsByContextId')->willReturnCallback(static function () use (&$slugsByRelationId, $hiddenNodeSlugs): array {
+			return $hiddenNodeSlugs + array_fill_keys(array_values($slugsByRelationId), true);
+		});
 	}
 
 	/**
