@@ -150,9 +150,6 @@ class ContextService {
 	public function create(string $name, string $iconName, string $description, array $nodes, string $ownerId, int $ownerType, ?string $slug = null): Context {
 		if ($slug !== null) {
 			$this->assertApplicationSlugValid($slug);
-			if (isset($this->contextMapper->findSlugsWithBase($slug)[$slug])) {
-				throw new BadRequestError('The slug ' . $slug . ' is already used by another application.');
-			}
 		}
 
 		$context = new Context();
@@ -764,10 +761,11 @@ class ContextService {
 	 * Inserts the context under the given slug, or under
 	 * application_{id} when it is null. The id only exists after the insert, so the
 	 * row first gets a random slug that no client can choose; the caller runs it in
-	 * a transaction, so the random slug never stays.
+	 * a transaction, so the random slug never stays. No other application can have
+	 * application_{id}, as that form is reserved for the application with that id.
 	 *
 	 * @throws Exception
-	 * @throws BadRequestError when another request took the slug
+	 * @throws BadRequestError when another application has the slug
 	 */
 	protected function insertContext(Context $context, ?string $slug): void {
 		if ($slug !== null) {
@@ -782,8 +780,7 @@ class ContextService {
 
 		$context->setSlug('_' . bin2hex(random_bytes(16)));
 		$this->contextMapper->insert($context);
-		$defaultSlug = Context::DEFAULT_SLUG_PREFIX . $context->getId();
-		$context->setSlug(self::uniqueSlug($defaultSlug, $this->contextMapper->findSlugsWithBase($defaultSlug)));
+		$context->setSlug(Context::DEFAULT_SLUG_PREFIX . $context->getId());
 		$this->contextMapper->update($context);
 	}
 
