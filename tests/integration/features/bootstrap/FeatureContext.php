@@ -2612,6 +2612,23 @@ class FeatureContext implements Context {
 	}
 
 	/**
+	 * @Then known Context :contextAlias has the :nodeType :nodeAlias with the slug :slug
+	 */
+	public function knownContextHasNodeWithSlug(string $contextAlias, string $nodeType, string $nodeAlias, string $slug): void {
+		$context = $this->collectionManager->getByAlias('context', $contextAlias);
+		$numericNodeType = $nodeType === 'table' ? 0 : 1;
+		$nodeId = $numericNodeType === 0 ? $this->tableIds[$nodeAlias] : $this->viewIds[$nodeAlias];
+
+		$slugs = [];
+		foreach ($context['nodes'] as $node) {
+			if ($node['node_type'] === $numericNodeType && $node['node_id'] === $nodeId) {
+				$slugs[] = $node['slug'];
+			}
+		}
+		Assert::assertSame([$slug], $slugs);
+	}
+
+	/**
 	 * @Then known Context :contextAlias contains no nodes
 	 */
 	public function knownContextContainsNoNodes(string $contextAlias): void {

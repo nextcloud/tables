@@ -404,6 +404,8 @@ Feature: APIv2
       | t1    | table | read        |         |
       | t2    | table | read        | sales   |
     Then the reported status is "400"
+    When user "participant1-v2" fetches Context "c1"
+    Then known Context "c1" has the table "t2" with the slug "my_orders"
 
   @api2 @contexts @slugs
   Scenario: The form of an automatic application slug is reserved
@@ -411,7 +413,8 @@ Feature: APIv2
     Then the reported status is "400"
     When user "participant1-v2" creates the Context "c2" with the slug "my_application_12"
     Then the reported status is "200"
-    And known Context "c2" has "slug" set to "my_application_12"
+    When user "participant1-v2" fetches Context "c2"
+    Then known Context "c2" has "slug" set to "my_application_12"
 
   @api2 @contexts @contexts-update
   Scenario: Add a table to an owned context

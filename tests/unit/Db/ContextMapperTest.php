@@ -88,6 +88,21 @@ class ContextMapperTest extends DatabaseTestCase {
 		$this->assertSame([$first->getId(), $second->getId()], array_keys($this->mapper->findById($context->getId(), self::OWNER)->getNodes()));
 	}
 
+	public function testTheApplicationAndItsNodesComeWithTheirSlugs(): void {
+		$slug = 'mapper_slugs_' . bin2hex(random_bytes(4));
+		$context = $this->createContext($slug);
+		$first = $this->addNode($context, 11);
+		$second = $this->addNode($context, 12);
+		$startPage = $this->addPage($context, Page::TYPE_STARTPAGE, 'dashboard', null, null, null);
+		$this->addContent($startPage, $first, 10);
+		$this->addContent($startPage, $second, 20);
+
+		$found = $this->mapper->findById($context->getId(), self::OWNER);
+
+		$this->assertSame($slug, $found->getSlug());
+		$this->assertSame([$first->getId() => 'table_11', $second->getId() => 'table_12'], array_map(static fn (array $node): string => $node['slug'], $found->getNodes()));
+	}
+
 	public function testOnlyTheStartPageIsLoadedWhenTheOtherPagesAreNotAsked(): void {
 		$context = $this->createContext();
 		$startPage = $this->addPage($context, Page::TYPE_STARTPAGE, 'dashboard', null, null, null);
