@@ -23,6 +23,7 @@ use OCP\AppFramework\Http;
 use OCP\AppFramework\Http\Attribute\UserRateLimit;
 use OCP\IL10N;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -59,9 +60,7 @@ class MenuControllerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider endpoints
-	 */
+	#[DataProvider('endpoints')]
 	public function testAnEndpointPassesItsArgumentsOn(string $method, array $arguments, \Closure $call, array $result = []): void {
 		$this->menuService->expects($this->once())->method($method)->with(...$arguments)->willReturn($result);
 
@@ -100,9 +99,7 @@ class MenuControllerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider compressedETags
-	 */
+	#[DataProvider('compressedETags')]
 	public function testAnETagAProxyChangedWhileCompressingNamesTheSameVersion(string $ifMatch): void {
 		$this->ifMatch = $ifMatch;
 		$this->menuService->expects($this->once())->method('saveOrder')->with(7, $this->anything(), 'v1', 'alice')->willReturn(['menu' => [], 'version' => 'v2']);
@@ -117,9 +114,7 @@ class MenuControllerTest extends TestCase {
 		$this->controller->order(7, [['id' => 3, 'parentId' => null]]);
 	}
 
-	/**
-	 * @dataProvider ifMatchHeaders
-	 */
+	#[DataProvider('ifMatchHeaders')]
 	public function testAnOrderSaveWithoutOneETagInIfMatchIsRefused(string $ifMatch): void {
 		$this->ifMatch = $ifMatch;
 		$this->menuService->expects($this->never())->method('saveOrder');
@@ -145,9 +140,7 @@ class MenuControllerTest extends TestCase {
 		return $errors;
 	}
 
-	/**
-	 * @dataProvider errors
-	 */
+	#[DataProvider('errors')]
 	public function testAnErrorIsAnsweredWithItsStatus(string $method, \Closure $call, \Exception $error, int $status): void {
 		$this->menuService->method($method)->willThrowException($error);
 
@@ -168,9 +161,7 @@ class MenuControllerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider malformedBodies
-	 */
+	#[DataProvider('malformedBodies')]
 	public function testAMalformedBodyIsRefusedBeforeTheServiceRuns(\Closure $call): void {
 		$this->menuService->expects($this->never())->method($this->anything());
 
@@ -187,9 +178,7 @@ class MenuControllerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider permissions
-	 */
+	#[DataProvider('permissions')]
 	public function testAnEndpointRequiresItsPermissionOnTheApplication(string $method, int $permission): void {
 		$attributes = (new \ReflectionMethod(MenuController::class, $method))->getAttributes(RequirePermission::class);
 
@@ -198,9 +187,7 @@ class MenuControllerTest extends TestCase {
 		$this->assertSame([$permission, 'context', 'contextId'], [$attribute->getPermission(), $attribute->getTypeParam(), $attribute->getIdParam()]);
 	}
 
-	/**
-	 * @dataProvider permissions
-	 */
+	#[DataProvider('permissions')]
 	public function testEveryWriteIsRateLimited(string $method, int $permission): void {
 		$attributes = (new \ReflectionMethod(MenuController::class, $method))->getAttributes(UserRateLimit::class);
 

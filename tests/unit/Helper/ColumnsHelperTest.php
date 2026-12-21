@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Helper;
 use OCA\Tables\Helper\CircleHelper;
 use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Helper\UserHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ColumnsHelperTest extends TestCase {
@@ -48,9 +49,7 @@ final class ColumnsHelperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider placeholderProvider
-	 */
+	#[DataProvider('placeholderProvider')]
 	public function testUserDependenceMatchesResolution(string $value, bool $userDependent, bool $clockBased = false): void {
 		$this->assertSame($userDependent, $this->helper->isUserDependentPlaceholder($value));
 

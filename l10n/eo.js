@@ -47,6 +47,7 @@ OC.L10N.register(
     "Link" : "Ligilo",
     "Number" : "Nombro",
     "Move" : "Movi",
+    "Move up" : "Movi supren",
     "Move down" : "Movi malsupren",
     "Read only" : "Nurlega",
     "Rows" : "Vicoj",

@@ -76,6 +76,7 @@ OC.L10N.register(
     "Advanced settings" : "Avanserte innstillingar",
     "Saving..." : "Lagrar …",
     "Add to favorites" : "Legg til i favorittar",
+    "Remove from favorites" : "Fjern frå favorittar",
     "Copy" : "Kopier",
     "Favorites" : "Favorittar",
     "Internal link" : "Intern lenkje",

@@ -19,7 +19,7 @@ export default [
 			'@nextcloud/no-deprecated-library-props': 'off',
 			'@stylistic/arrow-parens': 'off',
 			'@stylistic/comma-dangle': 'off',
-			'@stylistic/exp-list-style': 'off',
+			'@stylistic/list-style': 'off',
 			'@stylistic/function-paren-newline': 'off',
 			'@stylistic/implicit-arrow-linebreak': 'off',
 			'@stylistic/indent': 'off',
