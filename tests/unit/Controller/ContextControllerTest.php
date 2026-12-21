@@ -65,6 +65,27 @@ class ContextControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
 	}
 
+	public function testCreateRefusesAMalformedNodeSlugBeforeTheService(): void {
+		$this->contextService->expects($this->never())->method('create');
+
+		$response = $this->controller->create('CRM', 'equalizer', '', [
+			['id' => 5, 'type' => Application::NODE_TYPE_TABLE, 'slug' => 'Bad-Slug'],
+		]);
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+		$this->assertSame(['message' => 'Slug must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.'], $response->getData());
+	}
+
+	public function testUpdateRefusesAMalformedNodeSlugBeforeTheService(): void {
+		$this->contextService->expects($this->never())->method('update');
+
+		$response = $this->controller->update(7, null, null, null, [
+			['id' => 5, 'type' => Application::NODE_TYPE_TABLE, 'permissions' => Application::PERMISSION_READ, 'slug' => str_repeat('a', 201)],
+		]);
+
+		$this->assertSame(Http::STATUS_BAD_REQUEST, $response->getStatus());
+	}
+
 	public function testUpdatePassesTheSlugOn(): void {
 		$this->contextService->expects($this->once())->method('update')
 			->with(7, 'alice', null, null, null, null, 'crm3')

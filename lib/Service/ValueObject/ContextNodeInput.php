@@ -12,6 +12,7 @@ namespace OCA\Tables\Service\ValueObject;
 use InvalidArgumentException;
 use JsonSerializable;
 use OCA\Tables\AppInfo\Application;
+use OCA\Tables\Validation\TechnicalNameValidator;
 
 /**
  * A table or view as it is requested for an application (context), together
@@ -113,13 +114,18 @@ class ContextNodeInput implements JsonSerializable {
 	}
 
 	/**
-	 * Accepts a string; whether it is a valid, unreserved and free slug is checked where the node is added.
+	 * Accepts a technical name; whether it is unreserved and free is checked where the node is added.
 	 *
 	 * @throws InvalidArgumentException
 	 */
 	private static function toSlug(mixed $value): string {
 		if (!is_string($value)) {
 			throw new InvalidArgumentException('A node slug must be a string.');
+		}
+		if (!TechnicalNameValidator::isValid($value)) {
+			throw new InvalidArgumentException(TechnicalNameValidator::isTooLong($value)
+				? 'Slug must not exceed ' . TechnicalNameValidator::MAX_LENGTH . ' characters.'
+				: 'Slug must start with a lowercase letter and contain only lowercase letters, numbers, and underscores.');
 		}
 		return $value;
 	}
