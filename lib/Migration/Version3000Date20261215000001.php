@@ -21,15 +21,15 @@ use Override;
 
 /**
  * Makes the slugs of applications and their nodes NOT NULL after
- * Version3000Date20261215000000 filled them in, and makes a node's slug unique
- * within its application. Version3000Date20261218000000 makes an application's
- * slug unique on the instance.
+ * Version3000Date20261215000000 filled them in, makes an application's slug
+ * unique on the instance and a node's slug unique within its application.
  *
  * Changes the columns and adds the index only when they are not there yet,
  * so running it again changes nothing.
  */
 #[ModifyColumn(table: 'tables_contexts_context', name: 'slug', type: ColumnType::STRING, description: 'set to NOT NULL')]
 #[ModifyColumn(table: 'tables_contexts_rel_context_node', name: 'slug', type: ColumnType::STRING, description: 'set to NOT NULL')]
+#[AddIndex(table: 'tables_contexts_context', type: IndexType::UNIQUE, description: 'slug (tables_ctx_slug_uq)')]
 #[AddIndex(table: 'tables_contexts_rel_context_node', type: IndexType::UNIQUE, description: 'context_id + slug (tables_ctx_node_slug_uq)')]
 class Version3000Date20261215000001 extends SimpleMigrationStep {
 	#[Override]
@@ -44,6 +44,13 @@ class Version3000Date20261215000001 extends SimpleMigrationStep {
 			$slug = $schema->getTable($tableName)->getColumn('slug');
 			if (!$slug->getNotnull()) {
 				$slug->setNotnull(true);
+			}
+		}
+
+		if ($schema->hasTable('tables_contexts_context')) {
+			$table = $schema->getTable('tables_contexts_context');
+			if (!$table->hasIndex('tables_ctx_slug_uq')) {
+				$table->addUniqueIndex(['slug'], 'tables_ctx_slug_uq');
 			}
 		}
 

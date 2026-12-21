@@ -23,9 +23,8 @@ use Override;
 /**
  * Adds a slug to applications and to the tables and views in them, and
  * fills it in for the existing ones. Once every row has a slug,
- * Version3000Date20261215000001 makes both columns NOT NULL and a node's slug
- * unique within its application, and Version3000Date20261218000000 makes an
- * application's slug unique on the instance.
+ * Version3000Date20261215000001 makes both columns NOT NULL, an application's
+ * slug unique on the instance and a node's slug unique within its application.
  *
  * Adds the column only when it is missing and fills in only the rows without
  * a slug, so running it again changes nothing.
