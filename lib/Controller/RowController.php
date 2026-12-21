@@ -70,7 +70,7 @@ class RowController extends Controller {
 		?int $viewId,
 		string $data,
 	): DataResponse {
-		return $this->handleError(fn () => $this->service->updateSet($id, $viewId, ['columnId' => $columnId, 'value' => $data], $this->userId, null));
+		return $this->handleError(fn () => $this->service->updateSet($id, $viewId, [['columnId' => $columnId, 'value' => $data]], $this->userId, null));
 	}
 
 	#[NoAdminRequired]
