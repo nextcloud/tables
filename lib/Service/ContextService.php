@@ -236,6 +236,7 @@ class ContextService {
 			$context->setDescription(trim($description));
 		}
 
+		$keptSlugs = [];
 		if ($nodes !== null) {
 			$keptSlugs = $this->slugsKeptByUpdate($contextId, $context->getNodes() ?? [], $nodes);
 			if ($slugsFromScheme) {
@@ -315,6 +316,8 @@ class ContextService {
 
 			// a default slug must not take a slug that a later node of this request asks for
 			$requestedSlugs = self::requestedSlugs($nodesBeingAdded);
+			// after the removals the application holds exactly the kept slugs
+			$takenSlugs = $keptSlugs;
 			foreach ($nodesBeingAdded as $key => $node) {
 				$nodeType = (int)($node['type']);
 				$nodeId = (int)($node['id']);
@@ -332,7 +335,9 @@ class ContextService {
 					$userId,
 					$node['slug'] ?? null,
 					$requestedSlugs,
+					$takenSlugs,
 				);
+				$takenSlugs[$addedNode->getSlug()] = true;
 				// The same shape as the nodes and contents the mapper loads
 				$currentNodes[$addedNode->getId()] = [
 					'id' => $addedNode->getId(),
@@ -601,9 +606,9 @@ class ContextService {
 	 * @throws DoesNotExistException
 	 * @throws Exception
 	 */
-	public function addNodeToContextById(int $contextId, int $nodeId, int $nodeType, int $permissions, ?string $userId, ?string $slug = null, array $reservedSlugs = []): ContextNodeRelation {
+	public function addNodeToContextById(int $contextId, int $nodeId, int $nodeType, int $permissions, ?string $userId, ?string $slug = null, array $reservedSlugs = [], ?array $takenSlugs = null): ContextNodeRelation {
 		$context = $this->contextMapper->findById($contextId, $userId, false);
-		return $this->addNodeToContext($context, $nodeId, $nodeType, $permissions, $slug, $reservedSlugs);
+		return $this->addNodeToContext($context, $nodeId, $nodeType, $permissions, $slug, $reservedSlugs, $takenSlugs);
 	}
 
 	/**
@@ -628,8 +633,8 @@ class ContextService {
 	 * @throws DoesNotExistException
 	 * @throws Exception
 	 */
-	public function addNodeToContextAndStartpage(int $contextId, int $nodeId, int $nodeType, int $permissions, int $order, string $userId, ?string $slug = null, array $reservedSlugs = []): array {
-		$relation = $this->addNodeToContextById($contextId, $nodeId, $nodeType, $permissions, $userId, $slug, $reservedSlugs);
+	public function addNodeToContextAndStartpage(int $contextId, int $nodeId, int $nodeType, int $permissions, int $order, string $userId, ?string $slug = null, array $reservedSlugs = [], ?array $takenSlugs = null): array {
+		$relation = $this->addNodeToContextById($contextId, $nodeId, $nodeType, $permissions, $userId, $slug, $reservedSlugs, $takenSlugs);
 		$pageContent = $this->addNodeRelToPage($relation, $order);
 		return [$relation, $pageContent];
 	}
@@ -673,17 +678,16 @@ class ContextService {
 	/**
 	 * @param ?string $slug unique within the application; table_{id} or view_{id} when null
 	 * @param array<string, true> $reservedSlugs slugs a default slug must avoid, because other nodes of the same request ask for them
+	 * @param ?array<string, true> $takenSlugs the slugs the application's relations have; read from the database when null
 	 * @throws Exception
 	 * @throws BadRequestError
 	 */
-	public function addNodeToContext(Context $context, int $nodeId, int $nodeType, int $permissions, ?string $slug = null, array $reservedSlugs = []): ContextNodeRelation {
+	public function addNodeToContext(Context $context, int $nodeId, int $nodeType, int $permissions, ?string $slug = null, array $reservedSlugs = [], ?array $takenSlugs = null): ContextNodeRelation {
+		$takenSlugs ??= $this->contextNodeRelMapper->findSlugsByContextId($context->getId());
 		if ($slug === null) {
-			$slug = self::uniqueSlug(
-				self::defaultNodeSlug($nodeType, $nodeId),
-				$this->contextNodeRelMapper->findSlugsByContextId($context->getId()) + $reservedSlugs,
-			);
+			$slug = self::uniqueSlug(self::defaultNodeSlug($nodeType, $nodeId), $takenSlugs + $reservedSlugs);
 		} else {
-			$this->assertNodeSlugAvailable($context->getId(), $slug);
+			$this->assertNodeSlugAvailable($slug, $takenSlugs);
 		}
 
 		$contextNodeRel = new ContextNodeRelation();
@@ -816,12 +820,12 @@ class ContextService {
 	}
 
 	/**
+	 * @param array<string, true> $takenSlugs
 	 * @throws BadRequestError
-	 * @throws Exception
 	 */
-	private function assertNodeSlugAvailable(int $contextId, string $slug): void {
+	private function assertNodeSlugAvailable(string $slug, array $takenSlugs): void {
 		$this->assertNodeSlugValid($slug);
-		if (isset($this->contextNodeRelMapper->findSlugsByContextId($contextId)[$slug])) {
+		if (isset($takenSlugs[$slug])) {
 			throw new BadRequestError('The slug ' . $slug . ' is already used in this application.');
 		}
 	}
@@ -946,6 +950,7 @@ class ContextService {
 
 		$userId = $context->getOwnerType() === Application::OWNER_TYPE_USER ? $context->getOwnerId() : null;
 		$requestedSlugs = self::requestedSlugs($nodes);
+		$takenSlugs = $this->contextNodeRelMapper->findSlugsByContextId($context->getId());
 		foreach ($nodes as $node) {
 			try {
 				$nodeType = (int)($node['type']);
@@ -954,7 +959,8 @@ class ContextService {
 				if (!$this->permissionsService->canManageNodeById($nodeType, $nodeId, $userId)) {
 					throw new PermissionError(sprintf('Owner cannot manage node %d (type %d)', $nodeId, $nodeType));
 				}
-				$contextNodeRel = $this->addNodeToContext($context, $nodeId, $nodeType, $node['permissions'] ?? Application::PERMISSION_READ, $node['slug'] ?? null, $requestedSlugs);
+				$contextNodeRel = $this->addNodeToContext($context, $nodeId, $nodeType, $node['permissions'] ?? Application::PERMISSION_READ, $node['slug'] ?? null, $requestedSlugs, $takenSlugs);
+				$takenSlugs[$contextNodeRel->getSlug()] = true;
 				$addedNodes[] = $contextNodeRel->jsonSerialize();
 			} catch (Exception $e) {
 				$this->logger->warning('Could not add node {ntype}/{nid} to context {cid}, skipping.', [

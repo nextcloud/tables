@@ -849,6 +849,52 @@ final class ContextServiceSlugTest extends TestCase {
 		$this->assertSame([[8, 'table_8_3'], [9, 'table_8_2']], $inserted);
 	}
 
+	public function testCreateReadsTheTakenNodeSlugsOnceForAllNodes(): void {
+		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
+			$context->setId(7);
+			return $context;
+		});
+		$this->contextMapper->method('update')->willReturnArgument(0);
+		$this->contextNodeRelMapper->expects($this->once())->method('findSlugsByContextId')->willReturn([]);
+		$this->permissionsService->method('canManageNodeById')->willReturn(true);
+		$this->givePagesIds();
+		$inserted = [];
+		$this->contextNodeRelMapper->method('insert')
+			->willReturnCallback(static function (ContextNodeRelation $relation) use (&$inserted): ContextNodeRelation {
+				$inserted[] = $relation->getSlug();
+				return $relation;
+			});
+
+		$this->service->create('CRM', 'icon', '', [
+			['id' => 8, 'type' => Application::NODE_TYPE_TABLE],
+			['id' => 8, 'type' => Application::NODE_TYPE_TABLE],
+			['id' => 9, 'type' => Application::NODE_TYPE_TABLE, 'slug' => 'orders'],
+		], 'alice', Application::OWNER_TYPE_USER);
+
+		$this->assertSame(['table_8', 'table_8_2', 'orders'], $inserted);
+	}
+
+	public function testUpdateReadsTheTakenNodeSlugsOnceForAllAddedNodes(): void {
+		$this->prepareSchemeImport(['table_8' => true]);
+		$this->contextNodeRelMapper->expects($this->once())->method('findSlugsByContextId');
+		$inserted = [];
+		$this->contextNodeRelMapper->method('insert')
+			->willReturnCallback(static function (ContextNodeRelation $relation) use (&$inserted): ContextNodeRelation {
+				$inserted[] = $relation->getSlug();
+				$relation->setId(10 + count($inserted));
+				return $relation;
+			});
+		$this->contextMapper->method('update')->willReturnArgument(0);
+
+		$this->service->update(7, 'alice', null, null, null, [
+			['id' => 8, 'type' => Application::NODE_TYPE_TABLE, 'permissions' => Application::PERMISSION_READ],
+			['id' => 8, 'type' => Application::NODE_TYPE_VIEW, 'permissions' => Application::PERMISSION_READ],
+			['id' => 9, 'type' => Application::NODE_TYPE_TABLE, 'permissions' => Application::PERMISSION_READ, 'slug' => 'orders'],
+		]);
+
+		$this->assertSame(['table_8_2', 'view_8', 'orders'], $inserted);
+	}
+
 	public function testImportedContextLeavesARequestedSlugToTheNodeThatAsksForIt(): void {
 		$this->givePagesIds();
 		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
