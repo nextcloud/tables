@@ -23,7 +23,7 @@ class UsergroupBusiness extends SuperBusiness {
 		protected CircleHelper $circleHelper,
 		protected IUserManager $userManager,
 		protected IGroupManager $groupManager,
-		private IUserSession $userSession,
+		private readonly IUserSession $userSession,
 	) {
 		parent::__construct($logger);
 	}
