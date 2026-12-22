@@ -740,7 +740,8 @@ class RowService extends SuperService {
 		}
 
 		$updatedRow = $this->row2Mapper->update($item, $this->userId);
-		$this->attachAliasPayload($updatedRow, $columns);
+		$aliasColumns = isset($view) ? $this->columnMapper->findAllByTable($item->getTableId()) : $columns;
+		$this->attachAliasPayload($updatedRow, $aliasColumns);
 
 		try {
 			$this->eventDispatcher->dispatchTyped(new RowUpdatedEvent($updatedRow, $previousData));
