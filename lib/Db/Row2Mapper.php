@@ -1048,6 +1048,7 @@ class Row2Mapper {
 		}
 
 		$row->setUuid($rowSleeve->getUuid());
+		$this->copyMetaData($rowSleeve, $row, true);
 
 		// write all cells to its db-table
 		foreach ($row->getData() as $cell) {
@@ -1079,6 +1080,7 @@ class Row2Mapper {
 			$sleeve = $this->rowSleeveMapper->find($row->getId());
 			$this->updateMetaData($sleeve);
 			$this->rowSleeveMapper->update($sleeve);
+			$this->copyMetaData($sleeve, $row, false);
 		} catch (DoesNotExistException|MultipleObjectsReturnedException|Exception $e) {
 			$this->logger->error($e->getMessage(), ['exception' => $e]);
 			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
@@ -1144,6 +1146,18 @@ class Row2Mapper {
 		$rowSleeve->setLastEditBy($lastEditBy);
 		$rowSleeve->setLastEditAt($lastEditAt);
 		return $this->rowSleeveMapper->insert($rowSleeve);
+	}
+
+	/**
+	 * Gives the returned row the metadata of its sleeve as it is stored.
+	 */
+	private function copyMetaData(RowSleeve $sleeve, Row2 $row, bool $withCreate): void {
+		if ($withCreate) {
+			$row->setCreatedBy((string)$sleeve->getCreatedBy());
+			$row->setCreatedAt((string)$sleeve->getCreatedAt());
+		}
+		$row->setLastEditBy((string)$sleeve->getLastEditBy());
+		$row->setLastEditAt((string)$sleeve->getLastEditAt());
 	}
 
 	/**

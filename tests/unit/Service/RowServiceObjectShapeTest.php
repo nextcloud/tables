@@ -483,6 +483,19 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSame(!$expected, $this->readObject($rowId)['is_available']);
 	}
 
+	public function testTheCreatedAndUpdatedRowsCarryTheirMetadata(): void {
+		$created = $this->serializer->serialize($this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Una'])));
+
+		$this->assertSame('test_user', $created['@self']['createdBy']);
+		$this->assertNotNull($created['@self']['createdAt']);
+		$this->assertSame($this->readObject($created['@self']['id'])['@self'], $created['@self']);
+
+		$updated = $this->serializer->serialize($this->rowService->updateSet($created['@self']['id'], null, new RowObjectInput(['name' => 'Ursula']), 'other_user', self::$testTableId));
+
+		$this->assertSame('other_user', $updated['@self']['updatedBy']);
+		$this->assertSame($this->readObject($created['@self']['id'])['@self'], $updated['@self']);
+	}
+
 	public function testNullForAUniqueTextColumnClearsItWithoutAUniquenessCheck(): void {
 		$this->columnsByName['surname']->setTextUnique(true);
 		$first = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Una', 'surname' => 'Unique-1']));
