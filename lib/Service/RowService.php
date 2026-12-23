@@ -462,7 +462,7 @@ class RowService extends SuperService {
 
 		$tableId ??= $view->getTableId();
 
-		[$data, $conversionErrors] = $this->toRowDataInput($data, $columns, $view, []);
+		[$data, $conversionErrors] = $this->toRowDataInput($data, $columns, $view, null);
 		$data = $this->cleanupAndValidateData($data, $columns, $tableId, $viewId, null, $conversionErrors);
 		$data = $this->enhanceWithViewDefaults($view, $data);
 
@@ -603,8 +603,11 @@ class RowService extends SuperService {
 			if ($column) {
 				try {
 					$this->validateColumnValueLimits($column, $entry['value']);
-					$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
-					$columnBusiness->validateValue($entry['value'], $column, $this->userId, $tableId, $rowId);
+					// the object shape stores null as an empty cell, which has no value to validate
+					if (!$isStrict || $entry['value'] !== null) {
+						$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
+						$columnBusiness->validateValue($entry['value'], $column, $this->userId, $tableId, $rowId);
+					}
 				} catch (BadRequestError $e) {
 					if (!$isStrict) {
 						throw $e;
@@ -680,11 +683,11 @@ class RowService extends SuperService {
 	/**
 	 * @param RowDataInput|RowObjectInput|list<array{columnId: string|int, value: mixed}> $data
 	 * @param Column[] $columns
-	 * @param list<array{columnId: int, value: mixed}> $previousData the cells of the row that is updated, none when a row is created
+	 * @param list<array{columnId: int, value: mixed}>|null $previousData the cells of the row that is updated, null when a row is created
 	 * @return array{0: RowDataInput, 1: array<string, string>|null} the cells, and for the object shape the errors of its conversion
 	 * @throws InternalError
 	 */
-	private function toRowDataInput(RowDataInput|RowObjectInput|array $data, array $columns, ?View $view, array $previousData): array {
+	private function toRowDataInput(RowDataInput|RowObjectInput|array $data, array $columns, ?View $view, ?array $previousData): array {
 		if ($data instanceof RowObjectInput) {
 			[$data, $errors] = $this->leaveOutUnwrittenValues($data, $columns, $view, $previousData);
 			$converted = $this->rowObjectInputConverter->toCells($data, $columns);
@@ -702,13 +705,17 @@ class RowService extends SuperService {
 	 * no longer exists, is kept, so that it clears a writable cell, unless the column is
 	 * mandatory, which keeps the stored value. A column that is read-only in the view is
 	 * always left out, and reported when its value differs from the one it is read as.
+	 * When a row is created, a value is only left out as the one its cell is read as when
+	 * it is empty, so that a checkbox given as its column default is stored, and keeps
+	 * its value when the default changes.
 	 *
 	 * @param Column[] $columns
-	 * @param list<array{columnId: int, value: mixed}> $previousData the cells of the row that is updated, none when a row is created
+	 * @param list<array{columnId: int, value: mixed}>|null $previousData the cells of the row that is updated, null when a row is created
 	 * @return array{0: RowObjectInput, 1: array<string, string>} the properties that are written, and the errors of those that are not
 	 * @throws InternalError
 	 */
-	private function leaveOutUnwrittenValues(RowObjectInput $input, array $columns, ?View $view, array $previousData): array {
+	private function leaveOutUnwrittenValues(RowObjectInput $input, array $columns, ?View $view, ?array $previousData): array {
+		$isNewRow = $previousData === null;
 		$readOnlyColumns = $view ? $this->extractColumnsByProperty($view, 'isReadonly') : [];
 		$mandatoryInView = $view ? $this->extractColumnsByProperty($view, 'isMandatory') : [];
 		$columnsByName = [];
@@ -716,7 +723,7 @@ class RowService extends SuperService {
 			$columnsByName[RowObjectInputConverter::nameOf($column)] = $column;
 		}
 		$storedValues = [];
-		foreach ($previousData as $cell) {
+		foreach ($previousData ?? [] as $cell) {
 			$storedValues[(int)$cell['columnId']] = $cell['value'];
 		}
 
@@ -734,7 +741,8 @@ class RowService extends SuperService {
 			$isReadOnly = !empty($readOnlyColumns[$column->getId()]);
 			$clearsAStaleCell = self::isEmptyCellValue($value) && !self::isEmptyCellValue($stored)
 				&& !$column->getMandatory() && empty($mandatoryInView[$column->getId()]);
-			if (isset($valuesAsRead[(string)$name]) && ($isReadOnly || !$clearsAStaleCell)) {
+			$isGivenOnANewRow = $isNewRow && !self::isEmptyCellValue($value);
+			if (isset($valuesAsRead[(string)$name]) && ($isReadOnly || (!$clearsAStaleCell && !$isGivenOnANewRow))) {
 				continue;
 			}
 			if ($isReadOnly) {
