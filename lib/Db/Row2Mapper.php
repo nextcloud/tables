@@ -97,6 +97,23 @@ class Row2Mapper {
 	}
 
 	/**
+	 * A row with its metadata and without values, for a row read without columns.
+	 *
+	 * @throws InternalError
+	 * @throws NotFoundError
+	 */
+	public function findWithoutValues(int $id): Row2 {
+		try {
+			return $this->rowFromSleeve($this->rowSleeveMapper->find($id));
+		} catch (DoesNotExistException) {
+			throw new NotFoundError('Row not found.');
+		} catch (MultipleObjectsReturnedException|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+	}
+
+	/**
 	 * @throws InternalError
 	 */
 	public function findNextId(int $offsetId = -1): ?int {

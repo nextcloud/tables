@@ -116,6 +116,29 @@ class RowSleeveMapper extends QBMapper {
 	}
 
 	/**
+	 * @param int[] $ids
+	 * @return array<int, true> the ids of the rows that exist, as keys
+	 * @throws Exception
+	 */
+	public function findExistingIds(array $ids): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('id')
+			->from($this->table)
+			->where($qb->expr()->in('id', $qb->createParameter('chunk')));
+
+		$existing = [];
+		foreach (array_chunk(array_values(array_unique($ids)), self::DB_CHUNK_SIZE) as $chunk) {
+			$qb->setParameter('chunk', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
+			$result = $qb->executeQuery();
+			while (($id = $result->fetchOne()) !== false) {
+				$existing[(int)$id] = true;
+			}
+			$result->closeCursor();
+		}
+		return $existing;
+	}
+
+	/**
 	 * @param int $sleeveId
 	 * @throws Exception
 	 */

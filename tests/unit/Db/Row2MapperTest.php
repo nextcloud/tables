@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Db;
 
 use OCA\Tables\Db\Column;
+use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -250,6 +251,22 @@ class Row2MapperTest extends DatabaseTestCase {
 
 		$this->assertEquals($expectedNameOrder, $actualNameOrder, 'Should sort by existing columns only');
 		$this->assertEquals($expectedAgeOrder, $actualAgeOrder, 'Should sort by Age ASC, then Name ASC');
+	}
+
+	public function testFindWithoutValuesReturnsTheRowWithItsMetadataOnly(): void {
+		$rowId = self::$testRowIds[0];
+
+		$row = $this->mapper->findWithoutValues($rowId);
+
+		$this->assertSame($rowId, $row->getId());
+		$this->assertSame(self::$testTableId, $row->getTableId());
+		$this->assertNotNull($row->getCreatedBy());
+		$this->assertSame([], $row->getData());
+	}
+
+	public function testFindWithoutValuesDoesNotFindAnUnknownRow(): void {
+		$this->expectException(NotFoundError::class);
+		$this->mapper->findWithoutValues(999999999);
 	}
 
 	public function testFindAllWithoutValuesReturnsTheRowsOfATableWithoutColumns(): void {
