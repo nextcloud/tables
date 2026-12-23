@@ -839,9 +839,57 @@ Feature: APIv2
     Then the listed objects have exactly the properties "project,meeting,name"
     When user "participant1-v2" gets row "target" of table "object-shape" using v2 in the object shape
     Then the reported status is 404
-    # only a row id is a row identifier; PUT and DELETE share the path, hence 405
+    # only a row id is a row identifier: a uuid in the path matches no route
     When user "participant1-v2" gets row "first" of table "object-shape" by its uuid using v2
-    Then the reported status is 405
+    Then the reported status is 404
+    When user "participant1-v2" updates row "first" of table "object-shape" by its uuid using v2 with following values
+      | name          | Changed                 |
+    Then the reported status is 404
+    When user "participant1-v2" deletes row "first" of table "object-shape" by its uuid using v2
+    Then the reported status is 404
+    When user "participant1-v2" deletes row "second" of view "object-view" by its uuid using v2
+    Then the reported status is 404
+    And the user "participant1-v2" fetches table "object-shape", it has exactly these rows "first,second"
+    When user "participant1-v2" gets row "first" of table "object-shape" using v2 in the object shape
+    Then the reported status is 200
+    And the listed object of row "first" has following values
+      | name          | "AHA"                   |
+
+  @api2 @rows
+  Scenario: Write a relation via v2 in the object shape by row id or label, never by uuid
+    Given table "Object write targets" with emoji "🎯" exists for user "participant1-v2" as "write-targets" via v2
+    And column "label" exists with following properties
+      | type          | text                    |
+      | subtype       | line                    |
+      | mandatory     | 0                       |
+    And using table "write-targets"
+    And user "participant1-v2" creates row "alpha" with following values:
+      | label         | Alpha                   |
+    And user "participant1-v2" creates row "beta" with following values:
+      | label         | Beta                    |
+    And table "Object write" with emoji "🧩" exists for user "participant1-v2" as "object-write" via v2
+    And column "title" exists with following properties
+      | type          | text                    |
+      | subtype       | line                    |
+      | mandatory     | 0                       |
+    And relation column "target" exists on table "object-write" pointing to table "write-targets" using label column "label"
+    And using table "object-write"
+    And user "participant1-v2" creates row "source" relating "target" to row "alpha" with following values:
+      | title         | Source                  |
+    When user "participant1-v2" sets "target" of row "source" of table "object-write" to the id of row "beta" using v2 in the object shape
+    Then the reported status is 200
+    And the listed object of row "source" has the row id of row "beta" as "target"
+    When user "participant1-v2" updates row "source" of table "object-write" using v2 in the object shape with following values
+      | target        | "Alpha"                 |
+    Then the reported status is 200
+    And the listed object of row "source" has the row id of row "alpha" as "target"
+    When user "participant1-v2" sets "target" of row "source" of table "object-write" to the uuid of row "beta" using v2 in the object shape
+    Then the write is refused with an error for exactly "target"
+    When user "participant1-v2" updates row "source" of table "object-write" using v2 in the object shape with following values
+      | target        | "Gamma"                 |
+    Then the write is refused with an error for exactly "target"
+    When user "participant1-v2" gets row "source" of table "object-write" using v2 in the object shape
+    Then the listed object of row "source" has the row id of row "alpha" as "target"
 
   @api2 @rows
   Scenario: Try to create rows via v2 with permissions
