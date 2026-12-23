@@ -603,8 +603,11 @@ class RowService extends SuperService {
 			if ($column) {
 				try {
 					$this->validateColumnValueLimits($column, $entry['value']);
-					$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
-					$columnBusiness->validateValue($entry['value'], $column, $this->userId, $tableId, $rowId);
+					// the object shape stores null as an empty cell, which has no value to validate
+					if (!$isStrict || $entry['value'] !== null) {
+						$columnBusiness = $this->columnsHelper->getColumnBusinessObject($column);
+						$columnBusiness->validateValue($entry['value'], $column, $this->userId, $tableId, $rowId);
+					}
 				} catch (BadRequestError $e) {
 					if (!$isStrict) {
 						throw $e;

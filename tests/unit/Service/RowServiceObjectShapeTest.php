@@ -483,6 +483,27 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSame(!$expected, $this->readObject($rowId)['is_available']);
 	}
 
+	public function testNullForAUniqueTextColumnClearsItWithoutAUniquenessCheck(): void {
+		$this->columnsByName['surname']->setTextUnique(true);
+		$first = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Una', 'surname' => 'Unique-1']));
+		$second = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Vic', 'surname' => 'Unique-2']));
+		$third = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Wes', 'surname' => null]));
+
+		$this->rowService->updateSet($first->getId(), null, new RowObjectInput(['surname' => null]), 'test_user', self::$testTableId);
+		$this->rowService->updateSet($second->getId(), null, new RowObjectInput(['surname' => null]), 'test_user', self::$testTableId);
+
+		$this->assertNull($this->readObject($first->getId())['surname']);
+		$this->assertNull($this->readObject($second->getId())['surname']);
+		$this->assertNull($this->readObject($third->getId())['surname']);
+	}
+
+	public function testATakenValueOfAUniqueTextColumnIsStillReported(): void {
+		$this->columnsByName['surname']->setTextUnique(true);
+		$this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Una', 'surname' => 'Taken']));
+
+		$this->assertArrayHasKey('surname', $this->errorsOfCreating(['name' => 'Vic', 'surname' => 'Taken']));
+	}
+
 	/**
 	 * @return array<string, array{?string, mixed, ?string}>
 	 */
