@@ -23,14 +23,17 @@ use Psr\Log\LoggerInterface;
 
 /**
  * Turns rows into the object shape of api/2: one property per column the row is read
- * with, keyed by its technical name and null when the row has no value for it, and the
- * metadata in `@self`.
+ * with, keyed by its technical name and null when the row has no value for it (an empty
+ * list for a multiple selection or a usergroup column, and the column default for a
+ * checkbox), and the metadata in `@self`.
  *
  * @psalm-import-type TablesRowObject from ResponseDefinitions
  * @psalm-import-type TablesRowSelf from ResponseDefinitions
  */
 class RowObjectSerializer {
 	private const STORED_DATETIME_FORMATS = ['Y-m-d H:i:s', 'Y-m-d H:i'];
+	/** the subtype a multiple selection is stored with */
+	private const SUBTYPE_SELECTION_MULTI = 'multi';
 
 	/** @var list<string> the stored datetimes of the current call that have an unknown format */
 	private array $unknownDatetimes = [];
@@ -118,6 +121,10 @@ class RowObjectSerializer {
 			// a checkbox without a value reads as its column default, as filters count it
 			return $this->check($value === null || $value === '' ? $column->getSelectionDefault() : $value);
 		}
+		if ($this->isList($column) && ($value === null || $value === '' || $value === [])) {
+			// a column that holds a list reads as an empty list without a value
+			return [];
+		}
 		if ($value === null || $value === '') {
 			return null;
 		}
@@ -128,6 +135,14 @@ class RowObjectSerializer {
 			$column->getType() === Column::TYPE_SELECTION && ($column->getSubtype() ?? '') === '' => $this->selection($value),
 			default => $value,
 		};
+	}
+
+	/**
+	 * A multiple selection or a usergroup column, which holds a list of values.
+	 */
+	private function isList(Column $column): bool {
+		return $column->getType() === Column::TYPE_USERGROUP
+			|| ($column->getType() === Column::TYPE_SELECTION && in_array($column->getSubtype(), [self::SUBTYPE_SELECTION_MULTI, Column::SUBTYPE_SELECTION_MULTI], true));
 	}
 
 	private function isCheckbox(Column $column): bool {
