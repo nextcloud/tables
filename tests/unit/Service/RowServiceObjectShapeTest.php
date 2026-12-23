@@ -484,6 +484,48 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	}
 
 	/**
+	 * @return array<string, array{string, ?array, bool, array}>
+	 */
+	public static function emptyLists(): array {
+		$cases = [];
+		foreach (['skills' => [1], 'owner' => [['id' => 'admin', 'type' => 0]]] as $name => $filled) {
+			foreach (['an empty list' => [], 'null' => null] as $emptyName => $empty) {
+				foreach (['object' => true, 'cells' => false] as $shape => $isObject) {
+					$cases["$name, $emptyName, $shape"] = [$name, $empty, $isObject, $filled];
+				}
+			}
+		}
+		return $cases;
+	}
+
+	/**
+	 * @dataProvider emptyLists
+	 */
+	public function testAListColumnWrittenEmptyIsReadAsAnEmptyList(string $name, ?array $empty, bool $isObject, array $filled): void {
+		$input = fn (mixed $value): RowObjectInput|RowDataInput => $isObject
+			? new RowObjectInput(['name' => 'Una', $name => $value])
+			: (new RowDataInput())->add($this->columnsByName['name']->getId(), 'Una')->add($this->columnsByName[$name]->getId(), $value);
+
+		$created = $this->rowService->create(self::$testTableId, null, $input($empty));
+		$this->assertSame([], $this->readObject($created->getId())[$name]);
+
+		$filledRow = $this->rowService->create(self::$testTableId, null, $input($filled));
+		$this->assertNotSame([], $this->readObject($filledRow->getId())[$name]);
+		$update = $isObject ? new RowObjectInput([$name => $empty]) : [['columnId' => $this->columnsByName[$name]->getId(), 'value' => $empty]];
+		$this->rowService->updateSet($filledRow->getId(), null, $update, 'test_user', self::$testTableId);
+		$this->assertSame([], $this->readObject($filledRow->getId())[$name]);
+	}
+
+	public function testAListColumnWithoutACellIsReadAsAnEmptyList(): void {
+		$rowId = $this->storeRow(['name' => 'Una']);
+
+		$read = $this->readObject($rowId);
+
+		$this->assertSame([], $read['skills']);
+		$this->assertSame([], $read['owner']);
+	}
+
+	/**
 	 * @param array<string, mixed> $expected
 	 * @param array<string, mixed> $actual
 	 */
