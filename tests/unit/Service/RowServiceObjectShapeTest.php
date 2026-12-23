@@ -484,6 +484,41 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	}
 
 	/**
+	 * @return array<string, array{?string, mixed, ?string}>
+	 */
+	public static function checkboxesOnCreate(): array {
+		return [
+			'checked, checked by default' => ['true', true, 'true'],
+			'unchecked, unchecked by default' => ['false', false, 'false'],
+			'unchecked, without a default' => [null, false, 'false'],
+			'checked, unchecked by default' => ['false', true, 'true'],
+			'null, checked by default, an empty cell' => ['true', null, ''],
+		];
+	}
+
+	/**
+	 * @dataProvider checkboxesOnCreate
+	 */
+	public function testACheckboxGivenOnCreateIsStoredAlsoWhenItIsTheDefault(?string $default, ?bool $given, ?string $stored): void {
+		$this->columnsByName['is_available']->setSelectionDefault($default);
+
+		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Una', 'is_available' => $given]));
+
+		$this->assertSame($stored, $this->storedCell($created->getId(), 'is_available')['value'] ?? null);
+		$this->columnsByName['is_available']->setSelectionDefault($default === 'true' ? 'false' : 'true');
+		$this->assertSame($given ?? $default !== 'true', $this->readObject($created->getId())['is_available']);
+	}
+
+	public function testACheckboxGivenAsItsDefaultOnCreateIsLeftOutWhenItIsReadOnlyInTheView(): void {
+		$this->columnsByName['is_available']->setSelectionDefault('true');
+		$this->useView(['is_available']);
+
+		$created = $this->rowService->create(null, self::VIEW_ID, new RowObjectInput(['name' => 'Una', 'is_available' => true]));
+
+		$this->assertNull($this->storedCell($created->getId(), 'is_available'));
+	}
+
+	/**
 	 * @return array<string, array{string, ?array, bool, array}>
 	 */
 	public static function emptyLists(): array {
