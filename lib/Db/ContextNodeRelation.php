@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace OCA\Tables\Db;
 
+use OCA\Tables\Validation\TechnicalNameValidator;
 use OCP\AppFramework\Db\Entity;
 
 /**
@@ -19,13 +20,19 @@ use OCP\AppFramework\Db\Entity;
  * @method setNodeType(int $value): void
  * @method getPermissions(): int
  * @method setPermissions(int $value): void
+ * @method getSlug(): string
+ * @method setSlug(string $value): void
  */
 
 class ContextNodeRelation extends Entity implements \JsonSerializable {
+	public const DEFAULT_TABLE_SLUG_PREFIX = 'table_';
+	public const DEFAULT_VIEW_SLUG_PREFIX = 'view_';
+
 	protected ?int $contextId = null;
 	protected ?int $nodeId = null;
 	protected ?int $nodeType = null;
 	protected ?int $permissions = null;
+	protected ?string $slug = null;
 
 	public function __construct() {
 		$this->addType('id', 'integer');
@@ -35,13 +42,22 @@ class ContextNodeRelation extends Entity implements \JsonSerializable {
 		$this->addType('permissions', 'integer');
 	}
 
+	/**
+	 * Whether a slug has the reserved form of the automatic `table_<id>` or `view_<id>`.
+	 */
+	public static function isDefaultSlug(string $slug): bool {
+		return TechnicalNameValidator::isDefaultName($slug, self::DEFAULT_TABLE_SLUG_PREFIX)
+			|| TechnicalNameValidator::isDefaultName($slug, self::DEFAULT_VIEW_SLUG_PREFIX);
+	}
+
 	public function jsonSerialize(): array {
 		return [
 			'id' => $this->getId(),
 			'contextId' => $this->getContextId(),
 			'nodeId' => $this->getNodeId(),
 			'nodeType' => $this->getNodeType(),
-			'permissions' => $this->getPermissions()
+			'permissions' => $this->getPermissions(),
+			'slug' => $this->getSlug(),
 		];
 	}
 }
