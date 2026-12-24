@@ -24,7 +24,7 @@ async function createRow(page: Page, title: string, description: string) {
 }
 
 async function editCellInline(page: Page, row: ReturnType<Page['locator']>, currentValue: string, newValue: string) {
-	await row.getByText(currentValue, { exact: true }).click()
+	await row.getByText(currentValue, { exact: true }).dblclick()
 	const cellInput = page.locator('.cell-input input').first()
 	await cellInput.waitFor({ state: 'visible' })
 	const updateResponse = page.waitForResponse(r => r.url().includes('/rows/') && r.request().method() === 'PUT')
