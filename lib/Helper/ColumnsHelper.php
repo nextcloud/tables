@@ -7,6 +7,7 @@
 
 namespace OCA\Tables\Helper;
 
+use OCA\Tables\Constants\FilterOperator;
 use OCA\Tables\Constants\UsergroupType;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Service\ColumnTypes\IColumnTypeBusiness;
@@ -55,6 +56,30 @@ class ColumnsHelper {
 		return !in_array($name, self::USER_INDEPENDENT_PLACEHOLDERS, true);
 	}
 
+	public static function areFilterValuesValid(array $groups): bool {
+		foreach ($groups as $group) {
+			foreach ($group as $filter) {
+				$value = $filter['value'];
+				$columnId = $filter['columnId'];
+				if (is_array($value) && ($columnId < 0 || $filter['operator'] !== FilterOperator::CONTAINS_ITEM->value)) {
+					return false;
+				}
+
+				if (!in_array($columnId, [Column::TYPE_META_CREATED_AT, Column::TYPE_META_UPDATED_AT], true)) {
+					continue;
+				}
+				$date = (string)$value;
+				if (str_starts_with($date, '@datetime-')) {
+					$date = self::resolveDatePlaceholder($date);
+				}
+				if (date_create_immutable($date) === false) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
 	public function resolveSearchValue(string $placeholder, string $userId, ?Column $column = null): string|array {
 		if (str_starts_with($placeholder, '@selection-id-')) {
 			return substr($placeholder, 14);
@@ -63,11 +88,7 @@ class ColumnsHelper {
 			return substr($placeholder, 13);
 		}
 
-		$placeholderParts = explode(':', $placeholder, 2);
-		$placeholderName = ltrim($placeholderParts[0], '@');
-		$additionalValue = $placeholderParts[1] ?? null;
-
-		switch ($placeholderName) {
+		switch (ltrim(explode(':', $placeholder, 2)[0], '@')) {
 			case 'me':
 				if ($column?->getType() !== Column::TYPE_USERGROUP) {
 					return $userId;
@@ -92,6 +113,15 @@ class ColumnsHelper {
 			case 'stars-3': return '3';
 			case 'stars-4': return '4';
 			case 'stars-5': return '5';
+			default: return self::resolveDatePlaceholder($placeholder);
+		}
+	}
+
+	private static function resolveDatePlaceholder(string $placeholder): string {
+		$placeholderParts = explode(':', $placeholder, 2);
+		$additionalValue = $placeholderParts[1] ?? null;
+
+		switch (ltrim($placeholderParts[0], '@')) {
 			case 'datetime-date-today': return date('Y-m-d') ?: '';
 			case 'datetime-date-start-of-year': return date('Y-01-01') ?: '';
 			case 'datetime-date-start-of-month': return date('Y-m-01') ?: '';
