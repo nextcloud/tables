@@ -127,7 +127,7 @@ export default {
 				}
 
 				// if no value is set, just return ''
-				if (this.filterEntry?.value === null || this.filterEntry?.value === '') {
+				if (typeof this.filterEntry?.value !== 'string' || this.filterEntry.value === '') {
 					return ''
 				}
 
@@ -172,7 +172,11 @@ export default {
 				return this.operators.find(item => this.filterEntry.operator === item.id)
 			},
 			set(operator) {
+				const wasMultiple = this.isContainsItemOperator
 				this.mutableFilterEntry.operator = operator?.id
+				if (wasMultiple !== this.isContainsItemOperator) {
+					this.searchValue = null
+				}
 			},
 		},
 		operators() {
