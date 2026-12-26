@@ -17,37 +17,86 @@ use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
+use OCP\IUserSession;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 class UsergroupBusinessTest extends TestCase {
+	private const USER_ID = '01a21953-b8b8-7208-875c-3a39129dc106';
 	private UsergroupBusiness $usergroupBusiness;
 
 	protected function setUp(): void {
 		$userManager = $this->createMock(IUserManager::class);
 		$userManager->method('get')->willReturnCallback(
-			fn (string $id): ?IUser => $id === 'alice' ? $this->createMock(IUser::class) : null,
+			fn (string $id): ?IUser => in_array($id, ['alice', 'shared', self::USER_ID], true) ? $this->createMock(IUser::class) : null,
 		);
 		$groupManager = $this->createMock(IGroupManager::class);
 		$groupManager->method('get')->willReturnCallback(
-			fn (string $id): ?IGroup => $id === 'staff' ? $this->createMock(IGroup::class) : null,
+			fn (string $id): ?IGroup => in_array($id, ['staff', 'shared'], true) ? $this->createMock(IGroup::class) : null,
 		);
 		$circleHelper = $this->createMock(CircleHelper::class);
 		$circleHelper->method('circleExists')->willReturnCallback(
-			fn (string $id): bool => $id === 'team1',
+			fn (string $id, string $userId): bool => $id === 'team1' && $userId === 'alice',
 		);
+
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
 
 		$this->usergroupBusiness = new UsergroupBusiness(
 			$this->createMock(LoggerInterface::class),
 			$circleHelper,
 			$userManager,
 			$groupManager,
+			$session,
 		);
 	}
 
 	private function validate(array $value): void {
 		$this->usergroupBusiness->validateValue($value, new Column(), 'alice', 1, null);
+	}
+
+	public function testParseExportedEntries(): void {
+		$column = new Column();
+		$column->setUsergroupSelectUsers(true);
+		$column->setUsergroupSelectGroups(true);
+		$column->setUsergroupSelectTeams(true);
+		$user = ['id' => 'alice', 'type' => UsergroupType::USER];
+		$group = ['id' => 'staff', 'type' => UsergroupType::GROUP];
+		$team = ['id' => 'team1', 'type' => UsergroupType::CIRCLE];
+
+		foreach ([
+			'alice' => [$user],
+			self::USER_ID => [['id' => self::USER_ID, 'type' => UsergroupType::USER]],
+			'staff' => [$group],
+			'team1' => [$team],
+			'alice, staff, team1' => [$user, $group, $team],
+			'[{"id":"alice","type":0}]' => [$user],
+		] as $value => $expected) {
+			$this->assertTrue($this->usergroupBusiness->canBeParsedDisplayValue($value, $column));
+			$this->assertSame(json_encode($expected), $this->usergroupBusiness->parseDisplayValue($value, $column));
+		}
+	}
+
+	public function testMatchingUserTakesPrecedenceOverGroupUnlessDisabled(): void {
+		$column = new Column();
+		$column->setUsergroupSelectUsers(true);
+		$column->setUsergroupSelectGroups(true);
+		$this->assertSame('[{"id":"shared","type":0}]', $this->usergroupBusiness->parseDisplayValue('shared', $column));
+
+		$column->setUsergroupSelectUsers(false);
+		$this->assertSame('[{"id":"shared","type":1}]', $this->usergroupBusiness->parseDisplayValue('shared', $column));
+	}
+
+	public function testRejectsInvalidDisplayValues(): void {
+		$column = new Column();
+		$column->setUsergroupSelectUsers(true);
+		foreach (['unknown', 'alice, unknown', 'staff', 'team1', 'null', '[1]', '[{"id":"alice"}]'] as $value) {
+			$this->assertFalse($this->usergroupBusiness->canBeParsedDisplayValue($value, $column));
+			$this->assertFalse($this->usergroupBusiness->parseDisplayValue($value, $column));
+		}
 	}
 
 	public function testAcceptsExistingUsersGroupsAndTeams(): void {
