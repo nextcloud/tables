@@ -82,14 +82,8 @@
 							:use-markdown="true" />
 						<span v-else class="layout-card__title-text">{{ card.title }}</span>
 					</div>
-					<!-- The control overlays the image instead of wrapping the title: a button around
-						the title could not hold a rich text link, and its own click would reach the
-						card handler and open the row twice. It takes its name from the title element
-						rather than carrying a second copy of the string, so the two cannot drift
-						apart; like any stretched card action, the title is still read as text before
-						the control that shares its name. -->
 					<button type="button"
-						class="layout-card__open"
+						class="button-vue layout-card__open"
 						:aria-labelledby="card.titleId"
 						:data-cy="`${currentLayout}LayoutCardTitle`" />
 				</div>
@@ -590,6 +584,7 @@ export default {
 .layout-card__open:focus-visible {
 	outline: 2px solid var(--color-main-text);
 	outline-offset: -2px;
+	box-shadow: inset 0 0 0 4px var(--color-main-background);
 }
 
 .layout-card {
@@ -669,6 +664,10 @@ export default {
 	border: none;
 	padding: 0;
 	cursor: pointer;
+}
+
+.layout-card__image-wrapper:hover .layout-card__image ~ .layout-card__open {
+	background-color: rgba(0, 0, 0, 0.1);
 }
 
 .layout-card__title-text {
