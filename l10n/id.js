@@ -802,6 +802,7 @@ OC.L10N.register(
     "Key" : "Kunci",
     "Map" : "Peta",
     "Microphone" : "Mikrofon",
+    "Radio" : "Tombol radio",
     "Speaker" : "Speaker",
     "Train" : "Kereta",
     "Watermark" : "Tanda air",
