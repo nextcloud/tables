@@ -105,6 +105,7 @@ OC.L10N.register(
     "Meditation" : "Myfyrdod",
     "Pizza" : "Pitsa",
     "Radio" : "Radio",
+    "Shapes" : "Siapiau",
     "Skateboard" : "Sgrialu",
     "This month" : "Mis yma",
     "This week" : "Wythnos yma",

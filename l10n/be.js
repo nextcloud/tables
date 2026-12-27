@@ -330,6 +330,7 @@ OC.L10N.register(
     "Puzzle" : "Галаваломка",
     "Radio" : "Радыёкнопка",
     "Scooter" : "Скутэр",
+    "Shapes" : "Фігуры",
     "Snowmobile" : "Снегаход",
     "Speaker" : "Дынамік",
     "Mountains" : "Горы",

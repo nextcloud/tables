@@ -25,6 +25,7 @@ OC.L10N.register(
     "Name" : "Ime",
     "Description" : "Opis",
     "Comment" : "Komentar",
+    "Birthday" : "Rođendan",
     "Done" : "Gotovo",
     "Add a new column" : "Dodaj novu kolonu",
     "Read" : "Čitaj",
@@ -106,6 +107,7 @@ OC.L10N.register(
     "Select" : "Obeleži",
     "Grid" : "Mreža",
     "Radio" : "Radio-dugme",
+    "Shapes" : "Oblici",
     "This week" : "Ove sedmice",
     "seconds ago" : "pre nekoliko sekundi",
     "Share not found" : "Deljenje nije nađeno"

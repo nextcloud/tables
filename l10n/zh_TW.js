@@ -826,6 +826,7 @@ OC.L10N.register(
     "Pizza" : "披薩",
     "Radio" : "單選框",
     "Scanner" : "掃描器",
+    "Shapes" : "形狀",
     "Skateboard" : "滑板",
     "Speaker" : "揚聲器",
     "Star" : "星標",

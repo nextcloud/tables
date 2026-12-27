@@ -100,6 +100,7 @@ OC.L10N.register(
     "Folder" : "Folder",
     "Grid" : "Grid",
     "Radio" : "Radio",
+    "Shapes" : "Bentuk",
     "This year" : "Tahun ini",
     "seconds ago" : "beberapa saat lalu",
     "Back to %s" : "Kembali ke %s"

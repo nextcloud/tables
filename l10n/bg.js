@@ -365,6 +365,7 @@ OC.L10N.register(
     "Radio" : "Радио бутон",
     "Scanner" : "Скенер",
     "Scooter" : "Скутер",
+    "Shapes" : "Форми",
     "Skateboard" : "Скейтборд",
     "Snowmobile" : "Моторна шейна",
     "Star" : " Звезда",

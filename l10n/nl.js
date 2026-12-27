@@ -110,6 +110,7 @@ OC.L10N.register(
     "A PHP extension stopped the file upload" : "Een PHP-extensie blokkeerde de upload",
     "No file uploaded or file size exceeds maximum of %s" : "Geen bestand geüpload of de grootte is meer dan het maximum van %s",
     "Team not found" : "Team niet gevonden",
+    "Invalid filter value for the selected column or operator." : "Ongeldige filterwaarde voor de geselecteerde kolom of operator.",
     "A new table row has been created in view %2$s by %1$s." : "Er is een nieuwe tabelrij gemaakt in weergave %2$s door %1$s.",
     "A new table row has been created in table %2$s by %1$s." : "Er is een nieuwe tabelrij gemaakt in tabel %2$s door %1$s.",
     "{user} has created a new {row} in view {view}" : "{user} heeft een nieuwe rij {row} gemaakt in weergave {view}",

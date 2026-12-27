@@ -101,6 +101,7 @@ OC.L10N.register(
     "Grid" : "Gitter",
     "Key" : "Schlëssel",
     "Radio" : "Radio",
+    "Shapes" : "Formen",
     "seconds ago" : "Sekonnen hier"
 },
 "nplurals=2; plural=(n != 1);");

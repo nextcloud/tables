@@ -137,6 +137,7 @@ OC.L10N.register(
     "Folder" : "Dosje",
     "Grid" : "Rrjetë",
     "Radio" : "Radio",
+    "Shapes" : "Forma",
     "This month" : "Këtë muaj",
     "This week" : "Këtë javë",
     "ID" : "ID",

@@ -197,6 +197,7 @@ OC.L10N.register(
     "Pizza" : "Flatbaka",
     "Radio" : "Valhnappur",
     "Scanner" : "Skanni",
+    "Shapes" : "Form",
     "Skateboard" : "Hjólabretti",
     "Star" : "Stjörnumerkja",
     "Train" : "Lest",

@@ -180,6 +180,7 @@ OC.L10N.register(
     "Gymnastics" : "Gimnasia",
     "Map" : "Mapa",
     "Radio" : "Botón de opción",
+    "Shapes" : "Formas",
     "Watermark" : "Marca de agua",
     "Unchecked" : "Desmarcado",
     "This year" : "Este año",

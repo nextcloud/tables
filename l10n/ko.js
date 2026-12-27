@@ -464,6 +464,7 @@ OC.L10N.register(
     "Radio" : "라디오 버튼",
     "Scanner" : "스캐너",
     "Scooter" : "스쿠터",
+    "Shapes" : "도형",
     "Skateboard" : "스케이트보드",
     "Snowmobile" : "스노우모빌",
     "Mountains" : "산",

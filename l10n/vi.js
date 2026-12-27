@@ -241,6 +241,7 @@ OC.L10N.register(
     "Pizza" : "Pizza",
     "Radio" : "Nút chọn một",
     "Scanner" : "Máy quét",
+    "Shapes" : "Hình khối",
     "Skateboard" : "Ván trượt",
     "Train" : "Tàu hỏa",
     "This year" : "Năm nay",

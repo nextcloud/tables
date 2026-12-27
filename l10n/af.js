@@ -103,6 +103,7 @@ OC.L10N.register(
     "Folder" : "Vouer",
     "Grid" : "Rooster",
     "Radio" : "Radio",
+    "Shapes" : "Vorms",
     "This week" : "Vandeesweek",
     "ID" : "ID",
     "seconds ago" : "sekondes gelede",

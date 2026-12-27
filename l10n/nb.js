@@ -568,6 +568,7 @@ OC.L10N.register(
     "Radio" : "Alternativknapp",
     "Scanner" : "Skanner",
     "Scooter" : "Scooter",
+    "Shapes" : "Former",
     "Skateboard" : "Skatebrett",
     "Snowmobile" : "Snøscooter",
     "Speaker" : "Høytaler",

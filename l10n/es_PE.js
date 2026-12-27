@@ -106,6 +106,7 @@ OC.L10N.register(
     "Calendar" : "Calendario",
     "Grid" : "Cuadrícula",
     "Radio" : "Botón de opción",
+    "Shapes" : "Formas",
     "This month" : "Este mes",
     "This week" : "Esta semana",
     "Now" : "Ahora",

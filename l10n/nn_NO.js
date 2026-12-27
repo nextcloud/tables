@@ -109,6 +109,7 @@ OC.L10N.register(
     "Folder" : "Mappe",
     "Grid" : "Rutenett",
     "Radio" : "Radioknapp",
+    "Shapes" : "Former",
     "ID" : "ID",
     "seconds ago" : "sekund sidan",
     "Share not found" : "Fann ikkje delinga"

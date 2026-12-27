@@ -218,6 +218,7 @@ OC.L10N.register(
     "Pizza" : "פיצה",
     "Radio" : "לחצני בחירה",
     "Scanner" : "סורק",
+    "Shapes" : "צורות",
     "Skateboard" : "רכיבה על סקייטבורד",
     "Train" : "רכבת",
     "Watermark" : "חתימת מים",
