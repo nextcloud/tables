@@ -146,7 +146,9 @@ test.describe('Manage a context', () => {
 		await expect(page.locator('[data-cy="transferContextModal"]')).toBeVisible()
 
 		await selectFromVueDropdown(page, '[data-cy="transferContextModal"] input', nonLocalUser.userId)
+		const transferResponse = page.waitForResponse(r => r.url().includes('/transfer') && r.request().method() === 'PUT')
 		await page.locator('[data-cy="transferContextButton"]').click()
+		expect((await transferResponse).ok()).toBeTruthy()
 
 		// verify that context was properly transferred
 		await page.context().clearCookies()
