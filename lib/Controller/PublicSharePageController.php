@@ -26,6 +26,7 @@ use OCP\AppFramework\Http\Attribute\OpenAPI;
 use OCP\AppFramework\Http\Attribute\PublicPage;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\Collaboration\Reference\RenderReferenceEvent;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\ISession;
@@ -89,6 +90,8 @@ class PublicSharePageController extends AuthPublicShareController {
 			'delete' => $this->share->getPermissionDelete(),
 		]);
 
+		// Link previews must also work without the Text app
+		$this->eventDispatcher->dispatchTyped(new RenderReferenceEvent());
 		if (class_exists(LoadEditor::class)) {
 			$this->eventDispatcher->dispatchTyped(new LoadEditor());
 		}

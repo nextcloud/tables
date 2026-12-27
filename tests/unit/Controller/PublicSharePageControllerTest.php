@@ -17,6 +17,8 @@ use OCA\Tables\Service\NodeService;
 use OCA\Tables\Service\ShareService;
 use OCA\Tables\Service\Support\AuditLogServiceInterface;
 use OCP\AppFramework\Services\IInitialState;
+use OCP\Collaboration\Reference\RenderReferenceEvent;
+use OCP\EventDispatcher\Event;
 use OCP\EventDispatcher\IEventDispatcher;
 use OCP\IRequest;
 use OCP\ISession;
@@ -85,5 +87,38 @@ final class PublicSharePageControllerTest extends TestCase {
 
 		$authFailed = new \ReflectionMethod($controller, 'authFailed');
 		$authFailed->invoke($controller);
+	}
+
+	public function testShowShareLoadsLinkPreviews(): void {
+		$share = new Share();
+		$share->setNodeType('table');
+		$share->setNodeId(5);
+
+		$request = $this->createMock(IRequest::class);
+		$request->method('getParam')->with('token')->willReturn('abcdefghijklmnop');
+		$shareService = $this->createMock(ShareService::class);
+		$shareService->method('findByToken')->willReturn($share);
+		$shareService->method('isPublicShareAccessible')->willReturn(true);
+		$events = [];
+		$eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$eventDispatcher->method('dispatchTyped')
+			->willReturnCallback(function (Event $event) use (&$events): void {
+				$events[] = $event::class;
+			});
+
+		$controller = new PublicSharePageController(
+			'tables',
+			$request,
+			$this->createMock(ISession::class),
+			$this->createMock(IURLGenerator::class),
+			$shareService,
+			$this->createMock(NodeService::class),
+			$this->createMock(IInitialState::class),
+			$eventDispatcher,
+			$this->createMock(AuditLogServiceInterface::class),
+		);
+		$controller->showShare();
+
+		$this->assertContains(RenderReferenceEvent::class, $events);
 	}
 }
