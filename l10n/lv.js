@@ -167,6 +167,7 @@ OC.L10N.register(
     "Pizza" : "Pica",
     "Radio" : "Radiopoga",
     "Scanner" : "Skaners",
+    "Shapes" : "Formas",
     "Skateboard" : "Skrituļdēlis",
     "Watermark" : "Ūdenszīme",
     "Unchecked" : "Neatzīmēts",

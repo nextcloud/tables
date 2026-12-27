@@ -20,6 +20,7 @@ OC.L10N.register(
     "Comments" : "टिप्पणियाँ",
     "Name" : "नाम",
     "Description" : "विवरण",
+    "Birthday" : "जन्मदिन",
     "Done" : "हो गया",
     "Add a new column" : "नया कॉलम जोड़ें",
     "Read" : "पढ़ें",
@@ -89,6 +90,7 @@ OC.L10N.register(
     "Folder" : "फ़ोल्डर",
     "Grid" : "ग्रिड",
     "Radio" : "रेडियो",
+    "Shapes" : "आकृतियाँ",
     "This year" : "इस वर्ष",
     "seconds ago" : "कुछ सेकंड पहले",
     "Back to %s" : "%s पर वापस जाएँ"

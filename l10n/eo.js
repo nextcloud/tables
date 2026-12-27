@@ -135,6 +135,7 @@ OC.L10N.register(
     "Folder" : "Dosierujo",
     "Grid" : "Krado",
     "Radio" : "Radiobutono",
+    "Shapes" : "Formoj",
     "Train" : "Trajno",
     "This year" : "Ĉi jaro",
     "This week" : "Ĉi semajno",

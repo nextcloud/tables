@@ -96,6 +96,7 @@ OC.L10N.register(
     "Folder" : "Dossier",
     "Grid" : "Grillia",
     "Radio" : "Button radio",
+    "Shapes" : "Formas",
     "This month" : "Iste mense",
     "This week" : "Iste septimana",
     "seconds ago" : "secundas passate"

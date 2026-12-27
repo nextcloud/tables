@@ -607,6 +607,7 @@ OC.L10N.register(
     "Puzzle" : "ເກມຕໍ່ຮູບ",
     "Radio" : "ປຸ່ມຕົວເລືອກ",
     "Scooter" : "ສະກູດເຕີ",
+    "Shapes" : "ຮູບຊົງ",
     "Snowmobile" : "ລົດຫິມະ",
     "Speaker" : "Speaker",
     "Mountains" : "ພູ",

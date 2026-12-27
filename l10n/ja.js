@@ -465,6 +465,7 @@ OC.L10N.register(
     "Pizza" : "ピザ",
     "Radio" : "ラジオボタン",
     "Scanner" : "スキャナー",
+    "Shapes" : "図形",
     "Skateboard" : "スケートボード",
     "Star" : "スターを付ける",
     "Train" : "列車",

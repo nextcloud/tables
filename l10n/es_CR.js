@@ -112,6 +112,7 @@ OC.L10N.register(
     "Calendar" : "Calendario",
     "Grid" : "Cuadrícula",
     "Radio" : "Botón de opción",
+    "Shapes" : "Formas",
     "Unchecked" : "Desmarcado",
     "This month" : "Este mes",
     "This week" : "Esta semana",

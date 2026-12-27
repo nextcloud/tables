@@ -197,6 +197,7 @@ OC.L10N.register(
     "Puzzle" : "Загатка",
     "Radio" : "Радио копче",
     "Scooter" : "Скутер",
+    "Shapes" : "Облици",
     "Skateboard" : "Скејтбординг",
     "Snowmobile" : "Моторна санка",
     "Speaker" : "Звучник",

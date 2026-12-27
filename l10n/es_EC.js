@@ -388,6 +388,7 @@ OC.L10N.register(
     "Radio" : "Botón de opción",
     "Scanner" : "Escáner",
     "Scooter" : "Patinete",
+    "Shapes" : "Formas",
     "Skateboard" : "Monopatín",
     "Snowmobile" : "Motonieve",
     "Speaker" : "Altavoz",

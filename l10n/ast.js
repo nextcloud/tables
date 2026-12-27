@@ -306,6 +306,7 @@ OC.L10N.register(
     "Puzzle" : "Puzzle",
     "Radio" : "Botón d'opción",
     "Scanner" : "Escáner",
+    "Shapes" : "Formes",
     "Speaker" : "Altavoz",
     "Mountains" : "Montes",
     "Train" : "Tren",

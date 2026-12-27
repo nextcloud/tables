@@ -106,6 +106,7 @@ OC.L10N.register(
     "Folder" : "Carpeta",
     "Grid" : "Cuadrícula",
     "Radio" : "Botón de opción",
+    "Shapes" : "Formas",
     "Unchecked" : "Desmarcado",
     "This month" : "Este mes",
     "This week" : "Esta semana",
