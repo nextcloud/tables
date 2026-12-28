@@ -19,6 +19,7 @@ use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\RowValidationError;
+use OCA\Tables\Event\RowUpdatedEvent;
 use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Helper\InstanceTimezone;
 use OCA\Tables\Model\RowDataInput;
@@ -62,6 +63,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	private RowService $rowService;
 	private RowObjectSerializer $serializer;
 	private ViewMapper&MockObject $viewMapper;
+	private IEventDispatcher&MockObject $eventDispatcher;
 	/** @var array<string, Column> */
 	private array $columnsByName = [];
 
@@ -126,6 +128,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		);
 
 		$this->viewMapper = $this->createMock(ViewMapper::class);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
 		$this->serializer = new RowObjectSerializer($this->rowSleeveMapper, $instanceTimezone, $this->logger);
 		$this->rowService = new RowService(
 			$this->logger,
@@ -135,7 +138,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 			$this->viewMapper,
 			$tableMapper,
 			$this->mapper,
-			$this->createMock(IEventDispatcher::class),
+			$this->eventDispatcher,
 			$columnsHelper,
 			$this->createMock(ActivityManager::class),
 			$this->createMock(NotificationHelper::class),
@@ -845,6 +848,23 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		} catch (RowValidationError $e) {
 			$this->assertSame(['@self'], array_keys($e->errors));
 		}
+	}
+
+	public function testAnUnchangedWriteBackSendsNoUpdateEvent(): void {
+		$rowId = $this->storeRow(['name' => 'Emil', 'age' => 30]);
+		$read = $this->readObject($rowId);
+
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+	}
+
+	public function testAChangedWriteBackSendsAnUpdateEvent(): void {
+		$rowId = $this->storeRow(['name' => 'Emil', 'age' => 30]);
+		$read = $this->readObject($rowId);
+		$read['age'] = 31;
+
+		$this->eventDispatcher->expects($this->once())->method('dispatchTyped')->with($this->isInstanceOf(RowUpdatedEvent::class));
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
 	}
 
 	public function testANumberWithMoreDecimalsThanItsColumnIsReported(): void {

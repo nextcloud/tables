@@ -1090,6 +1090,7 @@ class RowService extends SuperService {
 		}
 
 		$previousData = $item->getData();
+		$isObjectShape = $data instanceof RowObjectInput;
 		if ($data instanceof RowObjectInput) {
 			$this->refuseOutdatedWrite($data, $item);
 		}
@@ -1111,9 +1112,13 @@ class RowService extends SuperService {
 		$this->attachAliasPayload($updatedRow, $aliasColumns);
 
 		try {
-			$this->eventDispatcher->dispatchTyped(new RowUpdatedEvent($updatedRow, $previousData));
+			$isChanged = $updatedRow->getData() !== $previousData;
+			// an object-shape write sends the whole row as it was read, mostly unchanged
+			if ($isChanged || !$isObjectShape) {
+				$this->eventDispatcher->dispatchTyped(new RowUpdatedEvent($updatedRow, $previousData));
+			}
 
-			if ($updatedRow->getData() !== $previousData) {
+			if ($isChanged) {
 				$this->activityManager->triggerEvent(
 					objectType: ActivityManager::TABLES_OBJECT_ROW,
 					object: $updatedRow,
