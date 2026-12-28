@@ -65,8 +65,20 @@ class RowObjectInputConverterTest extends TestCase {
 		$this->assertSame([1 => '2026-01-16 13:30'], $this->convert(['datetime' => '2026-01-16T12:30:00+00:00'], $column)['cells']);
 	}
 
-	public function testDatetimeWithoutOffsetIsReadInTheInstanceTimezone(): void {
-		$this->assertSame([1 => '2026-10-16 14:30'], $this->convert(['datetime' => '2026-10-16T14:30'], $this->column(1, Column::TYPE_DATETIME))['cells']);
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public static function datetimeWithoutOffset(): array {
+		return [
+			'to the minute' => ['2026-10-16T14:30'],
+			'with seconds' => ['2026-10-16T14:30:00'],
+			'in the stored form' => ['2026-10-16 14:30'],
+		];
+	}
+
+	#[DataProvider('datetimeWithoutOffset')]
+	public function testDatetimeWithoutOffsetIsReadInTheInstanceTimezone(string $value): void {
+		$this->assertSame([1 => '2026-10-16 14:30'], $this->convert(['datetime' => $value], $this->column(1, Column::TYPE_DATETIME))['cells']);
 	}
 
 	public function testInvalidDatetimeIsReported(): void {
@@ -119,6 +131,8 @@ class RowObjectInputConverterTest extends TestCase {
 			'a link without the title and provider the reader fills in' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['url' => 'https://nextcloud.com'], '{"value":"https://nextcloud.com"}'],
 			'a link stored as a plain URL' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, 'https://nextcloud.com', 'https://nextcloud.com'],
 			'a datetime with another offset' => [Column::TYPE_DATETIME, '', '2026-10-16T12:30:00Z', '2026-10-16 14:30'],
+			'a datetime without an offset' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:00', '2026-10-16 14:30'],
+			'a datetime in its stored form' => [Column::TYPE_DATETIME, '', '2026-10-16 14:30', '2026-10-16 14:30'],
 			'a datetime with seconds' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:15+02:00', '2026-10-16 14:30:15'],
 			'a datetime in the daylight saving gap' => [Column::TYPE_DATETIME, '', '2026-03-29T03:30:00+02:00', '2026-03-29 02:30'],
 			'a datetime in an unknown format' => [Column::TYPE_DATETIME, '', 'soon', 'soon'],
