@@ -49,6 +49,8 @@ class Row2Mapper {
 	}
 
 	/**
+	 * Deletes the row, its cells and the relation cells of other rows that point at it.
+	 *
 	 * @param Row2 $row
 	 * @return Row2
 	 * @throws Exception
@@ -59,6 +61,7 @@ class Row2Mapper {
 			foreach ($this->columnsHelper->columns as $columnType) {
 				$this->getCellMapperFromType($columnType)->deleteAllForRow($row->getId());
 			}
+			$this->getRelationCellMapper()->deleteAllPointingToRow($row->getId());
 			$this->rowSleeveMapper->deleteById($row->getId());
 			$this->db->commit();
 		} catch (Throwable $e) {
@@ -68,6 +71,17 @@ class Row2Mapper {
 		}
 
 		return $row;
+	}
+
+	/**
+	 * @throws InternalError
+	 */
+	private function getRelationCellMapper(): RowCellRelationMapper {
+		$cellMapper = $this->getCellMapperFromType(Column::TYPE_RELATION);
+		if (!$cellMapper instanceof RowCellRelationMapper) {
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': no relation cell mapper');
+		}
+		return $cellMapper;
 	}
 
 	/**
@@ -1406,6 +1420,9 @@ class Row2Mapper {
 	}
 
 	/**
+	 * Deletes the rows of the table, their cells and the relation cells of other rows that
+	 * point at them.
+	 *
 	 * @param int $tableId
 	 * @param Column[] $columns
 	 * @return void
@@ -1417,6 +1434,11 @@ class Row2Mapper {
 			} catch (InternalError $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 			}
+		}
+		try {
+			$this->getRelationCellMapper()->deleteAllPointingToTable($tableId);
+		} catch (InternalError|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
 		}
 		try {
 			$this->rowSleeveMapper->deleteAllForTable($tableId);
