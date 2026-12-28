@@ -19,6 +19,7 @@ use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
 use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\BadRequestError;
+use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
@@ -731,6 +732,38 @@ class RowService extends SuperService {
 	}
 
 	/**
+	 * Refuses an object-shape update whose @self.updatedAt is not the time the row was last
+	 * changed, so that a row that was read is not written back over a change made since.
+	 * Without @self.updatedAt the row is written as it is.
+	 *
+	 * @throws ConflictError when the row was changed after the given time
+	 * @throws RowValidationError when the given time is not a datetime
+	 */
+	private function refuseOutdatedWrite(RowObjectInput $input, Row2 $row): void {
+		$self = $input->values[RowObjectInput::SELF_KEY] ?? null;
+		if (!is_array($self) || !isset($self['updatedAt'])) {
+			return;
+		}
+		$given = $self['updatedAt'];
+		try {
+			$givenAt = is_string($given) ? new \DateTimeImmutable($given, new \DateTimeZone('UTC')) : null;
+		} catch (\Exception) {
+			$givenAt = null;
+		}
+		if ($givenAt === null) {
+			throw new RowValidationError([RowObjectInput::SELF_KEY => 'Expected updatedAt as the ISO 8601 datetime the row was read with.']);
+		}
+		try {
+			$storedAt = new \DateTimeImmutable($row->getLastEditAt(), new \DateTimeZone('UTC'));
+		} catch (\Exception $e) {
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+		if ($givenAt->getTimestamp() !== $storedAt->getTimestamp()) {
+			throw new ConflictError('The row was changed after it was read, at ' . $storedAt->format(\DateTimeInterface::ATOM) . '. Read it again and apply the change to it.');
+		}
+	}
+
+	/**
 	 * @param RowDataInput|RowObjectInput|list<array{columnId: string|int, value: mixed}> $data
 	 * @param Column[] $columns
 	 * @param list<array{columnId: int, value: mixed}>|null $previousData the cells of the row that is updated, null when a row is created
@@ -1057,6 +1090,9 @@ class RowService extends SuperService {
 		}
 
 		$previousData = $item->getData();
+		if ($data instanceof RowObjectInput) {
+			$this->refuseOutdatedWrite($data, $item);
+		}
 		[$data, $conversionErrors] = $this->toRowDataInput($data, $columns, $view ?? null, $previousData ?? []);
 		$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id, $conversionErrors);
 

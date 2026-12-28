@@ -25,7 +25,6 @@ use OCA\Tables\Model\RowObjectInput;
  * that this class would refuse, such as a datetime with seconds, can be written back.
  */
 class RowObjectInputConverter {
-	private const SELF_KEY = '@self';
 	private const ISO_DATETIME_PATTERN = '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/';
 	/** the subtype multi-selections are stored with, which Column::SUBTYPE_SELECTION_MULTI does not match */
 	private const SUBTYPE_SELECTION_MULTI = 'multi';
@@ -55,7 +54,7 @@ class RowObjectInputConverter {
 		$errors = [];
 		foreach ($input->values as $name => $value) {
 			$name = (string)$name;
-			if ($name === self::SELF_KEY) {
+			if ($name === RowObjectInput::SELF_KEY) {
 				continue;
 			}
 			$column = $columnsByName[$name] ?? null;

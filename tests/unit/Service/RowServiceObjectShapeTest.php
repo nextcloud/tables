@@ -17,6 +17,7 @@ use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
 use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\BadRequestError;
+use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\RowValidationError;
 use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Helper\InstanceTimezone;
@@ -785,6 +786,77 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 			$this->assertSame(['age' => 'This column is read-only in this view.'], $e->errors);
 		}
 		$this->assertEquals(500, $this->storedValue($rowId, 'age'));
+	}
+
+	public function testAWriteBackWithTheUpdatedAtAsReadIsWritten(): void {
+		$rowId = $this->storeRow(['name' => 'Olga', 'age' => 30]);
+		$read = $this->readObject($rowId);
+		$read['age'] = 31;
+
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+
+		$this->assertSame(31, $this->readObject($rowId)['age']);
+	}
+
+	public function testAWriteBackAfterAnotherChangeIsAConflict(): void {
+		$rowId = $this->storeRow(['name' => 'Olga', 'age' => 30]);
+		$read = $this->readObject($rowId);
+		$read['@self']['updatedAt'] = '2000-01-01T00:00:00Z';
+		$read['age'] = 31;
+
+		try {
+			$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+			$this->fail('A write based on an outdated read was accepted.');
+		} catch (ConflictError) {
+		}
+		$this->assertSame('Olga', $this->readObject($rowId)['name']);
+		$this->assertSame(30, $this->readObject($rowId)['age']);
+	}
+
+	public function testTheUpdatedAtIsComparedAsAMoment(): void {
+		$rowId = $this->storeRow(['name' => 'Olga']);
+		$read = $this->readObject($rowId);
+		$updatedAt = new \DateTimeImmutable($read['@self']['updatedAt']);
+		$read['@self']['updatedAt'] = $updatedAt->setTimezone(new \DateTimeZone('Europe/Amsterdam'))->format(\DateTimeInterface::ATOM);
+		$read['name'] = 'Olga B';
+
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+
+		$this->assertSame('Olga B', $this->readObject($rowId)['name']);
+	}
+
+	public function testAWriteWithoutUpdatedAtIsNotChecked(): void {
+		$rowId = $this->storeRow(['name' => 'Olga']);
+		$read = $this->readObject($rowId);
+		unset($read['@self']['updatedAt']);
+		$read['name'] = 'Olga B';
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+		$this->rowService->updateSet($rowId, null, new RowObjectInput(['name' => 'Olga C']), 'test_user', self::$testTableId);
+
+		$this->assertSame('Olga C', $this->readObject($rowId)['name']);
+	}
+
+	public function testAnUpdatedAtThatIsNotADatetimeIsReported(): void {
+		$rowId = $this->storeRow(['name' => 'Olga']);
+
+		try {
+			$this->rowService->updateSet($rowId, null, new RowObjectInput(['@self' => ['updatedAt' => 'yesterday-ish'], 'name' => 'Olga B']), 'test_user', self::$testTableId);
+			$this->fail('An updatedAt that is not a datetime was accepted.');
+		} catch (RowValidationError $e) {
+			$this->assertSame(['@self'], array_keys($e->errors));
+		}
+	}
+
+	public function testANumberWithMoreDecimalsThanItsColumnIsReported(): void {
+		$rowId = $this->storeRow(['name' => 'Nina', 'age' => 30]);
+
+		try {
+			$this->rowService->updateSet($rowId, null, new RowObjectInput(['age' => 30.5, 'score' => 7.25]), 'test_user', self::$testTableId);
+			$this->fail('A number with more decimals than its column was accepted.');
+		} catch (RowValidationError $e) {
+			$this->assertSame(['age', 'score'], array_keys($e->errors));
+		}
+		$this->assertSame(30, $this->readObject($rowId)['age']);
 	}
 
 	/**
