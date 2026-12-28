@@ -603,6 +603,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$aliceAndBobAsDefault = json_encode([['id' => 'alice', 'type' => UsergroupType::USER], ['id' => 'bob', 'type' => UsergroupType::USER]]);
 		$all = ['only_alice', 'alice_and_bob', 'group_alice', 'team_alice', 'user_and_group_alice', 'bob', 'similar_name', 'empty'];
 		$equal = ['only_alice', 'group_alice', 'team_alice'];
+		$holdsAlice = ['only_alice', 'alice_and_bob', 'group_alice', 'team_alice', 'user_and_group_alice'];
 		return [
 			'is-equal' => ['is-equal', '', $equal],
 			'is-not-equal' => ['is-not-equal', '', array_values(array_diff($all, $equal))],
@@ -611,12 +612,21 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 			'is-equal, group alice as default' => ['is-equal', $groupAliceAsDefault, [...$equal, 'empty']],
 			'is-equal, alice and bob as default' => ['is-equal', $aliceAndBobAsDefault, $equal],
 			'is-not-equal, alice and bob as default' => ['is-not-equal', $aliceAndBobAsDefault, array_values(array_diff($all, $equal))],
+			'does-not-contain' => ['does-not-contain', '', ['bob', 'empty']],
+			'does-not-contain, alice as default' => ['does-not-contain', $aliceAsDefault, ['bob']],
+			'does-not-contain, alice and bob as default' => ['does-not-contain', $aliceAndBobAsDefault, ['bob']],
+			'contains-item' => ['contains-item', '', $holdsAlice],
+			'contains-item, alice as default' => ['contains-item', $aliceAsDefault, [...$holdsAlice, 'empty']],
+			'contains-item, group alice as default' => ['contains-item', $groupAliceAsDefault, [...$holdsAlice, 'empty']],
+			'contains-item, alice and bob as default' => ['contains-item', $aliceAndBobAsDefault, [...$holdsAlice, 'empty']],
 		];
 	}
 
 	/**
 	 * A request filter (literal) on a usergroup column compares values: is-equal matches a
-	 * cell holding exactly one entry with that value, whether a user, a group or a team.
+	 * cell holding exactly one entry with that value, whether a user, a group or a team;
+	 * contains-item a cell with any entry with that value; does-not-contain a cell without
+	 * an entry containing the value. A row without a cell counts as the column default.
 	 */
 	#[DataProvider('usergroupLiteralFilterDataProvider')]
 	public function testUsergroupLiteralEqualityFilter(string $operator, string $usergroupDefault, array $expectedRows): void {

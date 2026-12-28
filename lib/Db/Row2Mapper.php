@@ -601,6 +601,9 @@ class Row2Mapper {
 							$qb->expr()->iLike('value', $qb->createNamedParameter('%,' . $this->db->escapeLikeParameter($filterItem) . ',%'))
 						);
 						$includeDefault = $includeDefault || str_contains((string)($defaultValue ?? ''), $filterItem);
+					} elseif ($column->getType() === Column::TYPE_USERGROUP) {
+						$filterExpressions[] = $qb->expr()->eq('value', $qb->createNamedParameter($filterItem, $paramType));
+						$includeDefault = $includeDefault || in_array($filterItem, $this->getUsergroupDefaultIds($column), true);
 					} else {
 						$filterExpressions[] = $qb->expr()->eq('value', $qb->createNamedParameter($filterItem, $paramType));
 						$includeDefault = $includeDefault || ((string)($defaultValue ?? '') === (string)$filterItem);
@@ -643,6 +646,9 @@ class Row2Mapper {
 						$emptyRowsQuery->andWhere($qb->expr()->eq('sl3.id', $rowIdParameter));
 					}
 					return $emptyRowsQuery;
+				}
+				if ($literal && !is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
+					return $this->getUsergroupDoesNotContainQuery($qb, $column, (string)$value, $rowIdParameter);
 				}
 				$includeDefault = !str_contains((string)($defaultValue ?? ''), (string)$value);
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
@@ -806,6 +812,54 @@ class Row2Mapper {
 			->andWhere($qb->expr()->eq('ugu.value', $userIdParameter))
 			->andWhere($qb->expr()->eq('ugu.value_type', $userTypeParameter));
 		return 'EXISTS (' . $userEntryQuery->getSQL() . ') AND ' . $hasNoOtherEntry;
+	}
+
+	/**
+	 * The rows of the column's table without a usergroup entry whose value contains the
+	 * given text. A row without a stored cell is one of them unless an entry of the
+	 * column default contains the text.
+	 */
+	private function getUsergroupDoesNotContainQuery(IQueryBuilder $qb, Column $column, string $value, ?IParameter $rowIdParameter): IQueryBuilder {
+		$columnIdParameter = $qb->createNamedParameter($column->getId(), IQueryBuilder::PARAM_INT);
+		$matchingEntryQuery = $this->db->getQueryBuilder()
+			->select('ugm.row_id')
+			->from('tables_row_cells_usergroup', 'ugm')
+			->where($qb->expr()->eq('ugm.column_id', $columnIdParameter))
+			->andWhere($qb->expr()->eq('ugm.row_id', 'sl.id'))
+			->andWhere($qb->expr()->iLike('ugm.value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%')));
+
+		$rowsQuery = $this->db->getQueryBuilder()
+			->selectAlias('sl.id', 'row_id')
+			->from('tables_row_sleeves', 'sl')
+			->where($qb->expr()->eq('sl.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT)))
+			->andWhere('NOT EXISTS (' . $matchingEntryQuery->getSQL() . ')');
+		if ($rowIdParameter !== null) {
+			$rowsQuery->andWhere($qb->expr()->eq('sl.id', $rowIdParameter));
+		}
+
+		$defaultContainsValue = array_filter(
+			$this->getUsergroupDefaultIds($column),
+			static fn (string $id): bool => mb_stripos($id, $value) !== false,
+		) !== [];
+		if ($defaultContainsValue) {
+			$anyEntryQuery = $this->db->getQueryBuilder()
+				->select('uga.row_id')
+				->from('tables_row_cells_usergroup', 'uga')
+				->where($qb->expr()->eq('uga.column_id', $columnIdParameter))
+				->andWhere($qb->expr()->eq('uga.row_id', 'sl.id'));
+			$rowsQuery->andWhere('EXISTS (' . $anyEntryQuery->getSQL() . ')');
+		}
+		return $rowsQuery;
+	}
+
+	/**
+	 * @return list<string> the ids of the entries of the column default
+	 */
+	private function getUsergroupDefaultIds(Column $column): array {
+		return array_values(array_map(
+			static fn (array $entry): string => (string)($entry['id'] ?? ''),
+			array_filter($column->getUsergroupDefaultArray(), 'is_array'),
+		));
 	}
 
 	/**
