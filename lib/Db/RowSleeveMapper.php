@@ -126,7 +126,7 @@ class RowSleeveMapper extends QBMapper {
 			->where($qb->expr()->in('id', $qb->createParameter('chunk')));
 
 		$existing = [];
-		foreach (array_chunk(array_values(array_unique($ids)), self::DB_CHUNK_SIZE) as $chunk) {
+		foreach (array_chunk(array_values(array_unique($ids)), Application::MAX_IN_PARAMETERS) as $chunk) {
 			$qb->setParameter('chunk', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$result = $qb->executeQuery();
 			while (($id = $result->fetchOne()) !== false) {

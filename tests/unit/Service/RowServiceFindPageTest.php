@@ -322,9 +322,9 @@ class RowServiceFindPageTest extends DatabaseTestCase {
 	}
 
 	/**
-	 * @dataProvider sharedColumnMapProvider
 	 * @param list<string>|null $viewColumns
 	 */
+	#[DataProvider('sharedColumnMapProvider')]
 	public function testTheRowsOfOneListingShareOneColumnMap(array $parameters, ?array $viewColumns): void {
 		$viewId = null;
 		if ($viewColumns !== null) {

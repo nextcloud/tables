@@ -24,6 +24,7 @@ use OCA\Tables\Service\ViewService;
 use OCP\AppFramework\Http;
 use OCP\IL10N;
 use OCP\IRequest;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -211,9 +212,7 @@ class RowOCSControllerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider xmlResponseFormat
-	 */
+	#[DataProvider('xmlResponseFormat')]
 	public function testObjectShapeIsRefusedForAnXmlResponse(?string $format): void {
 		$this->responseFormat = $format;
 		$this->rowService->method('findInNode')->willReturn($this->row(7));

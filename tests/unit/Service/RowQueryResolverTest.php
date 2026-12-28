@@ -264,9 +264,7 @@ class RowQueryResolverTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider metaDateWithAnOffsetProvider
-	 */
+	#[DataProvider('metaDateWithAnOffsetProvider')]
 	public function testAMetaDateWithAnOffsetIsFilteredInUtc(string $given, string $inUtc): void {
 		$criteria = $this->resolve(['filter' => [
 			'createdAt' => ['is-greater-than' => $given],
