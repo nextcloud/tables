@@ -1525,10 +1525,21 @@ export type components = {
                 };
             };
         };
+        readonly RowCellInput: {
+            /** Format: int64 */
+            readonly columnId: number;
+            readonly value: components["schemas"]["RowInputValue"] | null;
+        };
+        readonly RowInputValue: string | number | boolean | readonly number[] | components["schemas"]["RowLinkInput"] | readonly components["schemas"]["RowUsergroupInput"][];
         readonly RowLink: {
             readonly title: string;
             readonly url: string;
             readonly providerId: string;
+        };
+        readonly RowLinkInput: {
+            readonly title?: string;
+            readonly url: string;
+            readonly providerId?: string;
         };
         readonly RowObject: {
             readonly "@self": components["schemas"]["RowSelf"];
@@ -1569,11 +1580,34 @@ export type components = {
             readonly updatedBy: string | null;
             readonly updatedAt: string | null;
         };
+        readonly RowSelfInput: {
+            /** Format: int64 */
+            readonly id?: number;
+            readonly uuid?: string | null;
+            /** Format: int64 */
+            readonly tableId?: number;
+            readonly createdBy?: string | null;
+            readonly createdAt?: string | null;
+            readonly updatedBy?: string | null;
+            readonly updatedAt?: string | null;
+        };
         readonly RowUsergroup: {
             readonly id: string;
             /** Format: int64 */
             readonly type: number;
             readonly displayName: string;
+        };
+        readonly RowUsergroupInput: {
+            readonly id: string;
+            /** Format: int64 */
+            readonly type: number;
+            readonly displayName?: string;
+        };
+        readonly RowValidationError: {
+            readonly message: string;
+            readonly errors: {
+                readonly [key: string]: string;
+            };
         };
         readonly Share: {
             /** Format: int64 */
@@ -10384,10 +10418,16 @@ export interface operations {
         readonly requestBody: {
             readonly content: {
                 readonly "application/json": {
-                    /** @description An array containing the column identifiers and their values */
+                    /** @description The values of the row: keyed by column id, or with shape "object" keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first, and an empty string clears it; a datetime as ISO 8601 to the minute, in the instance timezone when it has no offset (as it is read, or as YYYY-MM-DD HH:MM) and converted to it when it has one; a text as a string; a number with at most the decimals of its column (none when it sets none), stars as a whole number from 0 to 5 and progress from 0 to 100; a link as {title, url, providerId}, with the URL as title when it has none or an empty one, or as an http or https URL, with a provider the column allows (a column that allows none takes the provider "url"); an @self block is ignored */
                     readonly data: string | {
-                        readonly [key: string]: Record<string, never>;
+                        readonly [key: string]: (components["schemas"]["RowInputValue"] | components["schemas"]["RowSelfInput"]) | null;
                     };
+                    /**
+                     * @description The shape of the data and of the returned row, defaults to "cells"; the object shape is only available as JSON
+                     * @default null
+                     * @enum {string|null}
+                     */
+                    readonly shape?: "cells" | "object" | null;
                 };
             };
         };
@@ -10401,12 +10441,12 @@ export interface operations {
                     readonly "application/json": {
                         readonly ocs: {
                             readonly meta: components["schemas"]["OCSMeta"];
-                            readonly data: components["schemas"]["Row"];
+                            readonly data: components["schemas"]["Row"] | components["schemas"]["RowObject"];
                         };
                     };
                 };
             };
-            /** @description Invalid request parameters */
+            /** @description Invalid request parameters, an unknown shape or the object shape for a response that is not JSON (nothing is written then), or with shape "object" the values that cannot be stored, per technical name */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -10417,7 +10457,7 @@ export interface operations {
                             readonly meta: components["schemas"]["OCSMeta"];
                             readonly data: {
                                 readonly message: string;
-                            };
+                            } | components["schemas"]["RowValidationError"];
                         };
                     };
                 };
@@ -10622,10 +10662,16 @@ export interface operations {
         readonly requestBody: {
             readonly content: {
                 readonly "application/json": {
-                    /** @description An array containing the column identifiers and their values */
-                    readonly data: string | {
-                        readonly [key: string]: Record<string, never>;
+                    /** @description The values to change: a list of objects with a columnId and a value, or with shape "object" an object keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first, and an empty string clears it; a datetime as ISO 8601 to the minute, in the instance timezone when it has no offset (as it is read, or as YYYY-MM-DD HH:MM) and converted to it when it has one; a text as a string; a number with at most the decimals of its column (none when it sets none), stars as a whole number from 0 to 5 and progress from 0 to 100; a link as {title, url, providerId}, with the URL as title when it has none or an empty one, or as an http or https URL, with a provider the column allows (a column that allows none takes the provider "url"). A value that is the one its cell is read as is left as it is, so a row can be written back as it was read; to keep a change made by someone else since the row was read, either send only the properties that change, or send the @self block as it was read: when its updatedAt is not the time the row was last changed, nothing is written and the response is 409. The id and uuid in @self are ignored */
+                    readonly data: string | readonly components["schemas"]["RowCellInput"][] | {
+                        readonly [key: string]: (components["schemas"]["RowInputValue"] | components["schemas"]["RowSelfInput"]) | null;
                     };
+                    /**
+                     * @description The shape of the data and of the returned row, defaults to "cells"; the object shape is only available as JSON
+                     * @default null
+                     * @enum {string|null}
+                     */
+                    readonly shape?: "cells" | "object" | null;
                 };
             };
         };
@@ -10639,12 +10685,12 @@ export interface operations {
                     readonly "application/json": {
                         readonly ocs: {
                             readonly meta: components["schemas"]["OCSMeta"];
-                            readonly data: components["schemas"]["Row"];
+                            readonly data: components["schemas"]["Row"] | components["schemas"]["RowObject"];
                         };
                     };
                 };
             };
-            /** @description Invalid request parameters */
+            /** @description Invalid request parameters, an unknown shape or the object shape for a response that is not JSON (nothing is written then), or with shape "object" the values that cannot be stored, per technical name */
             readonly 400: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -10655,7 +10701,7 @@ export interface operations {
                             readonly meta: components["schemas"]["OCSMeta"];
                             readonly data: {
                                 readonly message: string;
-                            };
+                            } | components["schemas"]["RowValidationError"];
                         };
                     };
                 };
@@ -10692,6 +10738,22 @@ export interface operations {
             };
             /** @description Not found */
             readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description With shape "object", the row was changed after the updatedAt given in @self */
+            readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
                 };

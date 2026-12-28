@@ -25,7 +25,15 @@ use Psr\Log\LoggerInterface;
  * Turns rows into the object shape of api/2: one property per column the row is read
  * with, keyed by its technical name, and the metadata in `@self`. A row without a value
  * for a column reads as the column default, as the filters count it, and without a
- * default as null, or an empty list for a multiple selection or a usergroup column.
+ * default as null, or an empty list for a multiple selection or a usergroup column. A row
+ * that was read can be written back unchanged: a value that is the one its cell is read as
+ * is neither validated nor written again, also when it could no longer be stored as it is,
+ * such as a cell that refers to a user, group or selection option that no longer exists, a
+ * datetime stored in an unknown format or with seconds, a value outside the column's
+ * current limits or a relation outside its target view. A changed value is converted and
+ * validated, and refused for a column that is read-only in the view. A relation to a row
+ * that no longer exists reads as null, so writing it back clears a writable relation and
+ * leaves a read-only or mandatory one as it is.
  *
  * @psalm-import-type TablesRowObject from ResponseDefinitions
  * @psalm-import-type TablesRowSelf from ResponseDefinitions
@@ -84,6 +92,17 @@ class RowObjectSerializer {
 	}
 
 	/**
+	 * The value one stored cell is read as, in the object shape.
+	 *
+	 * @param array<int, true> $relationTargets from findRelationTargets(), for a relation cell
+	 */
+	public function readValue(Column $column, mixed $stored, array $relationTargets): mixed {
+		$value = $this->value($column, $stored, $relationTargets);
+		$this->takeUnknownDatetimes();
+		return $value;
+	}
+
+	/**
 	 * @return list<string> the stored datetimes with an unknown format collected since the last call
 	 */
 	private function takeUnknownDatetimes(): array {
@@ -127,7 +146,7 @@ class RowObjectSerializer {
 			return null;
 		}
 		return match (true) {
-			$this->isDatetimeColumn($column) => $this->plainDatetime((string)$value) ?? $value,
+			self::isDatetimeColumn($column) => $this->plainDatetime((string)$value) ?? $value,
 			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($value),
 			$column->getType() === Column::TYPE_RELATION => $this->relation((int)$value, $relationTargets),
 			$column->getType() === Column::TYPE_SELECTION && ($column->getSubtype() ?? '') === '' => $this->selection($value),
@@ -229,7 +248,7 @@ class RowObjectSerializer {
 	/**
 	 * A datetime column without a subtype, which holds a date and a time.
 	 */
-	private function isDatetimeColumn(Column $column): bool {
+	public static function isDatetimeColumn(Column $column): bool {
 		return $column->getType() === Column::TYPE_DATETIME
 			&& !in_array($column->getSubtype(), [Column::SUBTYPE_DATETIME_DATE, Column::SUBTYPE_DATETIME_TIME], true);
 	}
@@ -316,6 +335,15 @@ class RowObjectSerializer {
 				}
 			}
 		}
+		return $this->findRelationTargets($targetRowIds);
+	}
+
+	/**
+	 * @param int[] $targetRowIds
+	 * @return array<int, true> the target row ids that exist, as keys
+	 * @throws InternalError
+	 */
+	public function findRelationTargets(array $targetRowIds): array {
 		if ($targetRowIds === []) {
 			return [];
 		}

@@ -13,7 +13,11 @@ use OCA\Tables\Db\Column;
 use OCA\Tables\Db\Row2;
 use OCA\Tables\Db\RowCellUsergroupMapper;
 use OCA\Tables\Db\RowSleeveMapper;
+use OCA\Tables\Helper\InstanceTimezone;
+use OCA\Tables\Model\RowObjectInput;
+use OCA\Tables\Service\RowObjectInputConverter;
 use OCA\Tables\Service\RowObjectSerializer;
+use OCP\IConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -25,11 +29,16 @@ class RowObjectSerializerTest extends TestCase {
 	private RowSleeveMapper&MockObject $rowSleeveMapper;
 	private LoggerInterface&MockObject $logger;
 	private RowCellUsergroupMapper&MockObject $usergroupMapper;
+	private InstanceTimezone $instanceTimezone;
 	private RowObjectSerializer $serializer;
 	/** @var array<int, Column> */
 	private array $columns = [];
 
 	protected function setUp(): void {
+		$config = $this->createMock(IConfig::class);
+		$config->method('getSystemValueString')->with('default_timezone', 'UTC')->willReturn('Europe/Amsterdam');
+		$this->instanceTimezone = new InstanceTimezone($config);
+
 		$this->columns = [
 			1 => $this->column(1, Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINE, 'name'),
 			2 => $this->column(2, Column::TYPE_DATETIME, '', 'meeting'),
@@ -225,6 +234,36 @@ class RowObjectSerializerTest extends TestCase {
 		$this->assertSame('Alice', $object['name']);
 		$this->assertSame(42, $object['age']);
 		$this->assertNull($object['meeting']);
+	}
+
+	public function testWhatIsReadCanBeWrittenBackUnchanged(): void {
+		$this->rowSleeveMapper->method('findExistingIds')->willReturn([42 => true]);
+		$this->columns[4]->setTextAllowedPattern('url');
+		$converter = new RowObjectInputConverter($this->instanceTimezone, $this->serializer);
+		$stored = [
+			1 => 'Alice',
+			2 => '2026-10-16 14:30',
+			3 => '2026-10-16',
+			4 => json_encode(['title' => 'Nextcloud', 'value' => 'https://nextcloud.com', 'providerId' => 'url']),
+			5 => 42,
+			6 => 'true',
+			7 => 42,
+			9 => 3,
+			10 => [1, 3],
+		];
+
+		$result = $converter->toCells(new RowObjectInput($this->serializer->serialize($this->row($stored))), array_values($this->columns));
+
+		$this->assertSame([], $result['errors']);
+		$written = [];
+		foreach ($result['cells'] as $cell) {
+			$written[$cell['columnId']] = $cell['value'];
+		}
+		// every column without a stored value is read as null and written back as null, a
+		// usergroup column as an empty list
+		$expected = array_map(static fn (int $columnId): mixed => $stored[$columnId] ?? null, array_combine(array_keys($this->columns), array_keys($this->columns)));
+		$expected[11] = [];
+		$this->assertSame($expected, $written);
 	}
 
 	public static function checkboxProvider(): array {
