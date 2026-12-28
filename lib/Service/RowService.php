@@ -19,6 +19,7 @@ use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
 use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\BadRequestError;
+use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Errors\PermissionError;
@@ -662,7 +663,7 @@ class RowService extends SuperService {
 					if (!$isStrict) {
 						throw $e;
 					}
-					$errors[RowObjectInputConverter::nameOf($column)] = $e->translatedMessage ?: $e->getMessage();
+					$errors[$column->objectShapeName()] = $e->translatedMessage ?: $e->getMessage();
 					continue;
 				}
 			}
@@ -689,11 +690,11 @@ class RowService extends SuperService {
 			$parsedValue = $this->parseValueByColumnType($column, $entry['value']);
 			// a checkbox parses null as "false", while the object shape reads a missing cell as null;
 			// null is stored as an empty cell, which reads as null again
-			if ($isStrict && $entry['value'] === null && !self::isEmptyCellValue($parsedValue)) {
+			if ($isStrict && $entry['value'] === null && !RowObjectInputConverter::isEmptyValue($parsedValue)) {
 				$parsedValue = null;
 			}
 			if ($isStrict && $this->isBlankedByParsing($entry['value'], $parsedValue)) {
-				$errors[RowObjectInputConverter::nameOf($column)] = 'The value cannot be stored in a column of type ' . $column->getType() . ($column->getSubtype() ? '/' . $column->getSubtype() : '') . '.';
+				$errors[$column->objectShapeName()] = 'The value cannot be stored in a column of type ' . $column->getType() . ($column->getSubtype() ? '/' . $column->getSubtype() : '') . '.';
 				continue;
 			}
 			$out->add((int)$entry['columnId'], $parsedValue);
@@ -706,7 +707,10 @@ class RowService extends SuperService {
 			}
 			foreach ($mandatoryErrors as $columnId => $mandatoryError) {
 				$column = $this->getColumnFromColumnsArray($columnId, $columns);
-				$errors[$column ? RowObjectInputConverter::nameOf($column) : 'column_' . $columnId] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
+				if ($column === null) {
+					continue;
+				}
+				$errors[$column->objectShapeName()] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
 			}
 		}
 
@@ -723,11 +727,39 @@ class RowService extends SuperService {
 	 * silently.
 	 */
 	private function isBlankedByParsing(mixed $given, mixed $parsed): bool {
-		return !self::isEmptyCellValue($given) && self::isEmptyCellValue($parsed);
+		return !RowObjectInputConverter::isEmptyValue($given) && RowObjectInputConverter::isEmptyValue($parsed);
 	}
 
-	private static function isEmptyCellValue(mixed $value): bool {
-		return $value === null || $value === '' || $value === [];
+	/**
+	 * Refuses an object-shape update whose @self.updatedAt is not the time the row was last
+	 * changed, so that a row that was read is not written back over a change made since.
+	 * Without @self.updatedAt the row is written as it is.
+	 *
+	 * @throws ConflictError when the row was changed after the given time
+	 * @throws RowValidationError when the given time is not a datetime
+	 */
+	private function refuseOutdatedWrite(RowObjectInput $input, Row2 $row): void {
+		$self = $input->values[RowObjectInput::SELF_KEY] ?? null;
+		if (!is_array($self) || !isset($self['updatedAt'])) {
+			return;
+		}
+		$given = $self['updatedAt'];
+		try {
+			$givenAt = is_string($given) ? new \DateTimeImmutable($given, new \DateTimeZone('UTC')) : null;
+		} catch (\Exception) {
+			$givenAt = null;
+		}
+		if ($givenAt === null) {
+			throw new RowValidationError([RowObjectInput::SELF_KEY => 'Expected updatedAt as the ISO 8601 datetime the row was read with.']);
+		}
+		try {
+			$storedAt = new \DateTimeImmutable($row->getLastEditAt(), new \DateTimeZone('UTC'));
+		} catch (\Exception $e) {
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+		if ($givenAt->getTimestamp() !== $storedAt->getTimestamp()) {
+			throw new ConflictError('The row was changed after it was read, at ' . $storedAt->format(\DateTimeInterface::ATOM) . '. Read it again and apply the change to it.');
+		}
 	}
 
 	/**
@@ -770,7 +802,7 @@ class RowService extends SuperService {
 		$mandatoryInView = $view ? $this->extractColumnsByProperty($view, 'isMandatory') : [];
 		$columnsByName = [];
 		foreach ($columns as $column) {
-			$columnsByName[RowObjectInputConverter::nameOf($column)] = $column;
+			$columnsByName[$column->objectShapeName()] = $column;
 		}
 		$storedValues = [];
 		foreach ($previousData ?? [] as $cell) {
@@ -789,9 +821,9 @@ class RowService extends SuperService {
 			}
 			$stored = $storedValues[$column->getId()] ?? null;
 			$isReadOnly = !empty($readOnlyColumns[$column->getId()]);
-			$clearsAStaleCell = self::isEmptyCellValue($value) && !self::isEmptyCellValue($stored)
+			$clearsAStaleCell = RowObjectInputConverter::isEmptyValue($value) && !RowObjectInputConverter::isEmptyValue($stored)
 				&& !$column->getMandatory() && empty($mandatoryInView[$column->getId()]);
-			$isGivenOnANewRow = $isNewRow && !self::isEmptyCellValue($value);
+			$isGivenOnANewRow = $isNewRow && !RowObjectInputConverter::isEmptyValue($value);
 			if (isset($valuesAsRead[(string)$name]) && ($isReadOnly || (!$clearsAStaleCell && !$isGivenOnANewRow))) {
 				continue;
 			}
@@ -1057,6 +1089,10 @@ class RowService extends SuperService {
 		}
 
 		$previousData = $item->getData();
+		$isObjectShape = $data instanceof RowObjectInput;
+		if ($data instanceof RowObjectInput) {
+			$this->refuseOutdatedWrite($data, $item);
+		}
 		[$data, $conversionErrors] = $this->toRowDataInput($data, $columns, $view ?? null, $previousData ?? []);
 		$data = $this->cleanupAndValidateData($data, $columns, $item->getTableId(), $viewId, $id, $conversionErrors);
 
@@ -1075,9 +1111,13 @@ class RowService extends SuperService {
 		$this->attachAliasPayload($updatedRow, $aliasColumns);
 
 		try {
-			$this->eventDispatcher->dispatchTyped(new RowUpdatedEvent($updatedRow, $previousData));
+			$isChanged = $updatedRow->getData() !== $previousData;
+			// an object-shape write sends the whole row as it was read, mostly unchanged
+			if ($isChanged || !$isObjectShape) {
+				$this->eventDispatcher->dispatchTyped(new RowUpdatedEvent($updatedRow, $previousData));
+			}
 
-			if ($updatedRow->getData() !== $previousData) {
+			if ($isChanged) {
 				$this->activityManager->triggerEvent(
 					objectType: ActivityManager::TABLES_OBJECT_ROW,
 					object: $updatedRow,
@@ -1363,7 +1403,7 @@ class RowService extends SuperService {
 	 */
 	private function attachAliasPayloads(array $rows, array $columns): void {
 		$aliasByColumnId = $this->buildAliasByColumnId($columns);
-		$columnsByAlias = $this->buildColumnsByAlias($columns, $aliasByColumnId);
+		$columnsByAlias = $this->buildColumnsByAlias($columns);
 		foreach ($rows as $row) {
 			$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $columnsByAlias);
 		}
@@ -1374,18 +1414,17 @@ class RowService extends SuperService {
 	 */
 	private function attachAliasPayload(Row2 $row, array $columns): void {
 		$aliasByColumnId = $this->buildAliasByColumnId($columns);
-		$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $this->buildColumnsByAlias($columns, $aliasByColumnId));
+		$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $this->buildColumnsByAlias($columns));
 	}
 
 	/**
 	 * @param Column[] $columns
-	 * @param array<int, string> $aliasByColumnId
 	 * @return array<string, Column>
 	 */
-	private function buildColumnsByAlias(array $columns, array $aliasByColumnId): array {
+	private function buildColumnsByAlias(array $columns): array {
 		$columnsByAlias = [];
 		foreach ($columns as $column) {
-			$columnsByAlias[$aliasByColumnId[$column->getId()] ?? ('column_' . $column->getId())] = $column;
+			$columnsByAlias[$column->objectShapeName()] = $column;
 		}
 		return $columnsByAlias;
 	}
@@ -1433,7 +1472,7 @@ class RowService extends SuperService {
 	}
 
 	/**
-	 * Builds a map of column ID => technical name for alias resolution.
+	 * Builds a map of column ID => the column's name in the object shape (Column::objectShapeName()).
 	 *
 	 * @param Column[] $columns
 	 * @return array<int, string>
@@ -1441,10 +1480,7 @@ class RowService extends SuperService {
 	private function buildAliasByColumnId(array $columns): array {
 		$aliasByColumnId = [];
 		foreach ($columns as $column) {
-			$technicalName = $column->getTechnicalName();
-			if ($technicalName !== null && $technicalName !== '') {
-				$aliasByColumnId[$column->getId()] = $technicalName;
-			}
+			$aliasByColumnId[$column->getId()] = $column->objectShapeName();
 		}
 		return $aliasByColumnId;
 	}

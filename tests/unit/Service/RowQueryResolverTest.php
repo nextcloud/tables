@@ -101,6 +101,21 @@ class RowQueryResolverTest extends TestCase {
 		], $criteria['sort']);
 	}
 
+	public static function repeatedSortFieldProvider(): array {
+		return [
+			'the same name' => ['name,name'],
+			'both directions' => ['name,-name'],
+			'a technical name and its column id' => ['name,1'],
+			'a meta field' => ['-id,id'],
+		];
+	}
+
+	#[DataProvider('repeatedSortFieldProvider')]
+	public function testARepeatedSortFieldIsABadRequest(string $sort): void {
+		$this->expectException(BadRequestError::class);
+		$this->resolve(['sort' => $sort]);
+	}
+
 	public function testAFilterWithoutOperatorChecksEquality(): void {
 		$criteria = $this->resolve(['filter' => ['name' => 'jane']]);
 
@@ -175,7 +190,9 @@ class RowQueryResolverTest extends TestCase {
 			'a relative date on a meta field' => [['createdAt' => ['is-greater-than' => 'now']]],
 			'an impossible date' => [['due' => '2026-02-30']],
 			'a time on a date column' => [['due' => '2026-01-01 10:00']],
-			'a date and time with a T' => [['stamp' => '2026-01-01T10:00']],
+			'a date and time with an offset' => [['stamp' => '2026-01-01T10:00:00+00:00']],
+			'a date and time in UTC' => [['stamp' => '2026-01-01T10:00:00Z']],
+			'a date and time with fractions of a second' => [['stamp' => '2026-01-01T10:00:00.000']],
 			'a date and time with seconds' => [['stamp' => '2026-01-01 10:00:30']],
 			'only a date on a date and time column' => [['stamp' => '2026-01-01']],
 			'a time with seconds' => [['at' => '10:00:30']],
@@ -192,6 +209,8 @@ class RowQueryResolverTest extends TestCase {
 			'a meta date with a T but no time' => [['createdAt' => '2026-01-01T']],
 			'a meta date without a time but with an offset' => [['createdAt' => '2026-01-01+02:00']],
 			'a meta date with Z but no time' => [['createdAt' => '2026-01-01Z']],
+			'a meta date with fractions but no seconds' => [['createdAt' => '2026-01-01T08:30.5']],
+			'a meta date with a point but no fractions' => [['createdAt' => '2026-01-01T08:30:00.']],
 			'a meta date with a lowercase z' => [['createdAt' => '2026-01-01T08:30z']],
 			'a meta date with an offset without a colon' => [['createdAt' => '2026-01-01T08:30+0200']],
 			'a meta date with an offset beyond 14 hours' => [['createdAt' => '2026-01-01T08:30+15:00']],
@@ -241,6 +260,26 @@ class RowQueryResolverTest extends TestCase {
 		], $criteria['filter'][0]);
 	}
 
+	public static function isoDatetimeProvider(): array {
+		return [
+			'with seconds' => ['2026-12-23T10:00:00', '2026-12-23 10:00'],
+			'without seconds' => ['2026-12-23T10:00', '2026-12-23 10:00'],
+			'with seconds that are not zero' => ['2026-12-23T10:00:30', '2026-12-23 10:00:30'],
+			'as stored' => ['2026-12-23 10:00', '2026-12-23 10:00'],
+		];
+	}
+
+	/**
+	 * A datetime column accepts a value in ISO 8601 without an offset, as the object shape
+	 * reads it, and compares it as the cells store it.
+	 */
+	#[DataProvider('isoDatetimeProvider')]
+	public function testADatetimeColumnAcceptsIsoWithoutAnOffset(string $value, string $expected): void {
+		$criteria = $this->resolve(['filter' => ['stamp' => ['is-lower-than-or-equal' => $value]]], [], [], $this->columnsWithDateAndRelation());
+
+		$this->assertSame([['columnId' => 10, 'operator' => 'is-lower-than-or-equal', 'value' => $expected, 'literal' => true]], $criteria['filter'][0]);
+	}
+
 	public function testMetaDatesAcceptAnIsoTimeSeparator(): void {
 		$criteria = $this->resolve(['filter' => [
 			'createdAt' => ['is-greater-than' => '2026-01-01T08:30'],
@@ -253,6 +292,12 @@ class RowQueryResolverTest extends TestCase {
 		], $criteria['filter'][0]);
 	}
 
+	public function testAMetaDateDropsFractionsOfASecond(): void {
+		$criteria = $this->resolve(['filter' => ['createdAt' => ['is-greater-than' => '2026-12-24T13:00:00.5']]]);
+
+		$this->assertSame('2026-12-24T13:00:00', $criteria['filter'][0][0]['value']);
+	}
+
 	public static function metaDateWithAnOffsetProvider(): array {
 		return [
 			'Z' => ['2026-10-16T12:30:00Z', '2026-10-16 12:30:00'],
@@ -261,6 +306,8 @@ class RowQueryResolverTest extends TestCase {
 			'a negative offset across midnight' => ['2026-10-15T19:00-05:30', '2026-10-16 00:30:00'],
 			'a space and minutes only' => ['2026-01-01 00:15+01:00', '2025-12-31 23:15:00'],
 			'the largest offset' => ['2026-01-01T14:00+14:00', '2026-01-01 00:00:00'],
+			'milliseconds and Z, as JavaScript writes it' => ['2026-12-24T13:00:00.000Z', '2026-12-24 13:00:00'],
+			'fractions and an offset' => ['2026-12-24T13:00:00.123+00:00', '2026-12-24 13:00:00'],
 		];
 	}
 

@@ -798,7 +798,7 @@ Feature: APIv2
     Then the listed objects have exactly the properties "name,meeting,starts,website,project"
     And the listed object of row "first" has following values
       | name          | "AHA"                   |
-      | meeting       | "2026-10-16T14:30:00+00:00" |
+      | meeting       | "2026-10-16T14:30:00"   |
       | starts        | "09:30"                 |
       | website       | {"title":"Nextcloud","url":"https://nextcloud.com","providerId":"url"} |
     And the listed object of row "first" has the row id of row "target" as "project"
@@ -820,7 +820,7 @@ Feature: APIv2
     And the listed objects have exactly the properties "name,meeting,starts,website,project"
     And the listed object of row "first" has following values
       | name          | "AHA"                   |
-      | meeting       | "2026-10-16T14:30:00+00:00" |
+      | meeting       | "2026-10-16T14:30:00"   |
     And the listed object of row "first" has the row id of row "target" as "project"
     When user "participant1-v2" gets row "first" of view "object-view" using v2 in the object shape
     Then the reported status is 200

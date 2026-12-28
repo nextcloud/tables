@@ -13,10 +13,13 @@ use InvalidArgumentException;
 
 /**
  * A row written in the object shape: values keyed by the technical names of the columns.
- * An `@self` block, as the object shape returns it, is accepted and ignored: its id and
- * uuid are read-only, the row written is the one named by the row id in the path.
+ * An `@self` block, as the object shape returns it, is accepted: its id and uuid are
+ * read-only and ignored, the row written is the one named by the row id in the path; its
+ * updatedAt, on an update, has to be the time the row was last changed.
  */
 final class RowObjectInput {
+	public const SELF_KEY = '@self';
+
 	/**
 	 * @param array<array-key, mixed> $values
 	 * @throws InvalidArgumentException when a property name is a number, as in a list; a

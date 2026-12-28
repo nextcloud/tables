@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Service;
 
 use OCA\Tables\Db\Column;
+use OCA\Tables\Db\RowCellUsergroupMapper;
 use OCA\Tables\Db\RowSleeveMapper;
 use OCA\Tables\Helper\InstanceTimezone;
 use OCA\Tables\Model\RowObjectInput;
@@ -32,7 +33,7 @@ class RowObjectInputConverterTest extends TestCase {
 		$config->method('getSystemValueString')->with('default_timezone', 'UTC')->willReturn('Europe/Amsterdam');
 		$instanceTimezone = new InstanceTimezone($config);
 		$this->rowSleeveMapper = $this->createMock(RowSleeveMapper::class);
-		$serializer = new RowObjectSerializer($this->rowSleeveMapper, $instanceTimezone, $this->createMock(LoggerInterface::class));
+		$serializer = new RowObjectSerializer($this->rowSleeveMapper, $this->createMock(RowCellUsergroupMapper::class), $this->createMock(LoggerInterface::class));
 		$this->converter = new RowObjectInputConverter($instanceTimezone, $serializer);
 	}
 
@@ -65,8 +66,20 @@ class RowObjectInputConverterTest extends TestCase {
 		$this->assertSame([1 => '2026-01-16 13:30'], $this->convert(['datetime' => '2026-01-16T12:30:00+00:00'], $column)['cells']);
 	}
 
-	public function testDatetimeWithoutOffsetIsReadInTheInstanceTimezone(): void {
-		$this->assertSame([1 => '2026-10-16 14:30'], $this->convert(['datetime' => '2026-10-16T14:30'], $this->column(1, Column::TYPE_DATETIME))['cells']);
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public static function datetimeWithoutOffset(): array {
+		return [
+			'to the minute' => ['2026-10-16T14:30'],
+			'with seconds' => ['2026-10-16T14:30:00'],
+			'in the stored form' => ['2026-10-16 14:30'],
+		];
+	}
+
+	#[DataProvider('datetimeWithoutOffset')]
+	public function testDatetimeWithoutOffsetIsReadInTheInstanceTimezone(string $value): void {
+		$this->assertSame([1 => '2026-10-16 14:30'], $this->convert(['datetime' => $value], $this->column(1, Column::TYPE_DATETIME))['cells']);
 	}
 
 	public function testInvalidDatetimeIsReported(): void {
@@ -117,9 +130,11 @@ class RowObjectInputConverterTest extends TestCase {
 		return [
 			'a link the UI stored' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['title' => 'Nextcloud', 'url' => 'https://nextcloud.com/a/b', 'providerId' => 'url'], $uiLink],
 			'a link without the title and provider the reader fills in' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['url' => 'https://nextcloud.com'], '{"value":"https://nextcloud.com"}'],
-			'a link stored as a plain URL' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, 'https://nextcloud.com', 'https://nextcloud.com'],
+			'a link stored as a plain URL' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['title' => 'https://nextcloud.com', 'url' => 'https://nextcloud.com', 'providerId' => 'url'], 'https://nextcloud.com'],
 			'a datetime with another offset' => [Column::TYPE_DATETIME, '', '2026-10-16T12:30:00Z', '2026-10-16 14:30'],
-			'a datetime with seconds' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:15+02:00', '2026-10-16 14:30:15'],
+			'a datetime without an offset' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:00', '2026-10-16 14:30'],
+			'a datetime in its stored form' => [Column::TYPE_DATETIME, '', '2026-10-16 14:30', '2026-10-16 14:30'],
+			'a datetime with seconds' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:15', '2026-10-16 14:30:15'],
 			'a datetime in the daylight saving gap' => [Column::TYPE_DATETIME, '', '2026-03-29T03:30:00+02:00', '2026-03-29 02:30'],
 			'a datetime in an unknown format' => [Column::TYPE_DATETIME, '', 'soon', 'soon'],
 			'a number as a string' => [Column::TYPE_NUMBER, '', '41', 41.0],
@@ -195,7 +210,7 @@ class RowObjectInputConverterTest extends TestCase {
 	}
 
 	private function isReadAs(Column $column, mixed $given, mixed $stored): bool {
-		$name = RowObjectInputConverter::nameOf($column);
+		$name = $column->objectShapeName();
 		return $this->converter->findValuesAsRead([$name => $given], [$name => $column], [$column->getId() => $stored]) === [$name => true];
 	}
 
@@ -225,9 +240,80 @@ class RowObjectInputConverterTest extends TestCase {
 		$this->assertSame([1 => '2026-10-16', 2 => '14:30'], $result['cells']);
 	}
 
+	private function linkColumn(?string $allowedPattern): Column {
+		$column = $this->column(1, Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK);
+		$column->setTextAllowedPattern($allowedPattern);
+		return $column;
+	}
+
 	public function testLinkObjectBecomesTheStoredLinkJson(): void {
-		$result = $this->convert(['text_link' => ['title' => 'Nextcloud', 'url' => 'https://nextcloud.com', 'providerId' => 'url']], $this->column(1, Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK));
+		$result = $this->convert(['text_link' => ['title' => 'Nextcloud', 'url' => 'https://nextcloud.com', 'providerId' => 'url']], $this->linkColumn('url,files'));
 		$this->assertSame(['title' => 'Nextcloud', 'value' => 'https://nextcloud.com', 'providerId' => 'url'], json_decode($result['cells'][1], true));
+	}
+
+	/**
+	 * @return array<string, array{?string}>
+	 */
+	public static function patternWithoutProviders(): array {
+		return [
+			'no pattern' => [null],
+			'an empty pattern' => [''],
+		];
+	}
+
+	#[DataProvider('patternWithoutProviders')]
+	public function testALinkColumnWithoutProvidersTakesUrlLinks(?string $allowedPattern): void {
+		$column = $this->linkColumn($allowedPattern);
+		$expected = [1 => json_encode(['title' => 'https://nextcloud.com', 'value' => 'https://nextcloud.com'])];
+		$this->assertSame($expected, $this->convert(['text_link' => ['url' => 'https://nextcloud.com', 'providerId' => 'url']], $column)['cells']);
+		$this->assertSame($expected, $this->convert(['text_link' => ['url' => 'https://nextcloud.com']], $column)['cells']);
+		$this->assertSame($expected, $this->convert(['text_link' => 'https://nextcloud.com'], $column)['cells']);
+		$this->assertSame(['text_link' => 'This column does not accept links of the provider "files".'], $this->convert(['text_link' => ['url' => 'https://nextcloud.com', 'providerId' => 'files']], $column)['errors']);
+	}
+
+	public function testALinkOfAProviderTheColumnDoesNotAllowIsReported(): void {
+		$column = $this->linkColumn('files');
+		$this->assertSame(['text_link' => 'This column does not accept links of the provider "url".'], $this->convert(['text_link' => 'https://nextcloud.com'], $column)['errors']);
+		$this->assertSame([1 => json_encode(['title' => 'Doc', 'value' => 'https://cloud.example/f/1', 'providerId' => 'files'])], $this->convert(['text_link' => ['title' => 'Doc', 'url' => 'https://cloud.example/f/1', 'providerId' => 'files']], $column)['cells']);
+	}
+
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public static function wholeUrl(): array {
+		return [
+			'a port' => ['https://example.com:8080/path'],
+			'a query after the host' => ['https://example.com?q=1'],
+			'a local host' => ['https://nextcloud.local/apps'],
+			'a long top-level domain' => ['https://example.museum/x'],
+			'a fragment' => ['http://example.com/#top'],
+		];
+	}
+
+	#[DataProvider('wholeUrl')]
+	public function testAUrlIsStoredWhole(string $url): void {
+		$result = $this->convert(['text_link' => $url], $this->linkColumn('url'));
+		$this->assertSame(['title' => $url, 'value' => $url, 'providerId' => 'url'], json_decode($result['cells'][1], true));
+	}
+
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public static function notAUrl(): array {
+		return [
+			'text around a URL' => ['see https://example.com now'],
+			'no scheme' => ['example.com'],
+			'another scheme' => ['ftp://example.com'],
+			'no host' => ['https://'],
+			'a link as JSON' => ['{"title":"Nextcloud","value":"https://nextcloud.com"}'],
+		];
+	}
+
+	#[DataProvider('notAUrl')]
+	public function testAStringThatIsNotAWholeUrlIsReported(string $value): void {
+		$result = $this->convert(['text_link' => $value], $this->linkColumn('url'));
+		$this->assertSame([], $result['cells']);
+		$this->assertArrayHasKey('text_link', $result['errors']);
 	}
 
 	public function testLinkWithoutUrlIsReported(): void {
@@ -253,8 +339,67 @@ class RowObjectInputConverterTest extends TestCase {
 
 	public function testNumericStringIsPassedOnAsANumber(): void {
 		$column = $this->column(1, Column::TYPE_NUMBER);
+		$column->setNumberDecimals(1);
 		$this->assertSame([1 => 0.0], $this->convert(['number' => '0.0'], $column)['cells']);
 		$this->assertSame([1 => -1.5], $this->convert(['number' => '-1.5'], $column)['cells']);
+	}
+
+	/**
+	 * @return array<string, array{?int, int|float|string, ?string}>
+	 */
+	public static function numberAndDecimals(): array {
+		return [
+			'a whole number without decimals' => [null, 123456789, null],
+			'a decimal without decimals' => [null, 123456789.123456, 'Expected a whole number, this column has no decimals.'],
+			'a decimal string without decimals' => [0, '1.5', 'Expected a whole number, this column has no decimals.'],
+			'a decimal with a zero fraction' => [0, 2.0, null],
+			'as many decimals as the column' => [2, 1.25, null],
+			'fewer decimals than the column' => [2, '1.5', null],
+			'more decimals than the column' => [2, 1.255, 'Expected a number with at most 2 decimals.'],
+			'more decimals as a string' => [2, '0.001', 'Expected a number with at most 2 decimals.'],
+		];
+	}
+
+	#[DataProvider('numberAndDecimals')]
+	public function testANumberHasAtMostTheDecimalsOfItsColumn(?int $decimals, int|float|string $value, ?string $error): void {
+		$column = $this->column(1, Column::TYPE_NUMBER, '', 'number');
+		if ($decimals !== null) {
+			$column->setNumberDecimals($decimals);
+		}
+		$result = $this->convert(['number' => $value], $column);
+		$this->assertSame($error === null ? [] : ['number' => $error], $result['errors']);
+		$this->assertSame($error === null ? [1 => is_string($value) ? (float)$value : $value] : [], $result['cells']);
+	}
+
+	/**
+	 * @return array<string, array{string, int|float|string, bool}>
+	 */
+	public static function starsAndProgress(): array {
+		return [
+			'stars' => ['stars', 3, true],
+			'no stars' => ['stars', 0, true],
+			'five stars' => ['stars', '5', true],
+			'a decimal of stars' => ['stars', 2.7, false],
+			'a decimal string of stars' => ['stars', '3.9', false],
+			'six stars' => ['stars', 6, false],
+			'negative stars' => ['stars', -1, false],
+			'progress' => ['progress', 55, true],
+			'full progress' => ['progress', 100.0, true],
+			'a decimal of progress' => ['progress', 55.5, false],
+			'progress above 100' => ['progress', 101, false],
+		];
+	}
+
+	#[DataProvider('starsAndProgress')]
+	public function testStarsAndProgressTakeAWholeNumberInTheirRange(string $subtype, int|float|string $value, bool $isAccepted): void {
+		$column = $this->column(1, Column::TYPE_NUMBER, $subtype, 'number');
+		$column->setNumberDecimals(2);
+		$result = $this->convert(['number' => $value], $column);
+		if ($isAccepted) {
+			$this->assertSame([], $result['errors']);
+			return;
+		}
+		$this->assertSame(['number' => 'Expected a whole number from 0 to ' . ($subtype === 'stars' ? 5 : 100) . '.'], $result['errors']);
 	}
 
 	public function testNonNumericNumberIsReported(): void {
@@ -266,6 +411,15 @@ class RowObjectInputConverterTest extends TestCase {
 		$result = $this->convert(['relation' => self::TARGET_UUID], $this->column(1, Column::TYPE_RELATION));
 		$this->assertSame([1 => self::TARGET_UUID], $result['cells']);
 		$this->assertSame([], $result['errors']);
+	}
+
+	public function testAnEmptyRelationClearsIt(): void {
+		$this->assertSame([1 => null], $this->convert(['relation' => ''], $this->column(1, Column::TYPE_RELATION))['cells']);
+	}
+
+	public function testALinkWithAnEmptyTitleHasTheUrlAsItsTitle(): void {
+		$result = $this->convert(['text_link' => ['title' => '', 'url' => 'https://nextcloud.com']], $this->linkColumn('url'));
+		$this->assertSame(['title' => 'https://nextcloud.com', 'value' => 'https://nextcloud.com', 'providerId' => 'url'], json_decode($result['cells'][1], true));
 	}
 
 	public function testRelationByRowIdOrLabelIsPassedOn(): void {
@@ -335,19 +489,37 @@ class RowObjectInputConverterTest extends TestCase {
 	 */
 	public static function columnStoringOneValue(): array {
 		return [
-			'text line' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINE],
-			'long text' => [Column::TYPE_TEXT, 'long'],
-			'date' => [Column::TYPE_DATETIME, Column::SUBTYPE_DATETIME_DATE],
-			'time' => [Column::TYPE_DATETIME, Column::SUBTYPE_DATETIME_TIME],
-			'single selection' => [Column::TYPE_SELECTION, ''],
+			'text line' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINE, 'Expected a text.'],
+			'long text' => [Column::TYPE_TEXT, 'long', 'Expected a text.'],
+			'date' => [Column::TYPE_DATETIME, Column::SUBTYPE_DATETIME_DATE, 'Unexpected value type for this column.'],
+			'time' => [Column::TYPE_DATETIME, Column::SUBTYPE_DATETIME_TIME, 'Unexpected value type for this column.'],
+			'single selection' => [Column::TYPE_SELECTION, '', 'Unexpected value type for this column.'],
 		];
 	}
 
 	#[DataProvider('columnStoringOneValue')]
-	public function testListIsRefusedForAColumnThatStoresOneValue(string $type, string $subtype): void {
+	public function testListIsRefusedForAColumnThatStoresOneValue(string $type, string $subtype, string $error): void {
 		$result = $this->convert(['value' => ['a']], $this->column(1, $type, $subtype, 'value'));
 		$this->assertSame([], $result['cells']);
-		$this->assertSame(['value' => 'Unexpected value type for this column.'], $result['errors']);
+		$this->assertSame(['value' => $error], $result['errors']);
+	}
+
+	/**
+	 * @return array<string, array{string, mixed}>
+	 */
+	public static function textThatIsNotAString(): array {
+		return [
+			'integer for a text line' => [Column::SUBTYPE_TEXT_LINE, 123456],
+			'float for a long text' => ['long', 1.5],
+			'boolean for a rich text' => ['rich', true],
+		];
+	}
+
+	#[DataProvider('textThatIsNotAString')]
+	public function testATextColumnTakesOnlyAString(string $subtype, mixed $value): void {
+		$column = $this->column(1, Column::TYPE_TEXT, $subtype, 'text');
+		$this->assertSame(['text' => 'Expected a text.'], $this->convert(['text' => $value], $column)['errors']);
+		$this->assertSame([1 => '123456'], $this->convert(['text' => '123456'], $column)['cells']);
 	}
 
 	public function testSelfIsIgnoredAndUnknownPropertiesAreReported(): void {

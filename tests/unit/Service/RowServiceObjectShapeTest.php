@@ -12,12 +12,15 @@ namespace OCA\Tables\Tests\Unit\Service;
 use OCA\Tables\Activity\ActivityManager;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Db\Row2;
+use OCA\Tables\Db\RowCellUsergroupMapper;
 use OCA\Tables\Db\Table;
 use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
 use OCA\Tables\Db\ViewMapper;
 use OCA\Tables\Errors\BadRequestError;
+use OCA\Tables\Errors\ConflictError;
 use OCA\Tables\Errors\RowValidationError;
+use OCA\Tables\Event\RowUpdatedEvent;
 use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Helper\InstanceTimezone;
 use OCA\Tables\Model\RowDataInput;
@@ -61,6 +64,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	private RowService $rowService;
 	private RowObjectSerializer $serializer;
 	private ViewMapper&MockObject $viewMapper;
+	private IEventDispatcher&MockObject $eventDispatcher;
 	/** @var array<string, Column> */
 	private array $columnsByName = [];
 
@@ -88,6 +92,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->columnsByName['status']->setSelectionOptions(json_encode([['id' => 0, 'label' => 'Active'], ['id' => 1, 'label' => 'Inactive'], ['id' => 2, 'label' => 'Pending']]));
 		$this->columnsByName['skills']->setSelectionOptions(json_encode([['id' => 0, 'label' => 'PHP'], ['id' => 1, 'label' => 'JavaScript'], ['id' => 2, 'label' => 'SQL']]));
 		$this->columnsByName['website']->setTextAllowedPattern('url');
+		$this->columnsByName['score']->setNumberDecimals(1);
 		$this->columnsByName['mentor']->setCustomSettings(json_encode([
 			Column::RELATION_TYPE => Column::RELATION_TYPE_TABLE,
 			Column::RELATION_TARGET_ID => self::$testTableId,
@@ -124,7 +129,8 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		);
 
 		$this->viewMapper = $this->createMock(ViewMapper::class);
-		$this->serializer = new RowObjectSerializer($this->rowSleeveMapper, $instanceTimezone, $this->logger);
+		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
+		$this->serializer = new RowObjectSerializer($this->rowSleeveMapper, $this->createMock(RowCellUsergroupMapper::class), $this->logger);
 		$this->rowService = new RowService(
 			$this->logger,
 			'test_user',
@@ -133,7 +139,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 			$this->viewMapper,
 			$tableMapper,
 			$this->mapper,
-			$this->createMock(IEventDispatcher::class),
+			$this->eventDispatcher,
 			$columnsHelper,
 			$this->createMock(ActivityManager::class),
 			$this->createMock(NotificationHelper::class),
@@ -241,6 +247,16 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSame($first, $this->readObject($created->getId())['mentor']);
 	}
 
+	public function testAnEmptyRelationClearsItAlsoWhenATargetHasNoLabel(): void {
+		$this->storeRow(['age' => 1]);
+		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Vera']));
+		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Vic', 'mentor' => $target->getId()]));
+
+		$this->rowService->updateSet($created->getId(), null, new RowObjectInput(['mentor' => '']), 'test_user', self::$testTableId);
+
+		$this->assertNull($this->readObject($created->getId())['mentor']);
+	}
+
 	public function testListForATextColumnIsReported(): void {
 		$this->assertSame(['name'], array_keys($this->errorsOfCreating(['name' => ['a']])));
 	}
@@ -306,7 +322,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		]));
 
 		$read = $this->readObject($created->getId());
-		$this->assertSame('2026-10-16T14:30:00+02:00', $read['birthday']);
+		$this->assertSame('2026-10-16T14:30:00', $read['birthday']);
 		$this->assertTrue($read['is_available']);
 		$this->assertSame([0, 2], $read['skills']);
 		$this->assertSame(1, $read['status']);
@@ -342,32 +358,40 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSameObject($read, $this->readObject($created->getId()));
 	}
 
-	public function testWriteBackAfterTheRelationTargetWasDeletedClearsTheRelation(): void {
+	/**
+	 * A row with a relation to a row that no longer exists, as a relation cell stored without
+	 * a check of its target, and the deleted row.
+	 *
+	 * @return array{Row2, int}
+	 */
+	private function rowWithARelationToADeletedRow(): array {
 		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Gone']));
-		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Ida', 'mentor' => $target->getId()]));
 		$this->mapper->delete($target);
+		return [$target, $this->storeRow(['name' => 'Ida', 'mentor' => $target->getId()])];
+	}
 
-		$read = $this->readObject($created->getId());
+	public function testWriteBackAfterTheRelationTargetWasDeletedClearsTheRelation(): void {
+		[$target, $createdId] = $this->rowWithARelationToADeletedRow();
+
+		$read = $this->readObject($createdId);
 		$this->assertNull($read['mentor']);
-		$this->assertEquals($target->getId(), $this->storedValue($created->getId(), 'mentor'));
+		$this->assertEquals($target->getId(), $this->storedValue($createdId, 'mentor'));
 
-		$this->rowService->updateSet($created->getId(), null, new RowObjectInput($read), 'test_user', self::$testTableId);
+		$this->rowService->updateSet($createdId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
 
-		$this->assertNull($this->readObject($created->getId())['mentor']);
-		$this->assertNull($this->storedValue($created->getId(), 'mentor'));
+		$this->assertNull($this->readObject($createdId)['mentor']);
+		$this->assertNull($this->storedValue($createdId, 'mentor'));
 	}
 
 	public function testWriteBackOfADeletedReadOnlyRelationTargetSucceeds(): void {
-		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Gone']));
-		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Ida', 'mentor' => $target->getId()]));
-		$this->mapper->delete($target);
+		[$target, $createdId] = $this->rowWithARelationToADeletedRow();
 		$this->useView(['mentor']);
 
-		$read = $this->readObject($created->getId());
-		$this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$read = $this->readObject($createdId);
+		$this->rowService->updateSet($createdId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
 
-		$this->assertNull($this->readObject($created->getId())['mentor']);
-		$this->assertEquals($target->getId(), $this->storedValue($created->getId(), 'mentor'));
+		$this->assertNull($this->readObject($createdId)['mentor']);
+		$this->assertEquals($target->getId(), $this->storedValue($createdId, 'mentor'));
 	}
 
 	/**
@@ -382,24 +406,22 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 
 	#[DataProvider('mandatoryRelation')]
 	public function testWriteBackOfADeletedMandatoryRelationTargetKeepsTheRelation(bool $mandatoryInTable, bool $mandatoryInView): void {
-		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Gone']));
-		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Ida', 'mentor' => $target->getId()]));
-		$this->mapper->delete($target);
+		[$target, $createdId] = $this->rowWithARelationToADeletedRow();
 		$this->columnsByName['mentor']->setMandatory($mandatoryInTable);
 		$this->useView([], $mandatoryInView ? ['mentor'] : []);
 
-		$read = $this->readObject($created->getId());
+		$read = $this->readObject($createdId);
 		$read['name'] = 'Ida B';
-		$this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$this->rowService->updateSet($createdId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
 
-		$this->assertSame('Ida B', $this->readObject($created->getId())['name']);
-		$this->assertEquals($target->getId(), $this->storedValue($created->getId(), 'mentor'));
+		$this->assertSame('Ida B', $this->readObject($createdId)['name']);
+		$this->assertEquals($target->getId(), $this->storedValue($createdId, 'mentor'));
 	}
 
 	public function testWriteBackOfALinkStoredAsAPlainUrlLeavesItAsItIs(): void {
 		$rowId = $this->storeRow(['name' => 'Lea', 'website' => 'https://nextcloud.com/legacy']);
 		$read = $this->readObject($rowId);
-		$this->assertSame('https://nextcloud.com/legacy', $read['website']);
+		$this->assertSame(['title' => 'https://nextcloud.com/legacy', 'url' => 'https://nextcloud.com/legacy', 'providerId' => 'url'], $read['website']);
 
 		$updated = $this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
 
@@ -622,7 +644,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	private function useView(array $readOnlyNames, array $mandatoryNames = []): void {
 		$settings = [];
 		foreach (array_values($this->columnsByName) as $index => $column) {
-			$name = RowObjectInputConverter::nameOf($column);
+			$name = $column->objectShapeName();
 			$settings[] = ['columnId' => $column->getId(), 'order' => $index + 1, 'readonly' => in_array($name, $readOnlyNames, true), 'mandatory' => in_array($name, $mandatoryNames, true)];
 		}
 		$view = new View();
@@ -718,8 +740,8 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		return [
 			'a user that no longer exists' => ['owner', [['id' => 'no_such_user', 'type' => 0]], [['id' => 'no_such_user', 'type' => 0, 'displayName' => 'no_such_user']]],
 			'a number above the lowered maximum' => ['age', 500, 500],
-			'a datetime with seconds' => ['birthday', '2026-10-16 14:30:15', '2026-10-16T14:30:15+02:00'],
-			'a datetime in the daylight saving gap' => ['birthday', '2026-03-29 02:30', '2026-03-29T03:30:00+02:00'],
+			'a datetime with seconds' => ['birthday', '2026-10-16 14:30:15', '2026-10-16T14:30:15'],
+			'a datetime in the daylight saving gap' => ['birthday', '2026-03-29 02:30', '2026-03-29T02:30:00'],
 			'a datetime in an unknown format' => ['birthday', 'soon', 'soon'],
 			'a selection option that no longer exists' => ['status', 5, 5],
 		];
@@ -784,6 +806,94 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 			$this->assertSame(['age' => 'This column is read-only in this view.'], $e->errors);
 		}
 		$this->assertEquals(500, $this->storedValue($rowId, 'age'));
+	}
+
+	public function testAWriteBackWithTheUpdatedAtAsReadIsWritten(): void {
+		$rowId = $this->storeRow(['name' => 'Olga', 'age' => 30]);
+		$read = $this->readObject($rowId);
+		$read['age'] = 31;
+
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+
+		$this->assertSame(31, $this->readObject($rowId)['age']);
+	}
+
+	public function testAWriteBackAfterAnotherChangeIsAConflict(): void {
+		$rowId = $this->storeRow(['name' => 'Olga', 'age' => 30]);
+		$read = $this->readObject($rowId);
+		$read['@self']['updatedAt'] = '2000-01-01T00:00:00Z';
+		$read['age'] = 31;
+
+		try {
+			$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+			$this->fail('A write based on an outdated read was accepted.');
+		} catch (ConflictError) {
+		}
+		$this->assertSame('Olga', $this->readObject($rowId)['name']);
+		$this->assertSame(30, $this->readObject($rowId)['age']);
+	}
+
+	public function testTheUpdatedAtIsComparedAsAMoment(): void {
+		$rowId = $this->storeRow(['name' => 'Olga']);
+		$read = $this->readObject($rowId);
+		$updatedAt = new \DateTimeImmutable($read['@self']['updatedAt']);
+		$read['@self']['updatedAt'] = $updatedAt->setTimezone(new \DateTimeZone('Europe/Amsterdam'))->format(\DateTimeInterface::ATOM);
+		$read['name'] = 'Olga B';
+
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+
+		$this->assertSame('Olga B', $this->readObject($rowId)['name']);
+	}
+
+	public function testAWriteWithoutUpdatedAtIsNotChecked(): void {
+		$rowId = $this->storeRow(['name' => 'Olga']);
+		$read = $this->readObject($rowId);
+		unset($read['@self']['updatedAt']);
+		$read['name'] = 'Olga B';
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+		$this->rowService->updateSet($rowId, null, new RowObjectInput(['name' => 'Olga C']), 'test_user', self::$testTableId);
+
+		$this->assertSame('Olga C', $this->readObject($rowId)['name']);
+	}
+
+	public function testAnUpdatedAtThatIsNotADatetimeIsReported(): void {
+		$rowId = $this->storeRow(['name' => 'Olga']);
+
+		try {
+			$this->rowService->updateSet($rowId, null, new RowObjectInput(['@self' => ['updatedAt' => 'yesterday-ish'], 'name' => 'Olga B']), 'test_user', self::$testTableId);
+			$this->fail('An updatedAt that is not a datetime was accepted.');
+		} catch (RowValidationError $e) {
+			$this->assertSame(['@self'], array_keys($e->errors));
+		}
+	}
+
+	public function testAnUnchangedWriteBackSendsNoUpdateEvent(): void {
+		$rowId = $this->storeRow(['name' => 'Emil', 'age' => 30]);
+		$read = $this->readObject($rowId);
+
+		$this->eventDispatcher->expects($this->never())->method('dispatchTyped');
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+	}
+
+	public function testAChangedWriteBackSendsAnUpdateEvent(): void {
+		$rowId = $this->storeRow(['name' => 'Emil', 'age' => 30]);
+		$read = $this->readObject($rowId);
+		$read['age'] = 31;
+
+		$this->eventDispatcher->expects($this->once())->method('dispatchTyped')->with($this->isInstanceOf(RowUpdatedEvent::class));
+		$this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
+	}
+
+	public function testANumberWithMoreDecimalsThanItsColumnIsReported(): void {
+		$rowId = $this->storeRow(['name' => 'Nina', 'age' => 30]);
+
+		try {
+			$this->rowService->updateSet($rowId, null, new RowObjectInput(['age' => 30.5, 'score' => 7.25]), 'test_user', self::$testTableId);
+			$this->fail('A number with more decimals than its column was accepted.');
+		} catch (RowValidationError $e) {
+			$this->assertSame(['age', 'score'], array_keys($e->errors));
+		}
+		$this->assertSame(30, $this->readObject($rowId)['age']);
 	}
 
 	/**

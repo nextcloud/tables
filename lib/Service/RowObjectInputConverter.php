@@ -25,10 +25,12 @@ use OCA\Tables\Model\RowObjectInput;
  * that this class would refuse, such as a datetime with seconds, can be written back.
  */
 class RowObjectInputConverter {
-	private const SELF_KEY = '@self';
 	private const ISO_DATETIME_PATTERN = '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/';
-	/** the subtype multi-selections are stored with, which Column::SUBTYPE_SELECTION_MULTI does not match */
-	private const SUBTYPE_SELECTION_MULTI = 'multi';
+	private const SUBTYPE_NUMBER_STARS = 'stars';
+	private const SUBTYPE_NUMBER_PROGRESS = 'progress';
+	/** the highest value of the number subtypes that take a whole number in a fixed range */
+	private const SUBTYPE_NUMBER_MAXIMUM = [self::SUBTYPE_NUMBER_STARS => 5, self::SUBTYPE_NUMBER_PROGRESS => 100];
+	private const LINK_PROVIDER_URL = 'url';
 
 	public function __construct(
 		private readonly InstanceTimezone $instanceTimezone,
@@ -43,14 +45,14 @@ class RowObjectInputConverter {
 	public function toCells(RowObjectInput $input, array $columns): array {
 		$columnsByName = [];
 		foreach ($columns as $column) {
-			$columnsByName[self::nameOf($column)] = $column;
+			$columnsByName[$column->objectShapeName()] = $column;
 		}
 
 		$cells = new RowDataInput();
 		$errors = [];
 		foreach ($input->values as $name => $value) {
 			$name = (string)$name;
-			if ($name === self::SELF_KEY) {
+			if ($name === RowObjectInput::SELF_KEY) {
 				continue;
 			}
 			$column = $columnsByName[$name] ?? null;
@@ -119,7 +121,7 @@ class RowObjectInputConverter {
 	}
 
 	private function matchesRead(Column $column, mixed $given, mixed $stored, mixed $read): bool {
-		if ($column->getType() === Column::TYPE_RELATION && $read !== null && !self::isEmpty($given)) {
+		if ($column->getType() === Column::TYPE_RELATION && $read !== null && !self::isEmptyValue($given)) {
 			// only an int is the row id here; a string may be a label, which the relation type
 			// looks up before an id, so it is never taken as unchanged and is resolved on write
 			return is_int($given) && $given === (int)$stored;
@@ -127,7 +129,10 @@ class RowObjectInputConverter {
 		return $this->comparable($column, $given) === $this->comparable($column, $read);
 	}
 
-	private static function isEmpty(mixed $value): bool {
+	/**
+	 * Whether a value stands for an empty cell.
+	 */
+	public static function isEmptyValue(mixed $value): bool {
 		return $value === null || $value === '' || $value === [];
 	}
 
@@ -136,10 +141,10 @@ class RowObjectInputConverter {
 	 * identical.
 	 */
 	private function comparable(Column $column, mixed $value): mixed {
-		if (self::isEmpty($value)) {
+		if (self::isEmptyValue($value)) {
 			return null;
 		}
-		if ($this->isPlainDatetime($column) && is_string($value) && preg_match(self::ISO_DATETIME_PATTERN, $value) === 1) {
+		if (RowObjectSerializer::isDatetimeColumn($column) && is_string($value) && preg_match(self::ISO_DATETIME_PATTERN, $value) === 1) {
 			try {
 				return (new DateTimeImmutable($value, $this->instanceTimezone->get()))->format('U.u');
 			} catch (\Exception) {
@@ -182,20 +187,6 @@ class RowObjectInputConverter {
 		return $value;
 	}
 
-	private function isPlainDatetime(Column $column): bool {
-		return $column->getType() === Column::TYPE_DATETIME
-			&& !in_array($column->getSubtype(), [Column::SUBTYPE_DATETIME_DATE, Column::SUBTYPE_DATETIME_TIME], true);
-	}
-
-	/**
-	 * The name a column has in the object shape: its technical name, or `column_{id}`
-	 * for a column that has none.
-	 */
-	public static function nameOf(Column $column): string {
-		$technicalName = $column->getTechnicalName();
-		return $technicalName !== null && $technicalName !== '' ? $technicalName : 'column_' . $column->getId();
-	}
-
 	/**
 	 * @return array{value: array|string|int|float|null, error: ?string}
 	 */
@@ -204,13 +195,14 @@ class RowObjectInputConverter {
 			return ['value' => null, 'error' => null];
 		}
 		return match (true) {
-			$this->isPlainDatetime($column) => $this->datetime($value),
-			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($value),
-			$column->getType() === Column::TYPE_NUMBER => $this->number($value),
+			RowObjectSerializer::isDatetimeColumn($column) => $this->datetime($value),
+			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($column, $value),
+			$column->getType() === Column::TYPE_NUMBER => $this->number($column, $value),
 			$column->getType() === Column::TYPE_RELATION => $this->relation($value),
 			$column->getType() === Column::TYPE_USERGROUP => $this->usergroups($value),
 			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_SELECTION_CHECK => $this->check($value),
-			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === self::SUBTYPE_SELECTION_MULTI => $this->selectionList($value),
+			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_MULTI => $this->selectionList($value),
+			$column->getType() === Column::TYPE_TEXT => $this->text($value),
 			default => $this->scalar($value),
 		};
 	}
@@ -257,40 +249,81 @@ class RowObjectInputConverter {
 	}
 
 	/**
-	 * A link as {title, url, providerId}, or a text the link column already accepts.
+	 * A link as {title, url, providerId}, or a URL as a string, which is a link of the
+	 * provider "url". A link without a title, or with an empty one, has the URL as its title. The provider has to be one the column
+	 * allows; a column that allows none takes links of the provider "url". Such a link is
+	 * stored without a provider, which is read as "url", since the column type refuses a
+	 * provider that is not in the list of the column.
 	 *
 	 * @return array{value: ?string, error: ?string}
 	 */
-	private function link(mixed $value): array {
+	private function link(Column $column, mixed $value): array {
 		if (is_string($value)) {
-			return ['value' => $value, 'error' => null];
+			if (!self::isUrl($value)) {
+				return ['value' => null, 'error' => 'Expected a link as {"title": ..., "url": ...} or an http or https URL.'];
+			}
+			$value = ['url' => $value];
 		}
 		if (!is_array($value) || !isset($value['url']) || !is_string($value['url'])
 			|| (isset($value['title']) && !is_string($value['title']))
 			|| (isset($value['providerId']) && !is_string($value['providerId']))) {
-			return ['value' => null, 'error' => 'Expected a link as {"title": ..., "url": ...} or a URL.'];
+			return ['value' => null, 'error' => 'Expected a link as {"title": ..., "url": ...} or an http or https URL.'];
+		}
+		$providerId = $value['providerId'] ?? self::LINK_PROVIDER_URL;
+		$allowedProviders = array_values(array_filter(explode(',', $column->getTextAllowedPattern() ?? ''), static fn (string $provider): bool => $provider !== ''));
+		if ($allowedProviders === [] ? $providerId !== self::LINK_PROVIDER_URL : !in_array($providerId, $allowedProviders, true)) {
+			return ['value' => null, 'error' => sprintf('This column does not accept links of the provider "%s".', $providerId)];
 		}
 		$link = [
-			'title' => $value['title'] ?? $value['url'],
+			'title' => ($value['title'] ?? '') !== '' ? $value['title'] : $value['url'],
 			'value' => $value['url'],
-			'providerId' => $value['providerId'] ?? 'url',
 		];
+		if ($allowedProviders !== []) {
+			$link['providerId'] = $providerId;
+		}
 		return ['value' => (string)json_encode($link), 'error' => null];
 	}
 
 	/**
-	 * A number, or a numeric string, which is passed on as a number.
+	 * Whether the whole string is an http or https URL with a host.
+	 */
+	private static function isUrl(string $value): bool {
+		if (preg_match('/^https?:\/\/\S+$/i', $value) !== 1) {
+			return false;
+		}
+		$host = parse_url($value, PHP_URL_HOST);
+		return is_string($host) && $host !== '';
+	}
+
+	/**
+	 * A number, or a numeric string, which is passed on as a number. It may have at most as
+	 * many decimals as the column has, none when the column sets none. Stars and progress
+	 * take a whole number from 0 to 5 and from 0 to 100.
 	 *
 	 * @return array{value: int|float|null, error: ?string}
 	 */
-	private function number(mixed $value): array {
+	private function number(Column $column, mixed $value): array {
 		if ($value === '') {
 			return ['value' => null, 'error' => null];
 		}
 		if ((!is_int($value) && !is_float($value) && !is_string($value)) || !is_numeric($value)) {
 			return ['value' => null, 'error' => 'Expected a number.'];
 		}
-		return ['value' => is_string($value) ? (float)$value : $value, 'error' => null];
+		$number = is_string($value) ? (float)$value : $value;
+		$maximum = self::SUBTYPE_NUMBER_MAXIMUM[$column->getSubtype()] ?? null;
+		if ($maximum !== null) {
+			if (round($number) != $number || $number < 0 || $number > $maximum) {
+				return ['value' => null, 'error' => sprintf('Expected a whole number from 0 to %d.', $maximum)];
+			}
+			return ['value' => $number, 'error' => null];
+		}
+		$decimals = max(0, (int)$column->getNumberDecimals());
+		if (round($number, $decimals) != $number) {
+			return ['value' => null, 'error' => $decimals === 0
+				? 'Expected a whole number, this column has no decimals.'
+				: sprintf('Expected a number with at most %d decimals.', $decimals)];
+		}
+		return ['value' => $number, 'error' => null];
 	}
 
 	/**
@@ -299,11 +332,14 @@ class RowObjectInputConverter {
 	 * the first row with a matching label wins; an integer never matches a label, so it is
 	 * always a row id, while a numeric string is tried as a label first. A uuid is not looked
 	 * up: it is a string like any other, so a value that names no row gets the error of the
-	 * relation column.
+	 * relation column. An empty string clears the relation, as null does.
 	 *
 	 * @return array{value: int|string|null, error: ?string}
 	 */
 	private function relation(mixed $value): array {
+		if ($value === '') {
+			return ['value' => null, 'error' => null];
+		}
 		if (!is_int($value) && !is_string($value)) {
 			return ['value' => null, 'error' => 'Expected the row id or label of a row.'];
 		}
@@ -361,6 +397,19 @@ class RowObjectInputConverter {
 			$optionIds[] = $optionId;
 		}
 		return ['value' => $optionIds, 'error' => null];
+	}
+
+	/**
+	 * A text, which is stored as given; a number is refused, since a text column reads it
+	 * as a string and its length limit applies to strings.
+	 *
+	 * @return array{value: ?string, error: ?string}
+	 */
+	private function text(mixed $value): array {
+		if (is_string($value)) {
+			return ['value' => $value, 'error' => null];
+		}
+		return ['value' => null, 'error' => 'Expected a text.'];
 	}
 
 	/**

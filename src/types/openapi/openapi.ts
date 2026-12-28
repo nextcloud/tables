@@ -1525,10 +1525,21 @@ export type components = {
                 };
             };
         };
+        readonly RowCellInput: {
+            /** Format: int64 */
+            readonly columnId: number;
+            readonly value: components["schemas"]["RowInputValue"] | null;
+        };
+        readonly RowInputValue: string | number | boolean | readonly number[] | components["schemas"]["RowLinkInput"] | readonly components["schemas"]["RowUsergroupInput"][];
         readonly RowLink: {
             readonly title: string;
             readonly url: string;
             readonly providerId: string;
+        };
+        readonly RowLinkInput: {
+            readonly title?: string;
+            readonly url: string;
+            readonly providerId?: string;
         };
         readonly RowObject: {
             readonly "@self": components["schemas"]["RowSelf"];
@@ -1569,11 +1580,28 @@ export type components = {
             readonly updatedBy: string | null;
             readonly updatedAt: string | null;
         };
+        readonly RowSelfInput: {
+            /** Format: int64 */
+            readonly id?: number;
+            readonly uuid?: string | null;
+            /** Format: int64 */
+            readonly tableId?: number;
+            readonly createdBy?: string | null;
+            readonly createdAt?: string | null;
+            readonly updatedBy?: string | null;
+            readonly updatedAt?: string | null;
+        };
         readonly RowUsergroup: {
             readonly id: string;
             /** Format: int64 */
             readonly type: number;
             readonly displayName: string;
+        };
+        readonly RowUsergroupInput: {
+            readonly id: string;
+            /** Format: int64 */
+            readonly type: number;
+            readonly displayName?: string;
         };
         readonly RowValidationError: {
             readonly message: string;
@@ -10253,15 +10281,15 @@ export interface operations {
                 readonly offset?: string | null;
                 /** @description The number of rows per page, an integer of at least 1, defaults to 25, a limit above 500 is lowered to 500 */
                 readonly limit?: string | null;
-                /** @description Comma separated technical names, column ids or meta fields (id, createdBy, createdAt, updatedBy, updatedAt), a minus sorts descending. Defaults to the sort of the table or view */
+                /** @description Comma separated technical names, column ids or meta fields (id, createdBy, createdAt, updatedBy, updatedAt), a minus sorts descending, at most 10 fields, each once. Defaults to the sort of the table or view */
                 readonly sort?: string | null;
-                /** @description Text to look for in the text cells and the selection labels */
+                /** @description Text to look for in the text cells, the title and URL of links and the selection labels */
                 readonly search?: string | null;
                 /** @description Comma separated technical names or column ids of the columns to return, the metadata of a row is always returned */
                 readonly fields?: string | null;
-                /** @description Filters as filter[field]=value or filter[field][operator]=value, all of which must match. A deep object in the query string (for example filter[age][is-greater-than]=30&filter[name]=jane), shown as a string because the API description cannot express nested query parameters. field is a technical name, a column id or a meta field; operator is one of the view filter operators that fit the field's type (without one: is-equal, or contains-item on multi-value columns; long and rich text need an operator such as contains); a value is compared as given and written as the column stores it: a decimal number; a row id for relations and id; YYYY-MM-DD HH:MM for date and time columns, YYYY-MM-DD for date columns, HH:MM for time columns; YYYY-MM-DD with an optional HH:MM or HH:MM:SS, after a space or a T, for createdAt and updatedAt, in UTC unless the time ends in Z or an offset such as +02:00 (written %2B02:00 in the query string, where + means a space), an exact moment, so compare those with is-greater-than and is-lower-than rather than is-equal; an option id for selections; true or false for checkboxes; a user, group or team id for usergroup columns, where is-equal matches a cell that holds only that id, whether as a user, a group or a team (an empty cell counts as the column default), and is-not-equal every other row */
+                /** @description Filters as filter[field]=value or filter[field][operator]=value, all of which must match. A deep object in the query string (for example filter[age][is-greater-than]=30&filter[name]=jane), shown as a string because the API description cannot express nested query parameters. field is a technical name, a column id or a meta field; operator is one of the view filter operators that fit the field's type (without one: is-equal, or contains-item on multi-value columns; long and rich text need an operator such as contains); a value is compared as given and written as the column stores it: a decimal number; the title or the URL for links, which match when either does; a row id for relations and id; YYYY-MM-DD HH:MM, or ISO 8601 without an offset such as YYYY-MM-DDTHH:MM:SS, for date and time columns, YYYY-MM-DD for date columns, HH:MM for time columns; YYYY-MM-DD with an optional HH:MM or HH:MM:SS, after a space or a T, for createdAt and updatedAt (fractions of a second are accepted and dropped), in UTC unless the time ends in Z or an offset such as +02:00 (written %2B02:00 in the query string, where + means a space), an exact moment, so compare those with is-greater-than and is-lower-than rather than is-equal; an option id for selections; true or false for checkboxes; a user, group or team id for usergroup columns, where a filter without an operator matches a cell that holds that id, is-equal a cell that holds only that id, whether as a user, a group or a team, is-not-equal every other row, and does-not-contain a cell without an id that contains the value (an empty cell counts as the column default) */
                 readonly filter?: string | null;
-                /** @description The shape of the returned rows, defaults to "cells". With "object" a row is one object with a property per column, in the column order of the table or view, keyed by its technical name and null without a value: datetimes with the offset of the instance timezone, links as {title, url, providerId}, relations as the row id of the target row (null when it no longer exists), checkboxes as true or false (the column default when the row has no value), selections as the id of their option, multiple selections as a list of option ids and usergroup columns as a list of users, groups and teams, both an empty list without a value, and the metadata in @self, with its times in UTC. In XML a row is an element holding <self/>, with the metadata as attributes and an attribute without a value left out, and an element per column named by its technical name; a name that is not an ASCII XML name (a letter or _, then letters, digits, _, . or -), or is element or self, becomes <element name="...">, which holds the value in <value> unless it is a list or an object, so there a scalar and an object with only a value property look the same (no column type gives such an object). null is an empty element with nil="true", unprefixed because xsi:nil would need a namespace declaration; an empty string or list is an empty element without it. Booleans are true and false, a list has an <element> per item and an object a child element per property, by the same rules. Text and names in XML hold only characters XML 1.0 allows: a control character such as a vertical tab (U+000B), or invalid UTF-8, reads as U+FFFD there, so writing such a value back stores U+FFFD; the stored value is not changed by reading it, and JSON returns it as it is */
+                /** @description The shape of the returned rows, defaults to "cells". With "object" a row is one object with a property per column, in the column order of the table or view, keyed by its technical name. A row without a value reads as the column default, as the filters count it, and without a default as null, or as an empty list for multiple selections and usergroup columns (a date or time default such as today is applied when a row is created and is no value). Datetimes as ISO 8601 without an offset (YYYY-MM-DDTHH:MM:SS), the wall-clock time as stored, which a datetime filter accepts as it is; links as {title, url, providerId}, a plain URL stored by older versions as a link to that URL; relations as the row id of the target row (null when it no longer exists): a relation column always holds one row and reads as one row id, relations to several rows will be a column type of their own, so an existing column never changes its shape; checkboxes as true or false; selections as the id of their option, multiple selections as a list of option ids and usergroup columns as a list of users, groups and teams; and the metadata in @self, with its times in UTC. In XML a row is an element holding <self/>, with the metadata as attributes and an attribute without a value left out, and an element per column named by its technical name; a name that is not an ASCII XML name (a letter or _, then letters, digits, _, . or -), or is element or self, becomes <element name="...">, which holds the value in <value> unless it is a list or an object, so there a scalar and an object with only a value property look the same (no column type gives such an object). null is an empty element with nil="true", unprefixed because xsi:nil would need a namespace declaration; an empty string or list is an empty element without it. Booleans are true and false, a list has an <element> per item and an object a child element per property, by the same rules. Text and names in XML hold only characters XML 1.0 allows: a control character such as a vertical tab (U+000B), or invalid UTF-8, reads as U+FFFD there, so writing such a value back stores U+FFFD; the stored value is not changed by reading it, and JSON returns it as it is */
                 readonly shape?: "cells" | "object" | null;
             };
             readonly header: {
@@ -10390,9 +10418,9 @@ export interface operations {
         readonly requestBody: {
             readonly content: {
                 readonly "application/json": {
-                    /** @description The values of the row: keyed by column id, or with shape "object" keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first; an @self block, its id and uuid included, is ignored */
+                    /** @description The values of the row: keyed by column id, or with shape "object" keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first, and an empty string clears it; a datetime as ISO 8601 to the minute, in the instance timezone when it has no offset (as it is read, or as YYYY-MM-DD HH:MM) and converted to it when it has one; a text as a string; a number with at most the decimals of its column (none when it sets none), stars as a whole number from 0 to 5 and progress from 0 to 100; a link as {title, url, providerId}, with the URL as title when it has none or an empty one, or as an http or https URL, with a provider the column allows (a column that allows none takes the provider "url"); an @self block is ignored */
                     readonly data: string | {
-                        readonly [key: string]: Record<string, never>;
+                        readonly [key: string]: (components["schemas"]["RowInputValue"] | components["schemas"]["RowSelfInput"]) | null;
                     };
                     /**
                      * @description The shape of the data and of the returned row, defaults to "cells". With "object", send the data as a JSON body or as a JSON string in the data field of form data: other form fields carry only strings, which the object shape refuses for the option ids of a multiple selection and for usergroup types, and tries as a label first for a relation. In an XML response a row in the object shape has an element per column, see the shape of getRow
@@ -10501,7 +10529,7 @@ export interface operations {
     readonly "rowocs-get-row": {
         readonly parameters: {
             readonly query?: {
-                /** @description The shape of the returned row, defaults to "cells". With "object" a row is one object with a property per column, in the column order of the table or view, keyed by its technical name and null without a value: datetimes with the offset of the instance timezone, links as {title, url, providerId}, relations as the row id of the target row (null when it no longer exists), checkboxes as true or false (the column default when the row has no value), selections as the id of their option, multiple selections as a list of option ids and usergroup columns as a list of users, groups and teams, both an empty list without a value, and the metadata in @self, with its times in UTC. In XML a row is an element holding <self/>, with the metadata as attributes and an attribute without a value left out, and an element per column named by its technical name; a name that is not an ASCII XML name (a letter or _, then letters, digits, _, . or -), or is element or self, becomes <element name="...">, which holds the value in <value> unless it is a list or an object, so there a scalar and an object with only a value property look the same (no column type gives such an object). null is an empty element with nil="true", unprefixed because xsi:nil would need a namespace declaration; an empty string or list is an empty element without it. Booleans are true and false, a list has an <element> per item and an object a child element per property, by the same rules. Text and names in XML hold only characters XML 1.0 allows: a control character such as a vertical tab (U+000B), or invalid UTF-8, reads as U+FFFD there, so writing such a value back stores U+FFFD; the stored value is not changed by reading it, and JSON returns it as it is */
+                /** @description The shape of the returned row, defaults to "cells". With "object" a row is one object with a property per column, in the column order of the table or view, keyed by its technical name. A row without a value reads as the column default, as the filters count it, and without a default as null, or as an empty list for multiple selections and usergroup columns (a date or time default such as today is applied when a row is created and is no value). Datetimes as ISO 8601 without an offset (YYYY-MM-DDTHH:MM:SS), the wall-clock time as stored, which a datetime filter accepts as it is; links as {title, url, providerId}, a plain URL stored by older versions as a link to that URL; relations as the row id of the target row (null when it no longer exists): a relation column always holds one row and reads as one row id, relations to several rows will be a column type of their own, so an existing column never changes its shape; checkboxes as true or false; selections as the id of their option, multiple selections as a list of option ids and usergroup columns as a list of users, groups and teams; and the metadata in @self, with its times in UTC. In XML a row is an element holding <self/>, with the metadata as attributes and an attribute without a value left out, and an element per column named by its technical name; a name that is not an ASCII XML name (a letter or _, then letters, digits, _, . or -), or is element or self, becomes <element name="...">, which holds the value in <value> unless it is a list or an object, so there a scalar and an object with only a value property look the same (no column type gives such an object). null is an empty element with nil="true", unprefixed because xsi:nil would need a namespace declaration; an empty string or list is an empty element without it. Booleans are true and false, a list has an <element> per item and an object a child element per property, by the same rules. Text and names in XML hold only characters XML 1.0 allows: a control character such as a vertical tab (U+000B), or invalid UTF-8, reads as U+FFFD there, so writing such a value back stores U+FFFD; the stored value is not changed by reading it, and JSON returns it as it is */
                 readonly shape?: "cells" | "object" | null;
             };
             readonly header: {
@@ -10634,9 +10662,9 @@ export interface operations {
         readonly requestBody: {
             readonly content: {
                 readonly "application/json": {
-                    /** @description The values to change: a list of objects with a columnId and a value, or with shape "object" an object keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first; an @self block, its id and uuid included, is ignored */
-                    readonly data: string | {
-                        readonly [key: string]: Record<string, never>;
+                    /** @description The values to change: a list of objects with a columnId and a value, or with shape "object" an object keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first, and an empty string clears it; a datetime as ISO 8601 to the minute, in the instance timezone when it has no offset (as it is read, or as YYYY-MM-DD HH:MM) and converted to it when it has one; a text as a string; a number with at most the decimals of its column (none when it sets none), stars as a whole number from 0 to 5 and progress from 0 to 100; a link as {title, url, providerId}, with the URL as title when it has none or an empty one, or as an http or https URL, with a provider the column allows (a column that allows none takes the provider "url"). A value that is the one its cell is read as is left as it is, so a row can be written back as it was read; to keep a change made by someone else since the row was read, either send only the properties that change, or send the @self block as it was read: when its updatedAt is not the time the row was last changed, nothing is written and the response is 409. The id and uuid in @self are ignored */
+                    readonly data: string | readonly components["schemas"]["RowCellInput"][] | {
+                        readonly [key: string]: (components["schemas"]["RowInputValue"] | components["schemas"]["RowSelfInput"]) | null;
                     };
                     /**
                      * @description The shape of the data and of the returned row, defaults to "cells". With "object", send the data as a JSON body or as a JSON string in the data field of form data: other form fields carry only strings, which the object shape refuses for the option ids of a multiple selection and for usergroup types, and tries as a label first for a relation. In an XML response a row in the object shape has an element per column, see the shape of getRow
@@ -10710,6 +10738,22 @@ export interface operations {
             };
             /** @description Not found */
             readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": {
+                        readonly ocs: {
+                            readonly meta: components["schemas"]["OCSMeta"];
+                            readonly data: {
+                                readonly message: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description With shape "object", the row was changed after the updatedAt given in @self */
+            readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
                 };

@@ -10,8 +10,10 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Db;
 
 use OCA\Tables\Db\Column;
+use OCA\Tables\Db\Row2;
 use OCA\Tables\Errors\NotFoundError;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -319,5 +321,64 @@ class Row2MapperTest extends DatabaseTestCase {
 		}
 
 		return $result;
+	}
+
+	/**
+	 * @return array{int, int, list<int>, array<string, int>} the target table, the relation column,
+	 *                                                        the target rows and the source rows by ident
+	 */
+	private function createRelationRows(): array {
+		$targetTableId = $this->createTestTable(['title' => 'Targets'])['id'];
+		$targetRowIds = [$this->createTestRow($targetTableId)['id'], $this->createTestRow($targetTableId)['id']];
+		$sourceTableId = $this->createTestTable(['title' => 'Sources'])['id'];
+		$columnId = $this->createTestColumn($sourceTableId, ['type' => Column::TYPE_RELATION])['id'];
+		$sourceRowIds = [];
+		foreach (['first' => $targetRowIds[0], 'second' => $targetRowIds[1]] as $ident => $targetRowId) {
+			$sourceRowIds[$ident] = $this->createTestRow($sourceTableId)['id'];
+			$qb = $this->connection->getQueryBuilder();
+			$qb->insert('tables_row_cells_relation')
+				->setValue('row_id', $qb->createNamedParameter($sourceRowIds[$ident], IQueryBuilder::PARAM_INT))
+				->setValue('column_id', $qb->createNamedParameter($columnId, IQueryBuilder::PARAM_INT))
+				->setValue('value', $qb->createNamedParameter($targetRowId, IQueryBuilder::PARAM_INT))
+				->setValue('last_edit_at', $qb->createNamedParameter(date('Y-m-d H:i:s')))
+				->setValue('last_edit_by', $qb->createNamedParameter('user1'))
+				->executeStatement();
+		}
+		return [$targetTableId, $columnId, $targetRowIds, $sourceRowIds];
+	}
+
+	/**
+	 * @return array<int, int> the relation values of the column, by row id
+	 */
+	private function relationValues(int $columnId): array {
+		$qb = $this->connection->getQueryBuilder();
+		$result = $qb->select('row_id', 'value')
+			->from('tables_row_cells_relation')
+			->where($qb->expr()->eq('column_id', $qb->createNamedParameter($columnId, IQueryBuilder::PARAM_INT)))
+			->executeQuery();
+		$values = [];
+		while ($cell = $result->fetchAssociative()) {
+			$values[(int)$cell['row_id']] = (int)$cell['value'];
+		}
+		$result->closeCursor();
+		return $values;
+	}
+
+	public function testDeletingARowRemovesTheRelationCellsPointingAtIt(): void {
+		[, $columnId, $targetRowIds, $sourceRowIds] = $this->createRelationRows();
+		$row = new Row2();
+		$row->setId($targetRowIds[0]);
+
+		$this->mapper->delete($row);
+
+		$this->assertSame([$sourceRowIds['second'] => $targetRowIds[1]], $this->relationValues($columnId));
+	}
+
+	public function testDeletingAllRowsOfATableRemovesTheRelationCellsPointingAtThem(): void {
+		[$targetTableId, $columnId] = $this->createRelationRows();
+
+		$this->mapper->deleteAllForTable($targetTableId, []);
+
+		$this->assertSame([], $this->relationValues($columnId));
 	}
 }
