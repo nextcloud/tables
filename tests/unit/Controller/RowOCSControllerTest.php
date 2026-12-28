@@ -231,9 +231,7 @@ class RowOCSControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_OK, $this->controller->getRows('tables', 3, shape: 'cells')->getStatus());
 	}
 
-	/**
-	 * @dataProvider xmlResponseFormat
-	 */
+	#[DataProvider('xmlResponseFormat')]
 	public function testAnObjectShapeWriteIsRefusedForAnXmlResponseBeforeAnythingIsWritten(?string $format): void {
 		$this->responseFormat = $format;
 		$this->rowService->expects($this->never())->method('create');
@@ -349,9 +347,7 @@ class RowOCSControllerTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider nodeCollection
-	 */
+	#[DataProvider('nodeCollection')]
 	public function testObjectShapeIsRefusedOnAFederatedNode(string $nodeCollection): void {
 		$this->federationService->method('isNodeFederated')->willReturn(true);
 		$this->federationService->expects($this->never())->method('updateRow');
@@ -361,9 +357,7 @@ class RowOCSControllerTest extends TestCase {
 		$this->assertSame(Http::STATUS_BAD_REQUEST, $this->controller->createRow($nodeCollection, 3, ['name' => 'Bob'], 'object')->getStatus());
 	}
 
-	/**
-	 * @dataProvider nodeCollection
-	 */
+	#[DataProvider('nodeCollection')]
 	public function testFederationIsLookedUpOncePerWrite(string $nodeCollection): void {
 		$this->federationService->expects($this->exactly(2))->method('isNodeFederated')->willReturn(false);
 		$this->rowService->method('create')->willReturn($this->row(7));

@@ -16,6 +16,7 @@ use OCA\Tables\Model\RowObjectInput;
 use OCA\Tables\Service\RowObjectInputConverter;
 use OCA\Tables\Service\RowObjectSerializer;
 use OCP\IConfig;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -137,9 +138,7 @@ class RowObjectInputConverterTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider valueAsItIsRead
-	 */
+	#[DataProvider('valueAsItIsRead')]
 	public function testAValueAsItIsReadIsRecognised(string $type, string $subtype, mixed $given, mixed $stored): void {
 		$this->rowSleeveMapper->method('findExistingIds')->willReturnCallback(static fn (array $ids): array => array_intersect_key([42 => true], array_flip($ids)));
 
@@ -180,9 +179,7 @@ class RowObjectInputConverterTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider valueOtherThanTheOneRead
-	 */
+	#[DataProvider('valueOtherThanTheOneRead')]
 	public function testAValueOtherThanTheOneReadIsNotTakenForIt(string $type, string $subtype, mixed $given, mixed $stored): void {
 		$this->rowSleeveMapper->method('findExistingIds')->willReturnCallback(static fn (array $ids): array => array_intersect_key([42 => true], array_flip($ids)));
 
@@ -247,9 +244,7 @@ class RowObjectInputConverterTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider linkWithANonStringPart
-	 */
+	#[DataProvider('linkWithANonStringPart')]
 	public function testLinkWithANonStringPartIsReported(array $link): void {
 		$result = $this->convert(['text_link' => $link], $this->column(1, Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK));
 		$this->assertSame([], $result['cells']);
@@ -305,9 +300,7 @@ class RowObjectInputConverterTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider notACheckValue
-	 */
+	#[DataProvider('notACheckValue')]
 	public function testCheckRefusesWhatIsNeitherTrueNorFalse(mixed $value): void {
 		$result = $this->convert(['selection_check' => $value], $this->column(1, Column::TYPE_SELECTION, Column::SUBTYPE_SELECTION_CHECK));
 		$this->assertSame([], $result['cells']);
@@ -330,9 +323,7 @@ class RowObjectInputConverterTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider notAListOfOptionIds
-	 */
+	#[DataProvider('notAListOfOptionIds')]
 	public function testMultiSelectionRefusesWhatIsNotAListOfOptionIds(mixed $value): void {
 		$result = $this->convert(['selection_multi' => $value], $this->column(1, Column::TYPE_SELECTION, 'multi'));
 		$this->assertSame([], $result['cells']);
@@ -352,9 +343,7 @@ class RowObjectInputConverterTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider columnStoringOneValue
-	 */
+	#[DataProvider('columnStoringOneValue')]
 	public function testListIsRefusedForAColumnThatStoresOneValue(string $type, string $subtype): void {
 		$result = $this->convert(['value' => ['a']], $this->column(1, $type, $subtype, 'value'));
 		$this->assertSame([], $result['cells']);
