@@ -748,6 +748,7 @@ OC.L10N.register(
     "Radio" : "Булька",
     "Scanner" : "Сканер",
     "Scooter" : "Скутер",
+    "Shapes" : "Фігури",
     "Skateboard" : "Скейт",
     "Snowmobile" : "Снігохід.",
     "Speaker" : "Колонки",

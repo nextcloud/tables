@@ -13,9 +13,11 @@ use Generator;
 use OCA\Tables\AppInfo\Application;
 use OCA\Tables\Constants\ViewLayout;
 use OCA\Tables\Constants\ViewUpdatableParameters;
+use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Service\ValueObject\Emoji;
 use OCA\Tables\Service\ValueObject\Title;
 use OCA\Tables\Service\ValueObject\ViewColumnInformation;
+use OCP\L10N\IFactory;
 use OCP\Server;
 use Psr\Log\LoggerInterface;
 
@@ -108,13 +110,19 @@ class ViewUpdateInput {
 		$layout = self::normalizeLayout($data['layout'] ?? null);
 		$viewSettings = self::createViewSettingsFromInputData($data, $columnsMap);
 
+		$filterSet = isset($data['filter']) ? FilterSet::createFromInputArray($data['filter'], $columnsMap) : null;
+		if ($filterSet !== null && !ColumnsHelper::areFilterValuesValid($filterSet->jsonSerialize())) {
+			$l = Server::get(IFactory::class)->get(Application::APP_ID);
+			throw new \InvalidArgumentException($l->t('Invalid filter value for the selected column or operator.'));
+		}
+
 		return new self(
 			title: ($data['title'] ?? null) ? new Title($data['title']) : null,
 			technicalName: $data['technicalName'] ?? null,
 			description: $data['description'] ?? null,
 			emoji: ($data['emoji'] ?? null) ? new Emoji($data['emoji']) : null,
 			columnSettings: isset($data['columnSettings']) ? ColumnSettings::createViewSettingsFromInputArray($data['columnSettings'], $columnsMap) : null,
-			filterSet: isset($data['filter']) ? FilterSet::createFromInputArray($data['filter'], $columnsMap) : null,
+			filterSet: $filterSet,
 			sortRuleSet: isset($data['sort']) ? SortRuleSet::createFromInputArray($data['sort'], $columnsMap) : null,
 			sidebarOrder: (array_key_exists('sidebarOrder', $data) && $data['sidebarOrder'] !== null) ? (int)$data['sidebarOrder'] : null,
 			layout: $layout,

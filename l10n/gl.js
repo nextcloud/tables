@@ -626,6 +626,7 @@ OC.L10N.register(
     "Radio" : "Opción",
     "Scanner" : "Escáner",
     "Scooter" : "Scooter",
+    "Shapes" : "Formas",
     "Skateboard" : "Monopatín",
     "Snowmobile" : "Moto de neve",
     "Speaker" : "Altofalante",

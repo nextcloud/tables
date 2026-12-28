@@ -14,6 +14,7 @@ use OC\Migration\NullOutput;
 use OCA\Tables\Migration\Version2500Date20261109000000;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The upgrade parts run against the database.
@@ -95,9 +96,9 @@ class Version2500Date20261109000000Test extends DatabaseTestCase {
 	}
 
 	/**
-	 * @dataProvider backfills
 	 * @param list<array{int, string, ?string}> $pages id, type and slug in one application
 	 */
+	#[DataProvider('backfills')]
 	public function testBackfillNames(array $pages, array $expected): void {
 		$rows = array_map(static fn (array $page): array => ['id' => $page[0], 'context_id' => 10, 'page_type' => $page[1], 'slug' => $page[2]], $pages);
 

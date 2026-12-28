@@ -14,6 +14,7 @@ use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IExpressionBuilder;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\IDBConnection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ContextNodeRelationMapperLockTest extends TestCase {
@@ -25,9 +26,7 @@ class ContextNodeRelationMapperLockTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider platforms
-	 */
+	#[DataProvider('platforms')]
 	public function testRelationsAreLockedWhereTheDatabaseHasRowLocks(string $platform, int $locks): void {
 		$qb = $this->createMock(IQueryBuilder::class);
 		foreach (['select', 'from', 'where', 'orderBy', 'setParameter'] as $method) {

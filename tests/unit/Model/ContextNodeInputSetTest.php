@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Model;
 use InvalidArgumentException;
 use OCA\Tables\AppInfo\Application;
 use OCA\Tables\Model\ContextNodeInputSet;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ContextNodeInputSetTest extends TestCase {
@@ -87,9 +88,7 @@ class ContextNodeInputSetTest extends TestCase {
 		], $nodeSet->jsonSerialize());
 	}
 
-	/**
-	 * @dataProvider permissionsIncludingReadProvider
-	 */
+	#[DataProvider('permissionsIncludingReadProvider')]
 	public function testCreateFromInputArrayAcceptsPermissionsThatIncludeRead(int|string $permissions, int $expectedPermissions): void {
 		$nodeSet = ContextNodeInputSet::createFromInputArray([
 			['id' => 5, 'type' => 0, 'permissions' => $permissions],
@@ -110,9 +109,7 @@ class ContextNodeInputSetTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidListProvider
-	 */
+	#[DataProvider('invalidListProvider')]
 	public function testCreateFromInputArrayThrowsForAnInvalidList(array $data, string $expectedMessage): void {
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage($expectedMessage);
@@ -135,9 +132,7 @@ class ContextNodeInputSetTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidNodeProvider
-	 */
+	#[DataProvider('invalidNodeProvider')]
 	public function testCreateFromInputArrayThrowsForAnInvalidNode(array $node, string $expectedMessage): void {
 		$this->expectException(InvalidArgumentException::class);
 		$this->expectExceptionMessage($expectedMessage);

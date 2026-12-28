@@ -781,6 +781,7 @@ OC.L10N.register(
     "Radio" : "Radijas",
     "Scanner" : "Skeneris",
     "Scooter" : "Paspirtukas",
+    "Shapes" : "Figūros",
     "Skateboard" : "Riedlentė",
     "Snowmobile" : "Sniegaeigis",
     "Speaker" : "Garsiakalbis",

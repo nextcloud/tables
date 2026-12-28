@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace unit\AuditLog;
 
 use OCA\Tables\AuditLog\Operation;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class OperationTest extends TestCase {
@@ -16,9 +17,7 @@ final class OperationTest extends TestCase {
 		return array_map(static fn (Operation $operation): array => [$operation], Operation::cases());
 	}
 
-	/**
-	 * @dataProvider dataOperations
-	 */
+	#[DataProvider('dataOperations')]
 	public function testOperationFormat(Operation $operation): void {
 		$this->assertMatchesRegularExpression('/^tables\.[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/', $operation->value);
 		$this->assertNotSame('', $operation->description());

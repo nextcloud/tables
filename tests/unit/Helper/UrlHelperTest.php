@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Helper;
 
 use OCA\Tables\Helper\UrlHelper;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class UrlHelperTest extends TestCase {
@@ -30,9 +31,7 @@ class UrlHelperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider links
-	 */
+	#[DataProvider('links')]
 	public function testALinkNeedsAnAllowedSchemeAndAHost(string $url, bool $allowed): void {
 		$this->assertSame($allowed, UrlHelper::isAllowedLink($url));
 	}

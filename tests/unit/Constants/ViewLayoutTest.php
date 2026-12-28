@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Constants;
 
 use OCA\Tables\Constants\ViewLayout;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class ViewLayoutTest extends TestCase {
@@ -17,16 +18,12 @@ class ViewLayoutTest extends TestCase {
 		$this->assertSame(ViewLayout::GALLERY, ViewLayout::tryFromMixed('gallery'));
 	}
 
-	/**
-	 * @dataProvider provideValuesThatNameNoLayout
-	 */
+	#[DataProvider('provideValuesThatNameNoLayout')]
 	public function testTryFromMixedDropsWhatNamesNoLayout(mixed $value): void {
 		$this->assertNull(ViewLayout::tryFromMixed($value));
 	}
 
-	/**
-	 * @dataProvider provideValuesThatNameNoLayout
-	 */
+	#[DataProvider('provideValuesThatNameNoLayout')]
 	public function testNormalizeFallsBackToTheTableLayout(mixed $value): void {
 		$this->assertSame(ViewLayout::TABLE, ViewLayout::normalize($value));
 	}
