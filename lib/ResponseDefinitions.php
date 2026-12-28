@@ -138,6 +138,35 @@ namespace OCA\Tables;
  * 	pages: int,
  * }
  *
+ * @psalm-type TablesRowSelfInput = array{
+ * 	id?: int,
+ * 	uuid?: ?string,
+ * 	tableId?: int,
+ * 	createdBy?: ?string,
+ * 	createdAt?: ?string,
+ * 	updatedBy?: ?string,
+ * 	updatedAt?: ?string,
+ * }
+ *
+ * @psalm-type TablesRowLinkInput = array{
+ * 	title?: string,
+ * 	url: string,
+ * 	providerId?: string,
+ * }
+ *
+ * @psalm-type TablesRowUsergroupInput = array{
+ * 	id: string,
+ * 	type: int,
+ * 	displayName?: string,
+ * }
+ *
+ * @psalm-type TablesRowInputValue = string|int|float|bool|list<int>|TablesRowLinkInput|list<TablesRowUsergroupInput>
+ *
+ * @psalm-type TablesRowCellInput = array{
+ * 	columnId: int,
+ * 	value: TablesRowInputValue|null,
+ * }
+ *
  * @psalm-type TablesRowValidationError = array{
  * 	message: string,
  * 	errors: array<string, string>,
