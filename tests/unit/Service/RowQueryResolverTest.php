@@ -101,6 +101,21 @@ class RowQueryResolverTest extends TestCase {
 		], $criteria['sort']);
 	}
 
+	public static function repeatedSortFieldProvider(): array {
+		return [
+			'the same name' => ['name,name'],
+			'both directions' => ['name,-name'],
+			'a technical name and its column id' => ['name,1'],
+			'a meta field' => ['-id,id'],
+		];
+	}
+
+	#[DataProvider('repeatedSortFieldProvider')]
+	public function testARepeatedSortFieldIsABadRequest(string $sort): void {
+		$this->expectException(BadRequestError::class);
+		$this->resolve(['sort' => $sort]);
+	}
+
 	public function testAFilterWithoutOperatorChecksEquality(): void {
 		$criteria = $this->resolve(['filter' => ['name' => 'jane']]);
 

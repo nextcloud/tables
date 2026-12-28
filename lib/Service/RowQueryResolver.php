@@ -195,13 +195,15 @@ class RowQueryResolver {
 	 * @throws BadRequestError
 	 */
 	private function resolveSort(array $sort, array $columnsByName): array {
-		return array_map(
-			fn (array $sortRule): array => [
-				'columnId' => $this->resolveColumnId($sortRule['field'], $columnsByName),
-				'mode' => $sortRule['mode'],
-			],
-			$sort,
-		);
+		$sortRules = [];
+		foreach ($sort as $sortRule) {
+			$columnId = $this->resolveColumnId($sortRule['field'], $columnsByName);
+			if (isset($sortRules[$columnId])) {
+				throw new BadRequestError(sprintf('sort names the field %s more than once.', $sortRule['field']));
+			}
+			$sortRules[$columnId] = ['columnId' => $columnId, 'mode' => $sortRule['mode']];
+		}
+		return array_values($sortRules);
 	}
 
 	/**
