@@ -82,6 +82,7 @@ OC.L10N.register(
     "Delete data" : "Suprimir donada",
     "View only" : "Veire solament",
     "Can edit" : "Pòt modificar",
+    "Custom permissions" : "Custom permissions",
     "Create a new share link" : "Crear un ligam de partatge novèl",
     "Set password" : "Definir lo senhal",
     "Password" : "Senhal",

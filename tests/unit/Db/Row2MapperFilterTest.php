@@ -80,6 +80,21 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	 */
 	public static function filterDataProvider(): array {
 		return [
+			'stored selection list with scalar operator' => [
+				[['columnId' => 'status', 'operator' => 'contains', 'value' => [['id' => 1, 'label' => 'open']]]],
+				[],
+				'An incompatible selection filter must not expose rows'
+			],
+			'stored invalid creation date' => [
+				[['columnId' => 'created_at', 'operator' => 'is-equal', 'value' => 'garbage']],
+				[],
+				'An invalid creation date must not expose rows'
+			],
+			'stored invalid update date' => [
+				[['columnId' => 'updated_at', 'operator' => 'is-equal', 'value' => '@datetime-exact-date:garbage']],
+				[],
+				'An invalid update date must not expose rows'
+			],
 			// Text filters
 			'begins-with matching' => [
 				[['columnId' => 'name', 'operator' => 'begins-with', 'value' => 'Al']],
@@ -303,11 +318,11 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	/**
 	 * Test various filter operations using data provider
 	 *
-	 * @dataProvider filterDataProvider
 	 * @param array $filter Filter configuration to apply
 	 * @param array $expectedNameOrder Expected names in result order
 	 * @param string $description Test case description
 	 */
+	#[DataProvider('filterDataProvider')]
 	public function testFindAllWithVariousFilters($filter, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 
@@ -425,9 +440,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		return $convertedFilter;
 	}
 
-	/**
-	 * @dataProvider filterDataProvider
-	 */
+	#[DataProvider('filterDataProvider')]
 	public function testCountRowsForViewMatchesFilteredRows($filter, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 
@@ -454,9 +467,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		$this->assertSame(5, $this->mapper->countRowsForView($view, 'test_user'), 'View without filters should count all table rows');
 	}
 
-	/**
-	 * @dataProvider filterDataProvider
-	 */
+	#[DataProvider('filterDataProvider')]
 	public function testIsRowInViewPresentMatchesFilteredRows($filter, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 		$nameColumnId = $this->extractTestIdentMapping(self::$testDataResult['columns'])['name'];
@@ -538,9 +549,7 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 		];
 	}
 
-	/**
-	 * @dataProvider usergroupMeFilterDataProvider
-	 */
+	#[DataProvider('usergroupMeFilterDataProvider')]
 	public function testUsergroupFilterWithMePlaceholder(string $operator, string $usergroupDefault, array $expectedRows): void {
 		$tableId = $this->createTestTable()['id'];
 		$columnId = $this->createTestColumn($tableId, ['type' => Column::TYPE_USERGROUP, 'usergroup_default' => $usergroupDefault])['id'];
@@ -608,9 +617,8 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	/**
 	 * A request filter (literal) on a usergroup column compares values: is-equal matches a
 	 * cell holding exactly one entry with that value, whether a user, a group or a team.
-	 *
-	 * @dataProvider usergroupLiteralFilterDataProvider
 	 */
+	#[DataProvider('usergroupLiteralFilterDataProvider')]
 	public function testUsergroupLiteralEqualityFilter(string $operator, string $usergroupDefault, array $expectedRows): void {
 		[$tableId, $columnId, $rowIdents] = $this->createUsergroupRows($usergroupDefault, [
 			'only_alice' => [['alice', UsergroupType::USER]],

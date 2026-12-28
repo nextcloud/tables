@@ -17,6 +17,7 @@ use OCP\IGroup;
 use OCP\IGroupManager;
 use OCP\IUser;
 use OCP\IUserManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -71,9 +72,7 @@ class UsergroupBusinessTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidTypeProvider
-	 */
+	#[DataProvider('invalidTypeProvider')]
 	public function testRejectsAnEntryOfAnUnknownType(mixed $type): void {
 		$this->expectException(BadRequestError::class);
 		$this->expectExceptionMessage('Invalid usergroup type');
