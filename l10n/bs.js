@@ -76,6 +76,7 @@ OC.L10N.register(
     "group" : "grupa",
     "Permissions" : "Dozvole",
     "Delete data" : "Obriši podatke",
+    "Custom permissions" : "Custom permissions",
     "Sharing" : "Dijeljenje",
     "Copy to clipboard" : "Kopiraj u međuspremnik",
     "No elements found." : "Nisu pronađeni elementi.",

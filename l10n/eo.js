@@ -95,6 +95,7 @@ OC.L10N.register(
     "Permissions" : "Permesoj",
     "No shares" : "Neniu kunhavo",
     "Can edit" : "Povas redakti",
+    "Custom permissions" : "Custom permissions",
     "Link copied to clipboard" : "Ligilo kopiita al tondujo",
     "Create a new share link" : "Krei novan kunhavan ligilon",
     "Share link" : "Konhavigi ligilon",

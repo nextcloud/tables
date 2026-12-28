@@ -114,6 +114,7 @@ OC.L10N.register(
     "No shares" : "Nav koplietojumu",
     "View only" : "Tikai skatīt",
     "Can edit" : "Var labot",
+    "Custom permissions" : "Custom permissions",
     "Create public link" : "Izveidot publisku saiti",
     "Create a new share link" : "Izveidot jaunu kopīgošanas saiti",
     "Set password" : "Iestatīt paroli",

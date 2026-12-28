@@ -100,6 +100,7 @@ OC.L10N.register(
     "Permissions" : "Lejet",
     "Delete data" : "Fshi të dhënat",
     "Can edit" : "Mund të editojë",
+    "Custom permissions" : "Custom permissions",
     "Password" : "Fjalëkalimi",
     "Share link" : "Lidhje ndarjeje",
     "Created at" : "U krijua në",

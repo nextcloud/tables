@@ -76,6 +76,7 @@ OC.L10N.register(
     "Internal link" : "Interne Link",
     "group" : "Grupp",
     "Permissions" : "Rechter",
+    "Custom permissions" : "Custom permissions",
     "Sharing" : "Gedeelt",
     "Copy to clipboard" : "An d'Tëschenoflag kopéieren",
     "No elements found." : "Keng Elementer fonnt.",

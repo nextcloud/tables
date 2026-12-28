@@ -71,6 +71,7 @@ OC.L10N.register(
     "Internal link" : "Ligamine interne",
     "group" : "gruppo",
     "Permissions" : "Permissiones",
+    "Custom permissions" : "Custom permissions",
     "Share link" : "Divulgar ligamine",
     "Sharing" : "Compartente",
     "Copy to clipboard" : "Copia al area de transferentia",

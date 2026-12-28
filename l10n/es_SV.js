@@ -87,6 +87,7 @@ OC.L10N.register(
     "group" : "grupo",
     "Permissions" : "Permisos",
     "Can edit" : "Puede editar",
+    "Custom permissions" : "Custom permissions",
     "Created at" : "Creado en",
     "Sharing" : "Compartiendo",
     "Copy to clipboard" : "Copiar al portapapeles",

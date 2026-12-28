@@ -232,6 +232,7 @@ OC.L10N.register(
     "After the promotion of the share recipient to table manager, any applications created by share recipients that utilise this table will continue to access its data, even if you later demote them." : "Пасля павышэння атрымальніка абагульвання да менеджара табліцы любыя праграмы, створаныя атрымальнікамі абагульвання, якія выкарыстоўваюць гэту табліцу, будуць працягваць атрымліваць доступ да яе даных, нават калі вы пазней панізіце іх статус.",
     "View only" : "Толькі прагляд",
     "Can edit" : "Можа рэдагаваць",
+    "Custom permissions" : "Custom permissions",
     "Link copied to clipboard" : "Спасылка скапіявана ў буфер абмену",
     "Create public link" : "Стварыць публічную спасылку",
     "Password" : "Пароль",

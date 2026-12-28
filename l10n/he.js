@@ -159,6 +159,7 @@ OC.L10N.register(
     "No shares" : "אין שיתופים",
     "View only" : "לצפיה בלבד",
     "Can edit" : "ניתן לערוך",
+    "Custom permissions" : "Custom permissions",
     "Link copied to clipboard" : "הקישור הועתק ללוח הגזירים",
     "Create public link" : "יצירת קישור ציבורי",
     "Create a new share link" : "יצירת קישור שיתוף חדש",

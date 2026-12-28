@@ -67,6 +67,7 @@ OC.L10N.register(
     "Internal link" : "आंतरिक लिंक",
     "Permissions" : "अनुमतियाँ",
     "Can edit" : "संपादित कर सकते हैं",
+    "Custom permissions" : "Custom permissions",
     "Password" : "पासवर्ड",
     "Share link" : "साझा लिंक",
     "Sharing" : "साझाकरण",

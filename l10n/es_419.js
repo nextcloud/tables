@@ -82,6 +82,7 @@ OC.L10N.register(
     "Internal link" : "Enlace interno",
     "group" : "grupo",
     "Permissions" : "Permisos",
+    "Custom permissions" : "Custom permissions",
     "Password" : "Clave",
     "Created at" : "Creado en",
     "Sharing" : "Compartiendo",

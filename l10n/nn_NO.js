@@ -83,6 +83,7 @@ OC.L10N.register(
     "group" : "gruppe",
     "Permissions" : "Løyve",
     "Delete data" : "Slett data",
+    "Custom permissions" : "Custom permissions",
     "Created at" : "Skapt den",
     "Sharing" : "Deling",
     "Copy to clipboard" : "Kopiert til utklippstavla",

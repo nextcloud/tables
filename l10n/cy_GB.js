@@ -73,6 +73,7 @@ OC.L10N.register(
     "Internal link" : "Dolen fewnol",
     "group" : "grŵp",
     "Permissions" : "Caniatâd",
+    "Custom permissions" : "Custom permissions",
     "Created at" : "Crëwyd ar",
     "Sharing" : "Rhannu",
     "Copy to clipboard" : "Copïo i'r clipfwrdd",

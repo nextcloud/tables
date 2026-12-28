@@ -102,6 +102,7 @@ OC.L10N.register(
     "Delete data" : "Borrar datos",
     "View only" : "Solo ver",
     "Can edit" : "Puede editar",
+    "Custom permissions" : "Custom permissions",
     "Link copied to clipboard" : "Enlace copiado al portapapeles",
     "Password" : "Contraseña",
     "Share link" : "Compartir link",

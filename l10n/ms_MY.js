@@ -78,6 +78,7 @@ OC.L10N.register(
     "group" : "kumpulan",
     "Permissions" : "Kebenaran",
     "Can edit" : "Boleh sunting",
+    "Custom permissions" : "Custom permissions",
     "Share link" : "Pautan kongsi",
     "Sharing" : "Perkongsian",
     "Copy to clipboard" : "Salin ke papan keratan",
