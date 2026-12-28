@@ -62,7 +62,7 @@ class RowQueryResolver {
 		'datetime' => [['Y-m-d H:i', 'Y-m-d\\TH:i', 'Y-m-d\\TH:i:s'], 'a date and time as YYYY-MM-DD HH:MM, or in ISO 8601 without an offset as YYYY-MM-DDTHH:MM or YYYY-MM-DDTHH:MM:SS'],
 		'datetime-date' => [['Y-m-d'], 'a date as YYYY-MM-DD'],
 		'datetime-time' => [['H:i'], 'a time as HH:MM'],
-		'meta-datetime' => [['Y-m-d', 'Y-m-d H:i', 'Y-m-d H:i:s', 'Y-m-d\\TH:i', 'Y-m-d\\TH:i:s'], 'a date as YYYY-MM-DD, optionally followed by a space or T and a time as HH:MM or HH:MM:SS, which may end in Z or an offset such as +02:00'],
+		'meta-datetime' => [['Y-m-d', 'Y-m-d H:i', 'Y-m-d H:i:s', 'Y-m-d\\TH:i', 'Y-m-d\\TH:i:s'], 'a date as YYYY-MM-DD, optionally followed by a space or T and a time as HH:MM or HH:MM:SS, with optional fractions of a second, which may end in Z or an offset such as +02:00'],
 	];
 	/**
 	 * The formats of a meta date with a time, which may carry a UTC offset.
@@ -221,7 +221,7 @@ class RowQueryResolver {
 		$column = $columnId > 0 ? $columnsByName[$columnId] : null;
 		$operator = $filter['operator'] ?? $this->defaultOperator($column);
 		$typeKey = $column === null ? (self::META_FIELD_TYPES[$columnId] ?? '') : $this->columnTypeKey($column);
-		$value = $typeKey === 'meta-datetime' ? $this->metaDatetimeInUtc($filter['value']) : $filter['value'];
+		$value = $typeKey === 'meta-datetime' ? $this->metaDatetimeInUtc($this->withoutFractions($filter['value'])) : $filter['value'];
 
 		$this->assertFilterFitsField($filter['field'], $typeKey, $operator, $value);
 		if ($typeKey === 'datetime') {
@@ -229,6 +229,14 @@ class RowQueryResolver {
 		}
 
 		return ['columnId' => $columnId, 'operator' => $operator->value, 'value' => $value, 'literal' => true];
+	}
+
+	/**
+	 * The meta fields are stored in whole seconds, so fractions of a second, as most ISO 8601
+	 * writers add them, are dropped.
+	 */
+	private function withoutFractions(string $value): string {
+		return preg_replace('/^(\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2})\.\d+(?=Z|[+-]|\z)/', '$1', $value) ?? $value;
 	}
 
 	/**
