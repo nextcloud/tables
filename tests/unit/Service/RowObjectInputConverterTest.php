@@ -398,6 +398,15 @@ class RowObjectInputConverterTest extends TestCase {
 		$this->assertSame([], $result['errors']);
 	}
 
+	public function testAnEmptyRelationClearsIt(): void {
+		$this->assertSame([1 => null], $this->convert(['relation' => ''], $this->column(1, Column::TYPE_RELATION))['cells']);
+	}
+
+	public function testALinkWithAnEmptyTitleHasTheUrlAsItsTitle(): void {
+		$result = $this->convert(['text_link' => ['title' => '', 'url' => 'https://nextcloud.com']], $this->linkColumn('url'));
+		$this->assertSame(['title' => 'https://nextcloud.com', 'value' => 'https://nextcloud.com', 'providerId' => 'url'], json_decode($result['cells'][1], true));
+	}
+
 	public function testRelationByRowIdOrLabelIsPassedOn(): void {
 		$column = $this->column(1, Column::TYPE_RELATION);
 		$this->assertSame([1 => 42], $this->convert(['relation' => 42], $column)['cells']);

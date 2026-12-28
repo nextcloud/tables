@@ -246,6 +246,16 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSame($first, $this->readObject($created->getId())['mentor']);
 	}
 
+	public function testAnEmptyRelationClearsItAlsoWhenATargetHasNoLabel(): void {
+		$this->storeRow(['age' => 1]);
+		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Vera']));
+		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Vic', 'mentor' => $target->getId()]));
+
+		$this->rowService->updateSet($created->getId(), null, new RowObjectInput(['mentor' => '']), 'test_user', self::$testTableId);
+
+		$this->assertNull($this->readObject($created->getId())['mentor']);
+	}
+
 	public function testListForATextColumnIsReported(): void {
 		$this->assertSame(['name'], array_keys($this->errorsOfCreating(['name' => ['a']])));
 	}

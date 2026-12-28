@@ -266,7 +266,7 @@ class RowObjectInputConverter {
 
 	/**
 	 * A link as {title, url, providerId}, or a URL as a string, which is a link of the
-	 * provider "url" with the URL as its title. The provider has to be one the column
+	 * provider "url". A link without a title, or with an empty one, has the URL as its title. The provider has to be one the column
 	 * allows; a column that allows none takes links of the provider "url". Such a link is
 	 * stored without a provider, which is read as "url", since the column type refuses a
 	 * provider that is not in the list of the column.
@@ -291,7 +291,7 @@ class RowObjectInputConverter {
 			return ['value' => null, 'error' => sprintf('This column does not accept links of the provider "%s".', $providerId)];
 		}
 		$link = [
-			'title' => $value['title'] ?? $value['url'],
+			'title' => ($value['title'] ?? '') !== '' ? $value['title'] : $value['url'],
 			'value' => $value['url'],
 		];
 		if ($allowedProviders !== []) {
@@ -348,11 +348,14 @@ class RowObjectInputConverter {
 	 * the first row with a matching label wins; an integer never matches a label, so it is
 	 * always a row id, while a numeric string is tried as a label first. A uuid is not looked
 	 * up: it is a string like any other, so a value that names no row gets the error of the
-	 * relation column.
+	 * relation column. An empty string clears the relation, as null does.
 	 *
 	 * @return array{value: int|string|null, error: ?string}
 	 */
 	private function relation(mixed $value): array {
+		if ($value === '') {
+			return ['value' => null, 'error' => null];
+		}
 		if (!is_int($value) && !is_string($value)) {
 			return ['value' => null, 'error' => 'Expected the row id or label of a row.'];
 		}
