@@ -19,6 +19,8 @@ use OCA\Tables\Constants\FilterOperator;
 final class RowListQuery {
 	public const DEFAULT_LIMIT = 25;
 	public const MAX_LIMIT = 500;
+	// every sort field joins a cell table, and MySQL and MariaDB join at most 61 tables
+	public const MAX_SORT_FIELDS = 10;
 
 	/**
 	 * @param list<array{field: string, mode: 'ASC'|'DESC'}> $sort
@@ -81,9 +83,6 @@ final class RowListQuery {
 	}
 
 	/**
-	 * @throws InvalidArgumentException
-	 */
-	/**
 	 * A whole number of digits, leading zeros allowed. A number beyond the integer range is
 	 * PHP_INT_MAX when it may be lowered afterwards, as the limit is, and a 400 otherwise.
 	 *
@@ -111,8 +110,12 @@ final class RowListQuery {
 	 * @throws InvalidArgumentException
 	 */
 	private static function parseSort(string $sort): array {
+		$sortFields = self::parseList('sort', $sort);
+		if (count($sortFields) > self::MAX_SORT_FIELDS) {
+			throw new InvalidArgumentException(sprintf('sort can hold at most %d fields.', self::MAX_SORT_FIELDS));
+		}
 		$sortRules = [];
-		foreach (self::parseList('sort', $sort) as $sortField) {
+		foreach ($sortFields as $sortField) {
 			$isDescending = str_starts_with($sortField, '-');
 			$field = $isDescending ? substr($sortField, 1) : $sortField;
 			if ($field === '') {
