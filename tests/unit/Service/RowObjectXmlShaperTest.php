@@ -177,15 +177,17 @@ class RowObjectXmlShaperTest extends TestCase {
 
 	public function testAValidationErrorHasAnElementPerName(): void {
 		$this->assertSame(
-			['message' => 'The row has 3 invalid values.', 'errors' => [
+			['message' => 'The row has 4 invalid values.', 'errors' => [
 				'age' => 'Expected a number.',
 				['@attributes' => ['name' => 'first name'], 'value' => 'There is no column with this technical name.'],
 				['@attributes' => ['name' => '@self'], 'value' => 'There is no column with this technical name.'],
+				['@attributes' => ['name' => 'self'], 'value' => 'Expected a number.'],
 			]],
-			$this->shaper->shapeValidationError(['message' => 'The row has 3 invalid values.', 'errors' => [
+			$this->shaper->shapeValidationError(['message' => 'The row has 4 invalid values.', 'errors' => [
 				'age' => 'Expected a number.',
 				'first name' => 'There is no column with this technical name.',
 				'@self' => 'There is no column with this technical name.',
+				'self' => 'Expected a number.',
 			]]),
 		);
 	}
@@ -315,6 +317,19 @@ class RowObjectXmlShaperTest extends TestCase {
 
 		$this->expectException(\TypeError::class);
 		(new V2Response(new DataResponse($object), 'xml'))->render();
+	}
+
+	public function testAnErrorForAColumnNamedSelfRendersLikeThatColumnInARow(): void {
+		$row = $this->renderXml($this->shaper->shapeRow($this->self() + ['self' => 7]))->data;
+		$errors = $this->renderXml(
+			$this->shaper->shapeValidationError(['message' => 'The row has 1 invalid value.', 'errors' => ['self' => 'Expected a number.']]),
+			Http::STATUS_BAD_REQUEST,
+		)->data->errors;
+
+		$this->assertSame('self', (string)$row->element['name']);
+		$this->assertCount(0, $errors->self);
+		$this->assertSame('self', (string)$errors->element['name']);
+		$this->assertSame('Expected a number.', (string)$errors->element->value);
 	}
 
 	public function testAShapedValidationErrorRendersAsOcsXml(): void {

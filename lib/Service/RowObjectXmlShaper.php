@@ -19,11 +19,11 @@ use OCA\Tables\ResponseDefinitions;
  *   whose value is null is left out;
  * - a property becomes an element named by its key; a key that is not an ASCII XML name
  *   (a letter or `_`, then letters, digits, `_`, `.` or `-`), or that is `element` (or
- *   `self` for a row), becomes `<element name="KEY">`, with the value in `<value>` when
- *   it is not a list or an object, because an OCS element cannot have attributes and
- *   text; so under the fallback a scalar `"x"` and an object `{"value": "x"}` render
- *   the same, which no column type runs into, because none gives an object with a
- *   `value` property;
+ *   `self` for a row and for the errors of a row), becomes `<element name="KEY">`, with
+ *   the value in `<value>` when it is not a list or an object, because an OCS element
+ *   cannot have attributes and text; so under the fallback a scalar `"x"` and an object
+ *   `{"value": "x"}` render the same, which no column type runs into, because none gives
+ *   an object with a `value` property;
  * - null becomes an empty element with `nil="true"`, unprefixed because an undeclared
  *   prefix such as `xsi:` is not namespace-well-formed; an empty string or an empty list
  *   becomes an empty element without it;
@@ -80,9 +80,13 @@ class RowObjectXmlShaper {
 	 * @return array{message: string, errors: array<array-key, mixed>}
 	 */
 	public function shapeValidationError(array $error): array {
+		$errors = [];
+		foreach ($error['errors'] as $name => $message) {
+			$this->addProperty($errors, $name, $message, [self::LIST_ITEM, self::SELF]);
+		}
 		return [
 			'message' => $error['message'],
-			'errors' => $this->shapeObject($error['errors']),
+			'errors' => $errors,
 		];
 	}
 
