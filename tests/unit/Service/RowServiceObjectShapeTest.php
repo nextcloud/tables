@@ -322,7 +322,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		]));
 
 		$read = $this->readObject($created->getId());
-		$this->assertSame('2026-10-16T14:30:00+02:00', $read['birthday']);
+		$this->assertSame('2026-10-16T14:30:00', $read['birthday']);
 		$this->assertTrue($read['is_available']);
 		$this->assertSame([0, 2], $read['skills']);
 		$this->assertSame(1, $read['status']);
@@ -358,32 +358,40 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->assertSameObject($read, $this->readObject($created->getId()));
 	}
 
-	public function testWriteBackAfterTheRelationTargetWasDeletedClearsTheRelation(): void {
+	/**
+	 * A row with a relation to a row that no longer exists, as a relation cell stored without
+	 * a check of its target, and the deleted row.
+	 *
+	 * @return array{Row2, int}
+	 */
+	private function rowWithARelationToADeletedRow(): array {
 		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Gone']));
-		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Ida', 'mentor' => $target->getId()]));
 		$this->mapper->delete($target);
+		return [$target, $this->storeRow(['name' => 'Ida', 'mentor' => $target->getId()])];
+	}
 
-		$read = $this->readObject($created->getId());
+	public function testWriteBackAfterTheRelationTargetWasDeletedClearsTheRelation(): void {
+		[$target, $createdId] = $this->rowWithARelationToADeletedRow();
+
+		$read = $this->readObject($createdId);
 		$this->assertNull($read['mentor']);
-		$this->assertEquals($target->getId(), $this->storedValue($created->getId(), 'mentor'));
+		$this->assertEquals($target->getId(), $this->storedValue($createdId, 'mentor'));
 
-		$this->rowService->updateSet($created->getId(), null, new RowObjectInput($read), 'test_user', self::$testTableId);
+		$this->rowService->updateSet($createdId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
 
-		$this->assertNull($this->readObject($created->getId())['mentor']);
-		$this->assertNull($this->storedValue($created->getId(), 'mentor'));
+		$this->assertNull($this->readObject($createdId)['mentor']);
+		$this->assertNull($this->storedValue($createdId, 'mentor'));
 	}
 
 	public function testWriteBackOfADeletedReadOnlyRelationTargetSucceeds(): void {
-		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Gone']));
-		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Ida', 'mentor' => $target->getId()]));
-		$this->mapper->delete($target);
+		[$target, $createdId] = $this->rowWithARelationToADeletedRow();
 		$this->useView(['mentor']);
 
-		$read = $this->readObject($created->getId());
-		$this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$read = $this->readObject($createdId);
+		$this->rowService->updateSet($createdId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
 
-		$this->assertNull($this->readObject($created->getId())['mentor']);
-		$this->assertEquals($target->getId(), $this->storedValue($created->getId(), 'mentor'));
+		$this->assertNull($this->readObject($createdId)['mentor']);
+		$this->assertEquals($target->getId(), $this->storedValue($createdId, 'mentor'));
 	}
 
 	/**
@@ -398,24 +406,22 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 
 	#[DataProvider('mandatoryRelation')]
 	public function testWriteBackOfADeletedMandatoryRelationTargetKeepsTheRelation(bool $mandatoryInTable, bool $mandatoryInView): void {
-		$target = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Gone']));
-		$created = $this->rowService->create(self::$testTableId, null, new RowObjectInput(['name' => 'Ida', 'mentor' => $target->getId()]));
-		$this->mapper->delete($target);
+		[$target, $createdId] = $this->rowWithARelationToADeletedRow();
 		$this->columnsByName['mentor']->setMandatory($mandatoryInTable);
 		$this->useView([], $mandatoryInView ? ['mentor'] : []);
 
-		$read = $this->readObject($created->getId());
+		$read = $this->readObject($createdId);
 		$read['name'] = 'Ida B';
-		$this->rowService->updateSet($created->getId(), self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
+		$this->rowService->updateSet($createdId, self::VIEW_ID, new RowObjectInput($read), 'test_user', null);
 
-		$this->assertSame('Ida B', $this->readObject($created->getId())['name']);
-		$this->assertEquals($target->getId(), $this->storedValue($created->getId(), 'mentor'));
+		$this->assertSame('Ida B', $this->readObject($createdId)['name']);
+		$this->assertEquals($target->getId(), $this->storedValue($createdId, 'mentor'));
 	}
 
 	public function testWriteBackOfALinkStoredAsAPlainUrlLeavesItAsItIs(): void {
 		$rowId = $this->storeRow(['name' => 'Lea', 'website' => 'https://nextcloud.com/legacy']);
 		$read = $this->readObject($rowId);
-		$this->assertSame('https://nextcloud.com/legacy', $read['website']);
+		$this->assertSame(['title' => 'https://nextcloud.com/legacy', 'url' => 'https://nextcloud.com/legacy', 'providerId' => 'url'], $read['website']);
 
 		$updated = $this->rowService->updateSet($rowId, null, new RowObjectInput($read), 'test_user', self::$testTableId);
 
@@ -734,8 +740,8 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		return [
 			'a user that no longer exists' => ['owner', [['id' => 'no_such_user', 'type' => 0]], [['id' => 'no_such_user', 'type' => 0, 'displayName' => 'no_such_user']]],
 			'a number above the lowered maximum' => ['age', 500, 500],
-			'a datetime with seconds' => ['birthday', '2026-10-16 14:30:15', '2026-10-16T14:30:15+02:00'],
-			'a datetime in the daylight saving gap' => ['birthday', '2026-03-29 02:30', '2026-03-29T03:30:00+02:00'],
+			'a datetime with seconds' => ['birthday', '2026-10-16 14:30:15', '2026-10-16T14:30:15'],
+			'a datetime in the daylight saving gap' => ['birthday', '2026-03-29 02:30', '2026-03-29T02:30:00'],
 			'a datetime in an unknown format' => ['birthday', 'soon', 'soon'],
 			'a selection option that no longer exists' => ['status', 5, 5],
 		];

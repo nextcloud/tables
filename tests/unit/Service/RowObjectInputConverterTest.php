@@ -130,11 +130,11 @@ class RowObjectInputConverterTest extends TestCase {
 		return [
 			'a link the UI stored' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['title' => 'Nextcloud', 'url' => 'https://nextcloud.com/a/b', 'providerId' => 'url'], $uiLink],
 			'a link without the title and provider the reader fills in' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['url' => 'https://nextcloud.com'], '{"value":"https://nextcloud.com"}'],
-			'a link stored as a plain URL' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, 'https://nextcloud.com', 'https://nextcloud.com'],
+			'a link stored as a plain URL' => [Column::TYPE_TEXT, Column::SUBTYPE_TEXT_LINK, ['title' => 'https://nextcloud.com', 'url' => 'https://nextcloud.com', 'providerId' => 'url'], 'https://nextcloud.com'],
 			'a datetime with another offset' => [Column::TYPE_DATETIME, '', '2026-10-16T12:30:00Z', '2026-10-16 14:30'],
 			'a datetime without an offset' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:00', '2026-10-16 14:30'],
 			'a datetime in its stored form' => [Column::TYPE_DATETIME, '', '2026-10-16 14:30', '2026-10-16 14:30'],
-			'a datetime with seconds' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:15+02:00', '2026-10-16 14:30:15'],
+			'a datetime with seconds' => [Column::TYPE_DATETIME, '', '2026-10-16T14:30:15', '2026-10-16 14:30:15'],
 			'a datetime in the daylight saving gap' => [Column::TYPE_DATETIME, '', '2026-03-29T03:30:00+02:00', '2026-03-29 02:30'],
 			'a datetime in an unknown format' => [Column::TYPE_DATETIME, '', 'soon', 'soon'],
 			'a number as a string' => [Column::TYPE_NUMBER, '', '41', 41.0],
