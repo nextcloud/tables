@@ -13,6 +13,7 @@ use OCA\Tables\Db\Column;
 use OCA\Tables\Errors\BadRequestError;
 use OCA\Tables\Model\RowListQuery;
 use OCA\Tables\Service\RowQueryResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class RowQueryResolverTest extends TestCase {
@@ -192,9 +193,7 @@ class RowQueryResolverTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider filterThatDoesNotFitProvider
-	 */
+	#[DataProvider('filterThatDoesNotFitProvider')]
 	public function testAFilterThatDoesNotFitTheFieldIsABadRequest(array $filter): void {
 		$this->expectException(BadRequestError::class);
 		$this->resolve(['filter' => $filter], [], [], $this->columnsWithDateAndRelation());

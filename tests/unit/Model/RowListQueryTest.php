@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Model;
 use InvalidArgumentException;
 use OCA\Tables\Constants\FilterOperator;
 use OCA\Tables\Model\RowListQuery;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class RowListQueryTest extends TestCase {
@@ -90,9 +91,7 @@ class RowListQueryTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidPagingProvider
-	 */
+	#[DataProvider('invalidPagingProvider')]
 	public function testInvalidPagingIsRejected(?string $page, ?string $offset, ?string $limit): void {
 		$this->expectException(InvalidArgumentException::class);
 		$this->query(page: $page, offset: $offset, limit: $limit);
@@ -167,9 +166,7 @@ class RowListQueryTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidFilterProvider
-	 */
+	#[DataProvider('invalidFilterProvider')]
 	public function testInvalidFiltersAreRejected(mixed $filter): void {
 		$this->expectException(InvalidArgumentException::class);
 		$this->query(filter: $filter);
