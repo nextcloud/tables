@@ -214,6 +214,7 @@ class RowService extends SuperService {
 				$criteria['filter'] ?: null,
 				$criteria['sort'] ?: null,
 				$criteria['search'] ?: null,
+				$viewId,
 			);
 		} else {
 			$rows = $this->row2Mapper->findAll(

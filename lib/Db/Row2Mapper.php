@@ -205,16 +205,17 @@ class Row2Mapper {
 	 * @param array|null $filter a list of OR groups, each a list of filters that must all match
 	 * @param array|null $sort
 	 * @param array|null $search a list of OR groups the rows have to match as well as the filter
+	 * @param int|null $viewId the view the filter belongs to, to log an invalid stored filter
 	 * @return Row2[]
 	 * @throws InternalError
 	 */
-	public function findAllWithoutValues(int $tableId, string $userId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?array $search = null): array {
+	public function findAllWithoutValues(int $tableId, string $userId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?array $search = null, ?int $viewId = null): array {
 		try {
 			$this->columnMapper->preloadColumns([], [...($filter ?? []), ...($search ?? [])], $sort);
-			$wantedRowIds = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset, $search);
+			$wantedRowIds = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset, $search, $viewId);
 
 			$rows = [];
-			foreach (array_chunk($wantedRowIds, self::DB_CHUNK_SIZE) as $rowIdChunk) {
+			foreach (array_chunk($wantedRowIds, Application::MAX_IN_PARAMETERS) as $rowIdChunk) {
 				foreach ($this->rowSleeveMapper->findMultiple($rowIdChunk) as $sleeve) {
 					$rows[] = $this->rowFromSleeve($sleeve);
 				}
