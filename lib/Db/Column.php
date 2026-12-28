@@ -113,6 +113,8 @@ class Column extends EntitySuper implements JsonSerializable {
 
 	public const SUBTYPE_SELECTION_CHECK = 'check';
 	public const SUBTYPE_SELECTION_MULTI = 'selection-multi';
+	/** The subtype of a selection column that holds several options */
+	public const SUBTYPE_MULTI = 'multi';
 
 	public const SUBTYPE_TEXT_LINE = 'line';
 

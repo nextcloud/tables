@@ -38,7 +38,6 @@ class RowQueryResolver {
 		'updatedAt' => Column::TYPE_META_UPDATED_AT,
 	];
 	private const RESERVED_FIELDS = ['uuid'];
-	private const SUBTYPE_MULTI = 'multi';
 
 	// the type a meta field holds, as a key of OPERATORS_BY_TYPE
 	private const META_FIELD_TYPES = [
@@ -234,7 +233,7 @@ class RowQueryResolver {
 
 	private function holdsMultipleValues(Column $column): bool {
 		return $column->getType() === Column::TYPE_USERGROUP
-			|| ($column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === self::SUBTYPE_MULTI);
+			|| ($column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_MULTI);
 	}
 
 	/**
