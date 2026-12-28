@@ -613,6 +613,7 @@ OC.L10N.register(
     "Radio" : "رادىئو",
     "Scanner" : "سايىلىغۇچ",
     "Scooter" : "Scooter",
+    "Shapes" : "شەكىللەر",
     "Snowmobile" : "قار ماشىنىسى",
     "Speaker" : "سۆزلىگۈچى",
     "Star" : "Star",

@@ -110,6 +110,7 @@ OC.L10N.register(
     "A PHP extension stopped the file upload" : "A PHP extension stopped the file upload",
     "No file uploaded or file size exceeds maximum of %s" : "No file uploaded or file size exceeds maximum of %s",
     "Team not found" : "Team not found",
+    "Invalid filter value for the selected column or operator." : "Invalid filter value for the selected column or operator.",
     "A new table row has been created in view %2$s by %1$s." : "A new table row has been created in view %2$s by %1$s.",
     "A new table row has been created in table %2$s by %1$s." : "A new table row has been created in table %2$s by %1$s.",
     "{user} has created a new {row} in view {view}" : "{user} has created a new {row} in view {view}",

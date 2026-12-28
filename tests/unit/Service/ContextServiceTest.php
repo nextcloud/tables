@@ -35,6 +35,7 @@ use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -247,9 +248,7 @@ final class ContextServiceTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider addedNodePermissions
-	 */
+	#[DataProvider('addedNodePermissions')]
 	public function testTheAuditEntryOfAnAddedNodeHasItsPermissions(array $node, int $expectedPermissions): void {
 		$context = new Context();
 		$context->id = 7;
@@ -654,9 +653,7 @@ final class ContextServiceTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider nodeRemovals
-	 */
+	#[DataProvider('nodeRemovals')]
 	public function testANodeIsRemovedInOneOrder(\Closure $remove): void {
 		$this->contextNodeRelMapper->method('getRelIdsForNode')->willReturn([101]);
 		$relation = new ContextNodeRelation();
@@ -833,9 +830,9 @@ final class ContextServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider startPagesOfNewApplications
 	 * @param list<array{0: string, 1: int, 2: ?string, 3: ?string, 4: ?int}> $expected type, row, heading, subheading and source of each widget
 	 */
+	#[DataProvider('startPagesOfNewApplications')]
 	public function testANewApplicationStartsWithItsWidgets(array $nodes, array $expected): void {
 		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
 			$context->id = 8;
@@ -916,9 +913,9 @@ final class ContextServiceTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider importedPages
 	 * @param array<int, array{0: string, 1: string}> $expected type and slug by page id
 	 */
+	#[DataProvider('importedPages')]
 	public function testImportedPages(array $pages, array $expected): void {
 		$table = new Table();
 		$table->id = 40;
@@ -990,9 +987,7 @@ final class ContextServiceTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider importedStartPages
-	 */
+	#[DataProvider('importedStartPages')]
 	public function testAnImportedApplicationGetsAMenuThatOpensItsStartPage(array $pages, int $startPageId): void {
 		$this->contextMapper->method('insert')->willReturnCallback(static function (Context $context): Context {
 			$context->id = 9;

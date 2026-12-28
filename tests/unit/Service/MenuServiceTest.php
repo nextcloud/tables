@@ -43,6 +43,7 @@ use OCP\INavigationManager;
 use OCP\IURLGenerator;
 use OCP\IUserManager;
 use OCP\Security\ISecureRandom;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 
@@ -172,9 +173,9 @@ class MenuServiceTest extends DatabaseTestCase {
 	}
 
 	/**
-	 * @dataProvider writes
 	 * @param \Closure(MenuService, int, int, string): mixed $write
 	 */
+	#[DataProvider('writes')]
 	public function testOnlyAManagerChangesTheMenu(\Closure $write): void {
 		[$contextId] = $this->createApplication();
 		$item = $this->menuService->create($contextId, null, null, null, MenuTarget::fromArray(['url' => 'https://nextcloud.com']), self::OWNER);
@@ -231,9 +232,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider invalidItems
-	 */
+	#[DataProvider('invalidItems')]
 	public function testAnInvalidItemIsRefused(?string $title, ?array $target, string $message, ?string $icon = null): void {
 		[$contextId] = $this->createApplication();
 
@@ -347,9 +346,7 @@ class MenuServiceTest extends DatabaseTestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider changesInBetween
-	 */
+	#[DataProvider('changesInBetween')]
 	public function testAListBuiltBeforeAnotherChangeIsAConflict(\Closure $change): void {
 		[$contextId] = $this->createApplication();
 		$group = $this->menuService->create($contextId, 'Links', null, null, null, self::OWNER)['id'];
@@ -374,10 +371,10 @@ class MenuServiceTest extends DatabaseTestCase {
 	}
 
 	/**
-	 * @dataProvider invalidOrders
 	 * @param \Closure(int, int, int): list<array{int, ?int}> $order
 	 * @param class-string<\Throwable> $error
 	 */
+	#[DataProvider('invalidOrders')]
 	public function testAnInvalidOrderSavesNothing(\Closure $order, string $error, string $message): void {
 		[$contextId] = $this->createApplication();
 		$start = $this->menu($contextId)[0]['id'];

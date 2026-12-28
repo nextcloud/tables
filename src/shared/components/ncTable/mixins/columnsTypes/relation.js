@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { AbstractColumn } from '../columnClass.js'
 import { useDataStore } from '../../../../../store/data.js'
 import { FilterIds } from '../filter.js'

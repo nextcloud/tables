@@ -110,6 +110,7 @@ OC.L10N.register(
     "A PHP extension stopped the file upload" : "Rozšírenie PHP zastavilo nahrávanie súboru",
     "No file uploaded or file size exceeds maximum of %s" : "Nenahral sa žiadny súbor alebo jeho veľkosť presahuje maximálnu hodnotu %s",
     "Team not found" : "Tím sa nepodarilo nájsť",
+    "Invalid filter value for the selected column or operator." : "Neplatná hodnota filtra pre vybraný stĺpec alebo operátor.",
     "A new table row has been created in view %2$s by %1$s." : "Nový riadok tabuľky bol vytvorený v zobrazení %2$s používateľom %1$s.",
     "A new table row has been created in table %2$s by %1$s." : "Nový riadok tabuľky bol vytvorený v tabuľke %2$s používateľom %1$s.",
     "{user} has created a new {row} in view {view}" : "Vytvorenie nového riadka {row} v zobrazení {view} používateľom {user}.",

@@ -18,6 +18,30 @@ use PHPUnit\Framework\TestCase;
 
 class ViewUpdateInputTest extends TestCase {
 
+	public static function invalidFilters(): array {
+		return [
+			'selection list' => [1, 'contains', [['id' => 1, 'label' => 'open']]],
+			'creation date' => [-4, 'is-equal', 'garbage'],
+			'update date' => [-5, 'is-equal', '@datetime-exact-date:garbage'],
+		];
+	}
+
+	/** @dataProvider invalidFilters */
+	public function testRejectsInvalidFilterValues(int $columnId, string $operator, string|array $value): void {
+		$this->expectException(InvalidArgumentException::class);
+		ViewUpdateInput::fromInputArray(['filter' => json_encode([[compact('columnId', 'operator', 'value')]])]);
+	}
+
+	public function testAcceptsSelectionItemsAndDatePlaceholders(): void {
+		$filters = [[
+			['columnId' => 1, 'operator' => 'contains-item', 'value' => [['id' => 1, 'label' => 'open']]],
+			['columnId' => -4, 'operator' => 'is-equal', 'value' => '@datetime-date-today'],
+		]];
+		$input = ViewUpdateInput::fromInputArray(['filter' => $filters]);
+
+		$this->assertSame($filters, $this->updates($input)[ViewUpdatableParameters::FILTER->value]->jsonSerialize());
+	}
+
 	public function testUpdateDetailIncludesDescription(): void {
 		$input = ViewUpdateInput::fromInputArray(['description' => 'Imported view description']);
 		$updates = [];

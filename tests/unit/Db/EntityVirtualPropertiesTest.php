@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Db;
 use OCA\Tables\Db\EntitySuper;
 use OCA\Tables\Tests\Unit\Database\DatabaseTestCase;
 use OCP\AppFramework\Db\Entity;
+use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use ReflectionProperty;
 
@@ -24,9 +25,8 @@ class EntityVirtualPropertiesTest extends DatabaseTestCase {
 	/**
 	 * Test that all Entity classes have proper VIRTUAL_PROPERTIES defined
 	 * for properties that don't exist in database tables
-	 *
-	 * @dataProvider entityClassesProvider
 	 */
+	#[DataProvider('entityClassesProvider')]
 	public function testEntityVirtualPropertiesConsistency(string $className): void {
 		$this->checkEntityClass($className);
 	}
@@ -34,8 +34,8 @@ class EntityVirtualPropertiesTest extends DatabaseTestCase {
 	/**
 	 * Data provider for Entity classes
 	 */
-	public function entityClassesProvider(): array {
-		$entityClasses = $this->getEntityClasses();
+	public static function entityClassesProvider(): array {
+		$entityClasses = self::getEntityClasses();
 		$testCases = [];
 
 		foreach ($entityClasses as $className) {
@@ -49,7 +49,7 @@ class EntityVirtualPropertiesTest extends DatabaseTestCase {
 	/**
 	 * Get all Entity classes from lib/Db directory
 	 */
-	private function getEntityClasses(): array {
+	private static function getEntityClasses(): array {
 		$entityClasses = [];
 		$dbDir = __DIR__ . '/../../../lib/Db';
 
@@ -57,8 +57,8 @@ class EntityVirtualPropertiesTest extends DatabaseTestCase {
 		$files = glob($dbDir . '/*.php');
 
 		foreach ($files as $file) {
-			$className = $this->getClassNameFromFile($file);
-			if ($className && $this->isEntityClass($className)) {
+			$className = self::getClassNameFromFile($file);
+			if ($className && self::isEntityClass($className)) {
 				$entityClasses[] = $className;
 			}
 		}
@@ -69,7 +69,7 @@ class EntityVirtualPropertiesTest extends DatabaseTestCase {
 	/**
 	 * Extract class name from PHP file
 	 */
-	private function getClassNameFromFile(string $filePath): ?string {
+	private static function getClassNameFromFile(string $filePath): ?string {
 		$content = file_get_contents($filePath);
 		if (!$content) {
 			return null;
@@ -94,7 +94,7 @@ class EntityVirtualPropertiesTest extends DatabaseTestCase {
 	/**
 	 * Check if class extends Entity or EntitySuper
 	 */
-	private function isEntityClass(string $className): bool {
+	private static function isEntityClass(string $className): bool {
 		try {
 			$reflection = new ReflectionClass($className);
 

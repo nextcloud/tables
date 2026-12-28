@@ -113,11 +113,11 @@ class Row2MapperTest extends DatabaseTestCase {
 	/**
 	 * Test various sorting operations using data provider
 	 *
-	 * @dataProvider sortingDataProvider
 	 * @param array $sortWithNames Sort configuration with column names as test identifiers
 	 * @param array $expectedNameOrder Expected names in result order
 	 * @param string $description Test case description
 	 */
+	#[DataProvider('sortingDataProvider')]
 	public function testFindAllWithVariousSorting(array $sortWithNames, array $expectedNameOrder, string $description): void {
 		$this->setupRealColumnMapper(self::$testTableId);
 

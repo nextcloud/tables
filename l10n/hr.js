@@ -204,6 +204,7 @@ OC.L10N.register(
     "Pizza" : "Pizza",
     "Radio" : "Radio",
     "Scanner" : "Skener",
+    "Shapes" : "Oblici",
     "Skateboard" : "Daska za koturanje",
     "Star" : "Označi zvjezdicom",
     "Train" : "Vlak",
