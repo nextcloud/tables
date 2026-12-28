@@ -190,7 +190,9 @@ class RowQueryResolverTest extends TestCase {
 			'a relative date on a meta field' => [['createdAt' => ['is-greater-than' => 'now']]],
 			'an impossible date' => [['due' => '2026-02-30']],
 			'a time on a date column' => [['due' => '2026-01-01 10:00']],
-			'a date and time with a T' => [['stamp' => '2026-01-01T10:00']],
+			'a date and time with an offset' => [['stamp' => '2026-01-01T10:00:00+00:00']],
+			'a date and time in UTC' => [['stamp' => '2026-01-01T10:00:00Z']],
+			'a date and time with fractions of a second' => [['stamp' => '2026-01-01T10:00:00.000']],
 			'a date and time with seconds' => [['stamp' => '2026-01-01 10:00:30']],
 			'only a date on a date and time column' => [['stamp' => '2026-01-01']],
 			'a time with seconds' => [['at' => '10:00:30']],
@@ -246,6 +248,26 @@ class RowQueryResolverTest extends TestCase {
 			['columnId' => 4, 'operator' => 'contains-item', 'value' => '5', 'literal' => true],
 			['columnId' => 6, 'operator' => 'is-equal', 'value' => 'true', 'literal' => true],
 		], $criteria['filter'][0]);
+	}
+
+	public static function isoDatetimeProvider(): array {
+		return [
+			'with seconds' => ['2026-12-23T10:00:00', '2026-12-23 10:00'],
+			'without seconds' => ['2026-12-23T10:00', '2026-12-23 10:00'],
+			'with seconds that are not zero' => ['2026-12-23T10:00:30', '2026-12-23 10:00:30'],
+			'as stored' => ['2026-12-23 10:00', '2026-12-23 10:00'],
+		];
+	}
+
+	/**
+	 * A datetime column accepts a value in ISO 8601 without an offset, as the object shape
+	 * reads it, and compares it as the cells store it.
+	 */
+	#[DataProvider('isoDatetimeProvider')]
+	public function testADatetimeColumnAcceptsIsoWithoutAnOffset(string $value, string $expected): void {
+		$criteria = $this->resolve(['filter' => ['stamp' => ['is-lower-than-or-equal' => $value]]], [], [], $this->columnsWithDateAndRelation());
+
+		$this->assertSame([['columnId' => 10, 'operator' => 'is-lower-than-or-equal', 'value' => $expected, 'literal' => true]], $criteria['filter'][0]);
 	}
 
 	public function testMetaDatesAcceptAnIsoTimeSeparator(): void {
