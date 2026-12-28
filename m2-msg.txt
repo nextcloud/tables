@@ -1,0 +1,25 @@
+feat(contexts): carry the menu through export and import
+
+The menu now travels with its application through a scheme export and
+import, and when a user's data is moved to another instance.
+
+An export writes each item with pages by technical name, tables and
+views by uuid, and the group of an item by the group's position in the
+exported menu. The title it shows is written along, for the import
+preview. An import replaces the menu: it finds pages by technical
+name and tables and views among the nodes of the application, so a menu
+never adds a table to it. Every item is checked like the API checks it,
+and an item that fails or whose target did not come along is skipped and
+logged with the reason, as is every item past the 200th. An item whose
+group did not come before it, or was skipped, moves to the top level.
+
+Moving a user's data keeps the links, the items for the pages and the
+items for the moved table. View items are skipped, as that import has no
+mapping from old view ids to new ones yet.
+
+The scheme preview shows the menu the import would save, next to the
+current one, and the items it would skip. The import screen has a Menu
+switch, like Resources: when it is off, the application keeps its menu.
+
+Assisted-by: ClaudeCode:claude-opus-5-5
+

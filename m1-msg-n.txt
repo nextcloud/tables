@@ -1,0 +1,36 @@
+feat(contexts): give applications a menu with its own API
+
+An application gets a menu of items. An item opens at most one thing: a
+page of the application, a table or view of the application by its node
+relation, or an http or https link. An item that opens nothing is a
+group; groups are top-level and only groups hold items, so a menu is one
+level deep. An item without a title shows the title of what it opens.
+An item has no technical name of its own. A menu holds at most 200
+items.
+
+The menu has its own endpoints on api/2: GET /menu?contextId= returns the
+menu as a flat list in display order, POST /menu adds an item to the
+end, PATCH and DELETE /menu/{itemId} change or delete one item, and
+PUT /menu/order saves the order and grouping of the whole menu in one
+transaction. Reading needs read access to the application and changes
+need manage access, checked once through the item's application.
+Outsiders get a 404, readers who try a change a 403 and a target outside
+the application a 400. Create is limited to 20 a minute per user, a
+change or an order to 60.
+
+Of the three target columns (page, node relation, link) at most one is
+set, which the service enforces. Creating or changing an item checks its
+target in the transaction that saves it. Empty groups stay in the menu;
+readers without manage access don't see them.
+
+A new application gets one item, without a title, for its start page.
+An item goes when its target goes, in the same transaction: with its
+page, when its table or view leaves the application or is deleted, and
+with the application. The items of a deleted group move to the top
+level. An item whose target is gone anyway is left out when the menu is
+read. Applications that exist today have no items and open their start
+page.
+
+Co-authored-by: remko48 <remko@conduction.nl>
+Assisted-by: ClaudeCode:claude-opus-5-5
+
