@@ -858,7 +858,7 @@ class Row2Mapper {
 	private function getUsergroupDefaultIds(Column $column): array {
 		return array_values(array_map(
 			static fn (array $entry): string => (string)($entry['id'] ?? ''),
-			array_filter($column->getUsergroupDefaultArray(), 'is_array'),
+			array_filter($column->getUsergroupDefaultArray(), is_array(...)),
 		));
 	}
 
