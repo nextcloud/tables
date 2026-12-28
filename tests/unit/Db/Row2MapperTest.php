@@ -325,7 +325,7 @@ class Row2MapperTest extends DatabaseTestCase {
 
 	/**
 	 * @return array{int, int, list<int>, array<string, int>} the target table, the relation column,
-	 *                                                         the target rows and the source rows by ident
+	 *                                                        the target rows and the source rows by ident
 	 */
 	private function createRelationRows(): array {
 		$targetTableId = $this->createTestTable(['title' => 'Targets'])['id'];

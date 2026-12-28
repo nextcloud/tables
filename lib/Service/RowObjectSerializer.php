@@ -119,9 +119,7 @@ class RowObjectSerializer {
 		if ($this->isCheckbox($column)) {
 			return $this->check($value === null || $value === '' ? $column->getSelectionDefault() : $value);
 		}
-		if ($value === null) {
-			$value = $this->defaultValue($column);
-		}
+		$value ??= $this->defaultValue($column);
 		if ($this->isList($column) && ($value === null || $value === '' || $value === [])) {
 			return [];
 		}
