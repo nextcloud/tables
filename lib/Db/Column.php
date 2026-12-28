@@ -275,6 +275,15 @@ class Column extends EntitySuper implements JsonSerializable {
 		return $column;
 	}
 
+	/**
+	 * The name of the column's property in the object shape of a row: its technical
+	 * name, or column_<id> for a column without one.
+	 */
+	public function objectShapeName(): string {
+		$technicalName = $this->getTechnicalName();
+		return $technicalName !== null && $technicalName !== '' ? $technicalName : 'column_' . $this->getId();
+	}
+
 	public function getUsergroupDefaultArray():array {
 		$default = $this->getUsergroupDefault();
 		if ($default !== '' && $default !== null) {
