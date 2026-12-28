@@ -617,9 +617,8 @@ class Row2MapperFilterTest extends \OCA\Tables\Tests\Unit\Database\DatabaseTestC
 	/**
 	 * A request filter (literal) on a usergroup column compares values: is-equal matches a
 	 * cell holding exactly one entry with that value, whether a user, a group or a team.
-	 *
-	 * @dataProvider usergroupLiteralFilterDataProvider
 	 */
+	#[DataProvider('usergroupLiteralFilterDataProvider')]
 	public function testUsergroupLiteralEqualityFilter(string $operator, string $usergroupDefault, array $expectedRows): void {
 		[$tableId, $columnId, $rowIdents] = $this->createUsergroupRows($usergroupDefault, [
 			'only_alice' => [['alice', UsergroupType::USER]],
