@@ -690,7 +690,7 @@ class RowService extends SuperService {
 			$parsedValue = $this->parseValueByColumnType($column, $entry['value']);
 			// a checkbox parses null as "false", while the object shape reads a missing cell as null;
 			// null is stored as an empty cell, which reads as null again
-			if ($isStrict && $entry['value'] === null && !self::isEmptyCellValue($parsedValue)) {
+			if ($isStrict && $entry['value'] === null && !RowObjectInputConverter::isEmptyValue($parsedValue)) {
 				$parsedValue = null;
 			}
 			if ($isStrict && $this->isBlankedByParsing($entry['value'], $parsedValue)) {
@@ -707,7 +707,10 @@ class RowService extends SuperService {
 			}
 			foreach ($mandatoryErrors as $columnId => $mandatoryError) {
 				$column = $this->getColumnFromColumnsArray($columnId, $columns);
-				$errors[$column ? RowObjectInputConverter::nameOf($column) : 'column_' . $columnId] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
+				if ($column === null) {
+					continue;
+				}
+				$errors[RowObjectInputConverter::nameOf($column)] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
 			}
 		}
 
@@ -724,11 +727,7 @@ class RowService extends SuperService {
 	 * silently.
 	 */
 	private function isBlankedByParsing(mixed $given, mixed $parsed): bool {
-		return !self::isEmptyCellValue($given) && self::isEmptyCellValue($parsed);
-	}
-
-	private static function isEmptyCellValue(mixed $value): bool {
-		return $value === null || $value === '' || $value === [];
+		return !RowObjectInputConverter::isEmptyValue($given) && RowObjectInputConverter::isEmptyValue($parsed);
 	}
 
 	/**
@@ -822,9 +821,9 @@ class RowService extends SuperService {
 			}
 			$stored = $storedValues[$column->getId()] ?? null;
 			$isReadOnly = !empty($readOnlyColumns[$column->getId()]);
-			$clearsAStaleCell = self::isEmptyCellValue($value) && !self::isEmptyCellValue($stored)
+			$clearsAStaleCell = RowObjectInputConverter::isEmptyValue($value) && !RowObjectInputConverter::isEmptyValue($stored)
 				&& !$column->getMandatory() && empty($mandatoryInView[$column->getId()]);
-			$isGivenOnANewRow = $isNewRow && !self::isEmptyCellValue($value);
+			$isGivenOnANewRow = $isNewRow && !RowObjectInputConverter::isEmptyValue($value);
 			if (isset($valuesAsRead[(string)$name]) && ($isReadOnly || (!$clearsAStaleCell && !$isGivenOnANewRow))) {
 				continue;
 			}

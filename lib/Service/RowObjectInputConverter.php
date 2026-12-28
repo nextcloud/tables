@@ -123,7 +123,7 @@ class RowObjectInputConverter {
 	}
 
 	private function matchesRead(Column $column, mixed $given, mixed $stored, mixed $read): bool {
-		if ($column->getType() === Column::TYPE_RELATION && $read !== null && !self::isEmpty($given)) {
+		if ($column->getType() === Column::TYPE_RELATION && $read !== null && !self::isEmptyValue($given)) {
 			// only an int is the row id here; a string may be a label, which the relation type
 			// looks up before an id, so it is never taken as unchanged and is resolved on write
 			return is_int($given) && $given === (int)$stored;
@@ -131,7 +131,10 @@ class RowObjectInputConverter {
 		return $this->comparable($column, $given) === $this->comparable($column, $read);
 	}
 
-	private static function isEmpty(mixed $value): bool {
+	/**
+	 * Whether a value stands for an empty cell.
+	 */
+	public static function isEmptyValue(mixed $value): bool {
 		return $value === null || $value === '' || $value === [];
 	}
 
@@ -140,7 +143,7 @@ class RowObjectInputConverter {
 	 * identical.
 	 */
 	private function comparable(Column $column, mixed $value): mixed {
-		if (self::isEmpty($value)) {
+		if (self::isEmptyValue($value)) {
 			return null;
 		}
 		if ($this->isPlainDatetime($column) && is_string($value) && preg_match(self::ISO_DATETIME_PATTERN, $value) === 1) {
