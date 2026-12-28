@@ -88,6 +88,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 		$this->columnsByName['status']->setSelectionOptions(json_encode([['id' => 0, 'label' => 'Active'], ['id' => 1, 'label' => 'Inactive'], ['id' => 2, 'label' => 'Pending']]));
 		$this->columnsByName['skills']->setSelectionOptions(json_encode([['id' => 0, 'label' => 'PHP'], ['id' => 1, 'label' => 'JavaScript'], ['id' => 2, 'label' => 'SQL']]));
 		$this->columnsByName['website']->setTextAllowedPattern('url');
+		$this->columnsByName['score']->setNumberDecimals(1);
 		$this->columnsByName['mentor']->setCustomSettings(json_encode([
 			Column::RELATION_TYPE => Column::RELATION_TYPE_TABLE,
 			Column::RELATION_TARGET_ID => self::$testTableId,

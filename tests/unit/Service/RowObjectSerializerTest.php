@@ -199,6 +199,7 @@ class RowObjectSerializerTest extends TestCase {
 
 	public function testWhatIsReadCanBeWrittenBackUnchanged(): void {
 		$this->rowSleeveMapper->method('findExistingIds')->willReturn([42 => true]);
+		$this->columns[4]->setTextAllowedPattern('url');
 		$converter = new RowObjectInputConverter($this->instanceTimezone, $this->serializer);
 		$stored = [
 			1 => 'Alice',
