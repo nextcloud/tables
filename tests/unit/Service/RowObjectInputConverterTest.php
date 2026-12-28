@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace OCA\Tables\Tests\Unit\Service;
 
 use OCA\Tables\Db\Column;
+use OCA\Tables\Db\RowCellUsergroupMapper;
 use OCA\Tables\Db\RowSleeveMapper;
 use OCA\Tables\Helper\InstanceTimezone;
 use OCA\Tables\Model\RowObjectInput;
@@ -32,7 +33,7 @@ class RowObjectInputConverterTest extends TestCase {
 		$config->method('getSystemValueString')->with('default_timezone', 'UTC')->willReturn('Europe/Amsterdam');
 		$instanceTimezone = new InstanceTimezone($config);
 		$this->rowSleeveMapper = $this->createMock(RowSleeveMapper::class);
-		$serializer = new RowObjectSerializer($this->rowSleeveMapper, $instanceTimezone, $this->createMock(LoggerInterface::class));
+		$serializer = new RowObjectSerializer($this->rowSleeveMapper, $this->createMock(RowCellUsergroupMapper::class), $this->createMock(LoggerInterface::class));
 		$this->converter = new RowObjectInputConverter($instanceTimezone, $serializer);
 	}
 

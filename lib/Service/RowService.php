@@ -1403,7 +1403,7 @@ class RowService extends SuperService {
 	 */
 	private function attachAliasPayloads(array $rows, array $columns): void {
 		$aliasByColumnId = $this->buildAliasByColumnId($columns);
-		$columnsByAlias = $this->buildColumnsByAlias($columns, $aliasByColumnId);
+		$columnsByAlias = $this->buildColumnsByAlias($columns);
 		foreach ($rows as $row) {
 			$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $columnsByAlias);
 		}
@@ -1414,18 +1414,17 @@ class RowService extends SuperService {
 	 */
 	private function attachAliasPayload(Row2 $row, array $columns): void {
 		$aliasByColumnId = $this->buildAliasByColumnId($columns);
-		$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $this->buildColumnsByAlias($columns, $aliasByColumnId));
+		$this->attachAliasPayloadByAlias($row, $aliasByColumnId, $this->buildColumnsByAlias($columns));
 	}
 
 	/**
 	 * @param Column[] $columns
-	 * @param array<int, string> $aliasByColumnId
 	 * @return array<string, Column>
 	 */
-	private function buildColumnsByAlias(array $columns, array $aliasByColumnId): array {
+	private function buildColumnsByAlias(array $columns): array {
 		$columnsByAlias = [];
 		foreach ($columns as $column) {
-			$columnsByAlias[$aliasByColumnId[$column->getId()] ?? ('column_' . $column->getId())] = $column;
+			$columnsByAlias[$column->objectShapeName()] = $column;
 		}
 		return $columnsByAlias;
 	}
@@ -1473,7 +1472,7 @@ class RowService extends SuperService {
 	}
 
 	/**
-	 * Builds a map of column ID => technical name for alias resolution.
+	 * Builds a map of column ID => the column's name in the object shape (Column::objectShapeName()).
 	 *
 	 * @param Column[] $columns
 	 * @return array<int, string>
@@ -1481,10 +1480,7 @@ class RowService extends SuperService {
 	private function buildAliasByColumnId(array $columns): array {
 		$aliasByColumnId = [];
 		foreach ($columns as $column) {
-			$technicalName = $column->getTechnicalName();
-			if ($technicalName !== null && $technicalName !== '') {
-				$aliasByColumnId[$column->getId()] = $technicalName;
-			}
+			$aliasByColumnId[$column->getId()] = $column->objectShapeName();
 		}
 		return $aliasByColumnId;
 	}

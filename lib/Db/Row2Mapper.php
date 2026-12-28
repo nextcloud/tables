@@ -22,6 +22,7 @@ use OCP\DB\Exception;
 use OCP\DB\IResult;
 use OCP\DB\QueryBuilder\IParameter;
 use OCP\DB\QueryBuilder\IQueryBuilder;
+use OCP\DB\QueryBuilder\IQueryFunction;
 use OCP\IDBConnection;
 use OCP\Server;
 use Psr\Container\ContainerExceptionInterface;
@@ -48,6 +49,8 @@ class Row2Mapper {
 	}
 
 	/**
+	 * Deletes the row, its cells and the relation cells of other rows that point at it.
+	 *
 	 * @param Row2 $row
 	 * @return Row2
 	 * @throws Exception
@@ -58,6 +61,7 @@ class Row2Mapper {
 			foreach ($this->columnsHelper->columns as $columnType) {
 				$this->getCellMapperFromType($columnType)->deleteAllForRow($row->getId());
 			}
+			$this->getRelationCellMapper()->deleteAllPointingToRow($row->getId());
 			$this->rowSleeveMapper->deleteById($row->getId());
 			$this->db->commit();
 		} catch (Throwable $e) {
@@ -67,6 +71,17 @@ class Row2Mapper {
 		}
 
 		return $row;
+	}
+
+	/**
+	 * @throws InternalError
+	 */
+	private function getRelationCellMapper(): RowCellRelationMapper {
+		$cellMapper = $this->getCellMapperFromType(Column::TYPE_RELATION);
+		if (!$cellMapper instanceof RowCellRelationMapper) {
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': no relation cell mapper');
+		}
+		return $cellMapper;
 	}
 
 	/**
@@ -507,6 +522,7 @@ class Row2Mapper {
 			&& !is_array($value)
 			&& $column->getType() === Column::TYPE_USERGROUP
 			&& in_array($operator, ['is-equal', 'is-not-equal'], true);
+		$isLink = $column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK;
 
 		$qb2 = $this->db->getQueryBuilder();
 		$qb2->selectAlias('sl.id', 'row_id')
@@ -527,11 +543,17 @@ class Row2Mapper {
 		switch ($operator) {
 			case 'begins-with':
 				$includeDefault = str_starts_with((string)($defaultValue ?? ''), (string)$value);
-				$filterExpression = $qb->expr()->iLike('value', $qb->createNamedParameter($this->db->escapeLikeParameter($value) . '%', $paramType));
+				$parameter = $qb->createNamedParameter($this->db->escapeLikeParameter($value) . '%', $paramType);
+				$filterExpression = $isLink
+					? $this->getLinkMatchExpression($qb, static fn ($part): string => $qb->expr()->iLike($part, $parameter))
+					: $qb->expr()->iLike('value', $parameter);
 				break;
 			case 'ends-with':
 				$includeDefault = str_ends_with((string)($defaultValue ?? ''), (string)$value);
-				$filterExpression = $qb->expr()->iLike('value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value), $paramType));
+				$parameter = $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value), $paramType);
+				$filterExpression = $isLink
+					? $this->getLinkMatchExpression($qb, static fn ($part): string => $qb->expr()->iLike($part, $parameter))
+					: $qb->expr()->iLike('value', $parameter);
 				break;
 			case 'contains':
 				$filterExpressions = [];
@@ -569,7 +591,10 @@ class Row2Mapper {
 					);
 					break;
 				}
-				$filterExpression = $qb->expr()->iLike('value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%', $paramType));
+				$parameter = $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%', $paramType);
+				$filterExpression = $isLink
+					? $this->getLinkMatchExpression($qb, static fn ($part): string => $qb->expr()->iLike($part, $parameter))
+					: $qb->expr()->iLike('value', $parameter);
 				break;
 			case 'contains-item':
 				$filterItems = $value;
@@ -607,6 +632,9 @@ class Row2Mapper {
 							$qb->expr()->iLike('value', $qb->createNamedParameter('%,' . $this->db->escapeLikeParameter($filterItem) . ',%'))
 						);
 						$includeDefault = $includeDefault || str_contains((string)($defaultValue ?? ''), $filterItem);
+					} elseif ($column->getType() === Column::TYPE_USERGROUP) {
+						$filterExpressions[] = $qb->expr()->eq('value', $qb->createNamedParameter($filterItem, $paramType));
+						$includeDefault = $includeDefault || in_array($filterItem, $this->getUsergroupDefaultIds($column), true);
 					} else {
 						$filterExpressions[] = $qb->expr()->eq('value', $qb->createNamedParameter($filterItem, $paramType));
 						$includeDefault = $includeDefault || ((string)($defaultValue ?? '') === (string)$filterItem);
@@ -650,6 +678,9 @@ class Row2Mapper {
 					}
 					return $emptyRowsQuery;
 				}
+				if ($literal && !is_array($value) && $column->getType() === Column::TYPE_USERGROUP) {
+					return $this->getUsergroupDoesNotContainQuery($qb, $column, (string)$value, $rowIdParameter);
+				}
 				$includeDefault = !str_contains((string)($defaultValue ?? ''), (string)$value);
 				if ($column->getType() === 'selection' && $column->getSubtype() === 'multi') {
 					$value = str_replace(['"', '\''], '', $value);
@@ -661,7 +692,10 @@ class Row2Mapper {
 					);
 					break;
 				}
-				$filterExpression = $this->notILike($qb, 'value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%', $paramType));
+				$parameter = $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%', $paramType);
+				$filterExpression = $isLink
+					? $this->getLinkMismatchExpression($qb, static fn ($part): string => $qb->expr()->iLike($part, $parameter))
+					: $this->notILike($qb, 'value', $parameter);
 				break;
 			case 'is-equal':
 				if ($isLiteralUsergroupEqualityFilter) {
@@ -680,7 +714,10 @@ class Row2Mapper {
 					$filterExpression = $qb->expr()->eq('value', $qb->createNamedParameter('[' . $this->db->escapeLikeParameter($value) . ']', $paramType));
 					break;
 				}
-				$filterExpression = $qb->expr()->eq('value', $qb->createNamedParameter($value, $paramType));
+				$parameter = $qb->createNamedParameter($value, $paramType);
+				$filterExpression = $isLink
+					? $this->getLinkMatchExpression($qb, static fn ($part): string => $qb->expr()->eq($part, $parameter))
+					: $qb->expr()->eq('value', $parameter);
 				break;
 			case 'is-not-equal':
 				if ($isLiteralUsergroupEqualityFilter) {
@@ -699,7 +736,10 @@ class Row2Mapper {
 					$filterExpression = $qb->expr()->neq('value', $qb->createNamedParameter('[' . $this->db->escapeLikeParameter($value) . ']', $paramType));
 					break;
 				}
-				$filterExpression = $qb->expr()->neq('value', $qb->createNamedParameter($value, $paramType));
+				$parameter = $qb->createNamedParameter($value, $paramType);
+				$filterExpression = $isLink
+					? $this->getLinkMismatchExpression($qb, static fn ($part): string => $qb->expr()->eq($part, $parameter))
+					: $qb->expr()->neq('value', $parameter);
 				break;
 			case 'is-greater-than':
 				$includeDefault = $column->getNumberDefault() > (float)$value;
@@ -806,6 +846,54 @@ class Row2Mapper {
 	}
 
 	/**
+	 * The rows of the column's table without a usergroup entry whose value contains the
+	 * given text. A row without a stored cell is one of them unless an entry of the
+	 * column default contains the text.
+	 */
+	private function getUsergroupDoesNotContainQuery(IQueryBuilder $qb, Column $column, string $value, ?IParameter $rowIdParameter): IQueryBuilder {
+		$columnIdParameter = $qb->createNamedParameter($column->getId(), IQueryBuilder::PARAM_INT);
+		$matchingEntryQuery = $this->db->getQueryBuilder()
+			->select('ugm.row_id')
+			->from('tables_row_cells_usergroup', 'ugm')
+			->where($qb->expr()->eq('ugm.column_id', $columnIdParameter))
+			->andWhere($qb->expr()->eq('ugm.row_id', 'sl.id'))
+			->andWhere($qb->expr()->iLike('ugm.value', $qb->createNamedParameter('%' . $this->db->escapeLikeParameter($value) . '%')));
+
+		$rowsQuery = $this->db->getQueryBuilder()
+			->selectAlias('sl.id', 'row_id')
+			->from('tables_row_sleeves', 'sl')
+			->where($qb->expr()->eq('sl.table_id', $qb->createNamedParameter($column->getTableId(), IQueryBuilder::PARAM_INT)))
+			->andWhere('NOT EXISTS (' . $matchingEntryQuery->getSQL() . ')');
+		if ($rowIdParameter !== null) {
+			$rowsQuery->andWhere($qb->expr()->eq('sl.id', $rowIdParameter));
+		}
+
+		$defaultContainsValue = array_filter(
+			$this->getUsergroupDefaultIds($column),
+			static fn (string $id): bool => mb_stripos($id, $value) !== false,
+		) !== [];
+		if ($defaultContainsValue) {
+			$anyEntryQuery = $this->db->getQueryBuilder()
+				->select('uga.row_id')
+				->from('tables_row_cells_usergroup', 'uga')
+				->where($qb->expr()->eq('uga.column_id', $columnIdParameter))
+				->andWhere($qb->expr()->eq('uga.row_id', 'sl.id'));
+			$rowsQuery->andWhere('EXISTS (' . $anyEntryQuery->getSQL() . ')');
+		}
+		return $rowsQuery;
+	}
+
+	/**
+	 * @return list<string> the ids of the entries of the column default
+	 */
+	private function getUsergroupDefaultIds(Column $column): array {
+		return array_values(array_map(
+			static fn (array $entry): string => (string)($entry['id'] ?? ''),
+			array_filter($column->getUsergroupDefaultArray(), is_array(...)),
+		));
+	}
+
+	/**
 	 * Matches a row (`sl.id`) whose usergroup cell holds exactly one entry, with the
 	 * given value, whether that entry is a user, a group or a team. A row without a
 	 * stored cell matches when the column default is exactly one entry with that value.
@@ -865,6 +953,49 @@ class Row2Mapper {
 			$qb2->andWhere($qb->expr()->eq('id', $rowIdParameter));
 		}
 		return $qb2;
+	}
+
+	/**
+	 * Matches a stored link cell whose title or URL matches. A link is stored as JSON
+	 * ({"title": …, "value": …, "providerId": …}); a value that is not a JSON object is a
+	 * plain URL, as older versions stored it, and is compared as a whole.
+	 *
+	 * @param callable(IQueryFunction): string $matches the comparison of one part
+	 */
+	private function getLinkMatchExpression(IQueryBuilder $qb, callable $matches): string {
+		$value = $qb->getColumnName('value', 'v');
+		$isObject = match ($this->db->getDatabaseProvider()) {
+			IDBConnection::PLATFORM_POSTGRES => $value . " LIKE '{%'",
+			IDBConnection::PLATFORM_SQLITE => 'CASE WHEN json_valid(' . $value . ') THEN json_type(' . $value . ") END = 'object'",
+			IDBConnection::PLATFORM_ORACLE => $value . ' IS JSON',
+			default => 'CASE WHEN JSON_VALID(' . $value . ') THEN JSON_TYPE(' . $value . ") END = 'OBJECT'",
+		};
+		$object = 'CASE WHEN ' . $isObject . ' THEN ' . $value . ' END';
+		$parts = [];
+		foreach (['title', 'value'] as $key) {
+			$parts[] = match ($this->db->getDatabaseProvider()) {
+				IDBConnection::PLATFORM_POSTGRES => 'CAST(' . $object . " AS json) ->> '" . $key . "'",
+				IDBConnection::PLATFORM_SQLITE => 'json_extract(' . $object . ", '$." . $key . "')",
+				IDBConnection::PLATFORM_ORACLE => 'JSON_VALUE(' . $value . ", '$." . $key . "')",
+				// in the character set of the connection, which the case-insensitive comparison expects
+				default => 'CONVERT(JSON_UNQUOTE(JSON_EXTRACT(' . $object . ", '$." . $key . "')) USING " . ($this->db->supports4ByteText() ? 'utf8mb4' : 'utf8') . ')',
+			};
+		}
+		$parts[] = 'CASE WHEN ' . $isObject . ' THEN NULL ELSE ' . $value . ' END';
+
+		return '(' . implode(' OR ', array_map(
+			static fn (string $part): string => '((' . $part . ') IS NOT NULL AND ' . $matches($qb->createFunction('(' . $part . ')')) . ')',
+			$parts,
+		)) . ')';
+	}
+
+	/**
+	 * Matches a stored link cell whose title and URL both do not match.
+	 *
+	 * @param callable(IQueryFunction): string $matches the comparison of one part
+	 */
+	private function getLinkMismatchExpression(IQueryBuilder $qb, callable $matches): string {
+		return '(' . $qb->getColumnName('value', 'v') . ' IS NOT NULL AND NOT ' . $this->getLinkMatchExpression($qb, $matches) . ')';
 	}
 
 	/**
@@ -1303,6 +1434,9 @@ class Row2Mapper {
 	}
 
 	/**
+	 * Deletes the rows of the table, their cells and the relation cells of other rows that
+	 * point at them.
+	 *
 	 * @param int $tableId
 	 * @param Column[] $columns
 	 * @return void
@@ -1314,6 +1448,11 @@ class Row2Mapper {
 			} catch (InternalError $e) {
 				$this->logger->error($e->getMessage(), ['exception' => $e]);
 			}
+		}
+		try {
+			$this->getRelationCellMapper()->deleteAllPointingToTable($tableId);
+		} catch (InternalError|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
 		}
 		try {
 			$this->rowSleeveMapper->deleteAllForTable($tableId);

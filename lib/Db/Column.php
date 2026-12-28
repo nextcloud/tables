@@ -113,6 +113,8 @@ class Column extends EntitySuper implements JsonSerializable {
 
 	public const SUBTYPE_SELECTION_CHECK = 'check';
 	public const SUBTYPE_SELECTION_MULTI = 'selection-multi';
+	/** The subtype of a selection column that holds several options */
+	public const SUBTYPE_MULTI = 'multi';
 
 	public const SUBTYPE_TEXT_LINE = 'line';
 	public const SUBTYPE_TEXT_LINK = 'link';
@@ -271,6 +273,15 @@ class Column extends EntitySuper implements JsonSerializable {
 		$column->setShowUserStatus($data->getShowUserStatus());
 		$column->setCustomSettings($data->getCustomSettings());
 		return $column;
+	}
+
+	/**
+	 * The name of the column's property in the object shape of a row: its technical
+	 * name, or column_<id> for a column without one.
+	 */
+	public function objectShapeName(): string {
+		$technicalName = $this->getTechnicalName();
+		return $technicalName !== null && $technicalName !== '' ? $technicalName : 'column_' . $this->getId();
 	}
 
 	public function getUsergroupDefaultArray():array {

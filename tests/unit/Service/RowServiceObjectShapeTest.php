@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Service;
 use OCA\Tables\Activity\ActivityManager;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Db\Row2;
+use OCA\Tables\Db\RowCellUsergroupMapper;
 use OCA\Tables\Db\Table;
 use OCA\Tables\Db\TableMapper;
 use OCA\Tables\Db\View;
@@ -129,7 +130,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 
 		$this->viewMapper = $this->createMock(ViewMapper::class);
 		$this->eventDispatcher = $this->createMock(IEventDispatcher::class);
-		$this->serializer = new RowObjectSerializer($this->rowSleeveMapper, $instanceTimezone, $this->logger);
+		$this->serializer = new RowObjectSerializer($this->rowSleeveMapper, $this->createMock(RowCellUsergroupMapper::class), $this->logger);
 		$this->rowService = new RowService(
 			$this->logger,
 			'test_user',
