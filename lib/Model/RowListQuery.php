@@ -83,9 +83,6 @@ final class RowListQuery {
 	}
 
 	/**
-	 * @throws InvalidArgumentException
-	 */
-	/**
 	 * A whole number of digits, leading zeros allowed. A number beyond the integer range is
 	 * PHP_INT_MAX when it may be lowered afterwards, as the limit is, and a 400 otherwise.
 	 *
