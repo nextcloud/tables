@@ -269,9 +269,7 @@ class RowOCSControllerTest extends TestCase {
 		$this->assertSame($object, $this->controller->getRow('tables', 3, 7, 'object')->getData());
 	}
 
-	/**
-	 * @dataProvider xmlResponseFormat
-	 */
+	#[DataProvider('xmlResponseFormat')]
 	public function testTheCellsShapeIsNotShapedForXml(?string $format): void {
 		$this->responseFormat = $format;
 		$this->rowService->method('findInNode')->willReturn($this->row(7));
@@ -280,9 +278,7 @@ class RowOCSControllerTest extends TestCase {
 		$this->assertSame($this->row(7)->jsonSerialize(), $this->controller->getRow('tables', 3, 7, 'cells')->getData());
 	}
 
-	/**
-	 * @dataProvider xmlResponseFormat
-	 */
+	#[DataProvider('xmlResponseFormat')]
 	public function testInvalidValuesAreNamedInTheXmlResponse(?string $format): void {
 		$this->responseFormat = $format;
 		$this->rowService->method('create')->willThrowException(new RowValidationError(['age' => 'Expected a number.', 'first name' => 'There is no column with this technical name.']));
