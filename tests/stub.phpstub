@@ -167,3 +167,17 @@ namespace Symfony\Component\Console\Command {
 namespace OCA\Text\Event {
 	class LoadEditor extends \OCP\EventDispatcher\Event {}
 }
+
+namespace OC\Core\Command {
+	class Base extends \Symfony\Component\Console\Command\Command {
+		protected function configure() {}
+		protected function writeArrayInOutputFormat(\Symfony\Component\Console\Input\InputInterface $input, \Symfony\Component\Console\Output\OutputInterface $output, iterable $items, string $prefix = '  - '): void {}
+	}
+}
+
+namespace OC\Core\Controller {
+	class NavigationController extends \OCP\AppFramework\OCSController {
+		public function __construct(string $appName, \OCP\IRequest $request, \OCP\INavigationManager $navigationManager, \OCP\IURLGenerator $urlGenerator) {}
+		public function getAppsNavigation(bool $absolute = false): \OCP\AppFramework\Http\DataResponse {}
+	}
+}

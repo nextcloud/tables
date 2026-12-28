@@ -165,12 +165,9 @@ class ActivityManager {
 		} elseif ($object instanceof Row2) {
 			$objectTitle = '#' . $object->getId();
 			$table = $this->tableMapper->find($object->getTableId());
-		} elseif ($object instanceof Column) {
+		} else {
 			$objectTitle = $object->getTitle();
 			$table = $this->tableMapper->find($object->getTableId());
-		} else {
-			Server::get(LoggerInterface::class)->error('Could not create activity entry for ' . $subject . '. Invalid object.', (array)$object);
-			return null;
 		}
 
 		/**
@@ -324,13 +321,10 @@ class ActivityManager {
 
 		if ($object instanceof Table || $object instanceof View) {
 			$uniqueAffectedUser = $this->findRecipientsByElement($object);
-		} elseif ($object instanceof Row2 || $object instanceof Column) {
+		} else {
 			$tableId = $object->getTableId();
 			$table = $this->tableMapper->find($tableId);
 			$uniqueAffectedUser = $this->findRecipientsByElement($table);
-		} else {
-			Server::get(LoggerInterface::class)->error('Could not send activity notify. Invalid object.', (array)$object);
-			return;
 		}
 
 		foreach ($uniqueAffectedUser as $userId) {

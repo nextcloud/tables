@@ -60,7 +60,7 @@ class ShowContext extends Base {
 		}
 
 		try {
-			$context = $this->contextService->findById($contextId, $userId);
+			$context = $this->contextService->findById((int)$contextId, $userId);
 		} catch (InternalError|Exception $e) {
 			$output->writeln('Error while reading contexts from DB.');
 			$this->logger->warning('Following error occurred during executing occ command "{class}"',
