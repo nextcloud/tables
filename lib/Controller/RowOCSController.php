@@ -65,7 +65,7 @@ class RowOCSController extends AOCSController {
 	 * @param 'tables'|'views' $nodeCollection Indicates whether to create a row on a table or view
 	 * @param int $nodeId The identifier of the targeted table or view
 	 * @param string|array<string, mixed> $data The values of the row: keyed by column id, or with shape "object" keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first; an @self block, its id and uuid included, is ignored
-	 * @param 'cells'|'object'|null $shape The shape of the data and of the returned row, defaults to "cells". The data is sent as JSON or form data; in an XML response a row in the object shape has an element per column, see the shape of getRow
+	 * @param 'cells'|'object'|null $shape The shape of the data and of the returned row, defaults to "cells". With "object", send the data as a JSON body or as a JSON string in the data field of form data: other form fields carry only strings, which the object shape refuses for the option ids of a multiple selection and for usergroup types, and tries as a label first for a relation. In an XML response a row in the object shape has an element per column, see the shape of getRow
 	 * @return DataResponse<Http::STATUS_OK, TablesRow|TablesRowObject, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, array{message: string}|TablesRowValidationError, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Row returned
@@ -263,7 +263,7 @@ class RowOCSController extends AOCSController {
 	 * @param int $nodeId The identifier of the targeted table or view
 	 * @param int $rowId The identifier of the row to update
 	 * @param string|array<string, mixed> $data The values to change: a list of objects with a columnId and a value, or with shape "object" an object keyed by technical name, as the object shape reads a row: a relation as the row id or the label of its target, where labels are checked before row ids and the first row with a matching label wins, so an integer is always a row id and a numeric string is tried as a label first; an @self block, its id and uuid included, is ignored
-	 * @param 'cells'|'object'|null $shape The shape of the data and of the returned row, defaults to "cells". The data is sent as JSON or form data; in an XML response a row in the object shape has an element per column, see the shape of getRow
+	 * @param 'cells'|'object'|null $shape The shape of the data and of the returned row, defaults to "cells". With "object", send the data as a JSON body or as a JSON string in the data field of form data: other form fields carry only strings, which the object shape refuses for the option ids of a multiple selection and for usergroup types, and tries as a label first for a relation. In an XML response a row in the object shape has an element per column, see the shape of getRow
 	 * @return DataResponse<Http::STATUS_OK, TablesRow|TablesRowObject, array{}>|DataResponse<Http::STATUS_BAD_REQUEST, array{message: string}|TablesRowValidationError, array{}>|DataResponse<Http::STATUS_FORBIDDEN|Http::STATUS_NOT_FOUND|Http::STATUS_INTERNAL_SERVER_ERROR, array{message: string}, array{}>
 	 *
 	 * 200: Row updated
