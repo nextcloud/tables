@@ -10,6 +10,7 @@ namespace OCA\Tables\Service\ColumnTypes;
 use OCA\Tables\Db\Column;
 use OCA\Tables\Model\SelectionOption;
 use OCA\Tables\Model\SelectionOptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -35,7 +36,7 @@ class SelectionBusinessTest extends TestCase {
 			->willReturn($selectionOptions);
 	}
 
-	public function parseValueProvider(): array {
+	public static function parseValueProvider(): array {
 		return [
 			'valid integer value' => [2, '"2"'],
 			'valid string value' => ['2', '"2"'],
@@ -49,15 +50,13 @@ class SelectionBusinessTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider parseValueProvider
-	 */
+	#[DataProvider('parseValueProvider')]
 	public function testParseValue($value, string $expected): void {
 		$result = $this->selectionBusiness->parseValue($value, $this->column);
 		$this->assertEquals($expected, $result);
 	}
 
-	public function parseDisplayValueProvider(): array {
+	public static function parseDisplayValueProvider(): array {
 		return [
 			'valid label' => ['Option 2', '2'],
 			'invalid label' => ['Invalid Option', ''],
@@ -69,15 +68,13 @@ class SelectionBusinessTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider parseDisplayValueProvider
-	 */
+	#[DataProvider('parseDisplayValueProvider')]
 	public function testParseDisplayValue($value, string $expected): void {
 		$result = $this->selectionBusiness->parseDisplayValue($value, $this->column);
 		$this->assertEquals($expected, $result);
 	}
 
-	public function canBeParsedProvider(): array {
+	public static function canBeParsedProvider(): array {
 		return [
 			'valid integer 1' => [1, true],
 			'valid string 4' => ['4', true],
@@ -91,15 +88,13 @@ class SelectionBusinessTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider canBeParsedProvider
-	 */
+	#[DataProvider('canBeParsedProvider')]
 	public function testCanBeParsed($value, bool $expected): void {
 		$result = $this->selectionBusiness->canBeParsed($value, $this->column);
 		$this->assertEquals($expected, $result);
 	}
 
-	public function canBeParsedDisplayValueProvider(): array {
+	public static function canBeParsedDisplayValueProvider(): array {
 		return [
 			'valid label' => ['Option 2', true],
 			'invalid label' => ['Invalid Option', false],
@@ -111,9 +106,7 @@ class SelectionBusinessTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider canBeParsedDisplayValueProvider
-	 */
+	#[DataProvider('canBeParsedDisplayValueProvider')]
 	public function testCanBeParsedDisplayValue($value, bool $expected): void {
 		$result = $this->selectionBusiness->canBeParsedDisplayValue($value, $this->column);
 		$this->assertEquals($expected, $result);

@@ -12,6 +12,7 @@ namespace OCA\Tables\Tests\Unit\Listener;
 use OCA\Tables\Listener\AddMissingIndicesListener;
 use OCP\DB\Events\AddMissingIndicesEvent;
 use OCP\IDBConnection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class AddMissingIndicesListenerTest extends TestCase {
@@ -45,9 +46,9 @@ class AddMissingIndicesListenerTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider valueIndicesPerPlatformProvider
 	 * @param array<string, array{tableName: string, columns: string[], options: array}> $expected
 	 */
+	#[DataProvider('valueIndicesPerPlatformProvider')]
 	public function testAddsExactlyTheValueIndicesOfThePlatform(string $platform, array $expected): void {
 		$this->assertSame($expected, $this->valueIndicesOn($platform));
 	}

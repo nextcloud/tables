@@ -619,6 +619,7 @@ OC.L10N.register(
     "Radio" : "Радио-дугме",
     "Scanner" : "Скенер",
     "Scooter" : "Скутер",
+    "Shapes" : "Облици",
     "Skateboard" : "Скејтборд",
     "Snowmobile" : "Снегомобил",
     "Speaker" : "Звучник",

@@ -8,6 +8,7 @@
 namespace OCA\Tables\Service\ColumnTypes;
 
 use OCA\Tables\Db\Column;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
@@ -21,7 +22,7 @@ class NumberBusinessTest extends TestCase {
 		$this->column = new Column();
 	}
 
-	public function parseValueProvider(): array {
+	public static function parseValueProvider(): array {
 		return [
 			'integer value' => [42, '42'],
 			'numeric string' => ['42', '42'],
@@ -35,9 +36,7 @@ class NumberBusinessTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider parseValueProvider
-	 */
+	#[DataProvider('parseValueProvider')]
 	public function testParseValue(mixed $value, string $expected): void {
 		$this->assertSame($expected, $this->numberBusiness->parseValue($value, $this->column));
 	}

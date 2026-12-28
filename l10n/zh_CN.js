@@ -499,6 +499,7 @@ OC.L10N.register(
     "Radio" : "单选框",
     "Scanner" : "扫描仪",
     "Scooter" : "滑板车",
+    "Shapes" : "形状",
     "Skateboard" : "滑板",
     "Snowmobile" : "雪地摩托",
     "Speaker" : "扬声器",

@@ -776,6 +776,7 @@ OC.L10N.register(
     "Radio" : "Κουμπί επιλογής",
     "Scanner" : "Σαρωτής",
     "Scooter" : "Πατίνι",
+    "Shapes" : "Σχήματα",
     "Skateboard" : "Skateboard",
     "Snowmobile" : "Χιονοκίνητο",
     "Star" : "Επισήμανση",

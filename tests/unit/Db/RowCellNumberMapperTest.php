@@ -8,6 +8,7 @@
 namespace OCA\Tables\Db;
 
 use OCP\IDBConnection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class RowCellNumberMapperTest extends TestCase {
@@ -22,7 +23,7 @@ class RowCellNumberMapperTest extends TestCase {
 		$this->column->setNumberDecimals(0);
 	}
 
-	public function applyDataProvider(): array {
+	public static function applyDataProvider(): array {
 		return [
 			'integer value' => [42, 42.0],
 			'numeric string' => ['42', 42.0],
@@ -36,9 +37,7 @@ class RowCellNumberMapperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider applyDataProvider
-	 */
+	#[DataProvider('applyDataProvider')]
 	public function testApplyDataToEntity(mixed $data, ?float $expected): void {
 		$cell = new RowCellNumber();
 		$this->mapper->applyDataToEntity($this->column, $cell, $data);
@@ -46,7 +45,7 @@ class RowCellNumberMapperTest extends TestCase {
 		$this->assertSame($expected, $cell->getValue());
 	}
 
-	public function formatRowDataProvider(): array {
+	public static function formatRowDataProvider(): array {
 		return [
 			'integer value' => [42.0, 42],
 			'explicit zero' => [0.0, 0],
@@ -56,9 +55,7 @@ class RowCellNumberMapperTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider formatRowDataProvider
-	 */
+	#[DataProvider('formatRowDataProvider')]
 	public function testFormatRowData(mixed $stored, ?int $expected): void {
 		$this->assertSame($expected, $this->mapper->formatRowData($this->column, ['value' => $stored]));
 	}

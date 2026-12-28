@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2023 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -183,6 +183,7 @@ export const useTablesStore = defineStore('store', {
 		/**
 		 * We have two sources of views, this coming from tables endpoint, and those
 		 * that were shared directly or through contexts.
+		 * @param {Array} tables Tables loaded from the tables endpoint
 		 */
 		replaceViewsOfListedTables(tables) {
 			const tableIdsShippingViews = new Set(

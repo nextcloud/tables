@@ -9,6 +9,7 @@ namespace OCA\Tables\Db;
 
 use DateTime;
 use DateTimeImmutable;
+use OCA\Tables\AppInfo\Application;
 use OCA\Tables\Constants\UsergroupType;
 use OCA\Tables\Errors\InternalError;
 use OCA\Tables\Errors\NotFoundError;
@@ -30,8 +31,6 @@ use Throwable;
 
 class Row2Mapper {
 	use TTransactional;
-
-	private const DB_CHUNK_SIZE = 1_000;
 
 	public function __construct(
 		private ?string $userId,
@@ -129,7 +128,7 @@ class Row2Mapper {
 	 * @return int[]
 	 * @throws InternalError
 	 */
-	private function getWantedRowIds(string $userId, int $tableId, ?array $filter = null, ?array $sort = null, ?int $limit = null, ?int $offset = null): array {
+	private function getWantedRowIds(string $userId, int $tableId, ?array $filter = null, ?array $sort = null, ?int $limit = null, ?int $offset = null, ?int $viewId = null): array {
 		$qb = $this->db->getQueryBuilder();
 
 		$qb->select('sleeves.id')
@@ -137,7 +136,7 @@ class Row2Mapper {
 			->where($qb->expr()->eq('table_id', $qb->createNamedParameter($tableId, IQueryBuilder::PARAM_INT)));
 
 		if ($filter) {
-			$this->addFilterToQuery($qb, $filter, $userId);
+			$this->addFilterToQuery($qb, $filter, $userId, $viewId);
 		}
 
 		$this->addSortQueryForMultipleSleeveFinder($qb, 'sleeves', $sort);
@@ -172,14 +171,15 @@ class Row2Mapper {
 	 * @param array|null $filter
 	 * @param array|null $sort
 	 * @param string|null $userId
+	 * @param int|null $viewId
 	 * @return Row2[]
 	 * @throws InternalError
 	 */
-	public function findAll(array $showColumnIds, int $tableId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?string $userId = null): array {
+	public function findAll(array $showColumnIds, int $tableId, ?int $limit = null, ?int $offset = null, ?array $filter = null, ?array $sort = null, ?string $userId = null, ?int $viewId = null): array {
 		try {
 			$this->columnMapper->preloadColumns($showColumnIds, $filter, $sort);
 
-			$wantedRowIdsArray = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset);
+			$wantedRowIdsArray = $this->getWantedRowIds($userId, $tableId, $filter, $sort, $limit, $offset, $viewId);
 
 			// Get rows without SQL sorting
 			$rows = $this->getRows($wantedRowIdsArray, $showColumnIds);
@@ -204,7 +204,7 @@ class Row2Mapper {
 		}
 
 		$allRows = [];
-		foreach (array_chunk($rowIds, self::DB_CHUNK_SIZE) as $rowIdChunk) {
+		foreach (array_chunk($rowIds, Application::MAX_IN_PARAMETERS) as $rowIdChunk) {
 			$allRows[] = $this->getRowsChunk($rowIdChunk, $columnIds);
 		}
 		return array_merge(...$allRows);
@@ -273,7 +273,16 @@ class Row2Mapper {
 	/**
 	 * @throws InternalError
 	 */
-	private function addFilterToQuery(IQueryBuilder $qb, array $filters, string $userId, ?int $rowId = null): void {
+	private function addFilterToQuery(IQueryBuilder $qb, array $filters, string $userId, ?int $viewId, ?int $rowId = null): void {
+		// A malformed stored filter must never broaden access to a shared view.
+		if (!ColumnsHelper::areFilterValuesValid($filters)) {
+			if ($viewId !== null) {
+				$this->logger->warning('View {viewId} has an invalid filter and will return no rows', ['viewId' => $viewId]);
+			}
+			$qb->andWhere('1 = 0');
+			return;
+		}
+
 		// TODO move this into service
 		$this->replacePlaceholderValues($filters, $userId);
 
@@ -795,46 +804,44 @@ class Row2Mapper {
 	private function parseEntities(IResult $result, array $sleeves): array {
 		$rows = [];
 		foreach ($sleeves as $sleeve) {
-			$rows[$sleeve->getId()] = new Row2();
-			$rows[$sleeve->getId()]->setId($sleeve->getId());
-			$rows[$sleeve->getId()]->setUuid($sleeve->getUuid());
-			$rows[$sleeve->getId()]->setCreatedBy($sleeve->getCreatedBy());
-			$rows[$sleeve->getId()]->setCreatedAt($sleeve->getCreatedAt());
-			$rows[$sleeve->getId()]->setLastEditBy($sleeve->getLastEditBy());
-			$rows[$sleeve->getId()]->setLastEditAt($sleeve->getLastEditAt());
-			$rows[$sleeve->getId()]->setTableId($sleeve->getTableId());
+			$rowId = $sleeve->getId();
+			$row = new Row2();
+			$row->setId($rowId);
+			$row->setUuid($sleeve->getUuid());
+			$row->setCreatedBy($sleeve->getCreatedBy());
+			$row->setCreatedAt($sleeve->getCreatedAt());
+			$row->setLastEditBy($sleeve->getLastEditBy());
+			$row->setLastEditAt($sleeve->getLastEditAt());
+			$row->setTableId($sleeve->getTableId());
+			$rows[$rowId] = $row;
 		}
 
 		$rowValues = [];
-		$keyToColumnId = [];
-		$keyToRowId = [];
-		$cellMapperCache = [];
+		$columns = [];
+		$cellMappers = [];
 
 		while ($rowData = $result->fetchAssociative()) {
-			if (!isset($rowData['row_id'], $rows[$rowData['row_id']])) {
+			$rowId = $rowData['row_id'] ?? null;
+			if ($rowId === null || !isset($rows[$rowId])) {
 				break;
 			}
 
-			$column = $this->columnMapper->find($rowData['column_id']);
-			$columnType = $column->getType();
-			$cellMapperCache[$columnType] ??= $this->getCellMapperFromType($columnType);
-			$value = $cellMapperCache[$columnType]->formatRowData($column, $rowData);
-			$compositeKey = (string)$rowData['row_id'] . ',' . (string)$rowData['column_id'];
-			if ($cellMapperCache[$columnType]->hasMultipleValues()) {
-				if (array_key_exists($compositeKey, $rowValues)) {
-					$rowValues[$compositeKey][] = $value;
-				} else {
-					$rowValues[$compositeKey] = [$value];
-				}
+			$columnId = $rowData['column_id'];
+			$column = $columns[$columnId] ??= $this->columnMapper->find($columnId);
+			$mapper = $cellMappers[$columnId] ??= $this->getCellMapper($column);
+			$value = $mapper->formatRowData($column, $rowData);
+			if ($mapper->hasMultipleValues()) {
+				$rowValues[$rowId][$columnId][] = $value;
 			} else {
-				$rowValues[$compositeKey] = $value;
+				$rowValues[$rowId][$columnId] = $value;
 			}
-			$keyToColumnId[$compositeKey] = $rowData['column_id'];
-			$keyToRowId[$compositeKey] = $rowData['row_id'];
 		}
 
-		foreach ($rowValues as $compositeKey => $value) {
-			$rows[$keyToRowId[$compositeKey]]->addCell($keyToColumnId[$compositeKey], $value);
+		foreach ($rows as $rowId => $row) {
+			foreach ($rowValues[$rowId] ?? [] as $columnId => $value) {
+				$row->addCell($columnId, $value);
+			}
+			unset($rowValues[$rowId]);
 		}
 
 		return array_values($rows);
@@ -854,7 +861,7 @@ class Row2Mapper {
 			->setMaxResults(1);
 
 		if ($filter) {
-			$this->addFilterToQuery($qb, $filter, $userId, $rowId);
+			$this->addFilterToQuery($qb, $filter, $userId, $view->getId(), $rowId);
 		}
 
 		try {
@@ -1218,7 +1225,7 @@ class Row2Mapper {
 				->from('tables_row_sleeves', 'sleeves')
 				->where($qb->expr()->eq('table_id', $qb->createNamedParameter($view->getTableId(), IQueryBuilder::PARAM_INT)));
 
-			$this->addFilterToQuery($qb, $filter, $userId);
+			$this->addFilterToQuery($qb, $filter, $userId, $view->getId());
 
 			$result = $this->db->executeQuery($qb->getSQL(), $qb->getParameters(), $qb->getParameterTypes());
 			$count = (int)$result->fetchOne();

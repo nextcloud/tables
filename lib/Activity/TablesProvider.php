@@ -20,7 +20,6 @@ use Psr\Log\LoggerInterface;
 class TablesProvider implements IProvider {
 
 	public function __construct(
-		private $userId,
 		private readonly IURLGenerator $urlGenerator,
 		private readonly ActivityManager $activityManager,
 		private readonly IUserManager $userManager,
@@ -33,14 +32,15 @@ class TablesProvider implements IProvider {
 	 * @throws UnknownActivityException
 	 */
 	public function parse($language, IEvent $event, ?IEvent $previousEvent = null): IEvent {
-		if ($event->getApp() !== 'tables') {
+		$recipient = $event->getAffectedUser();
+		if ($event->getApp() !== 'tables' || $recipient === '') {
 			throw new UnknownActivityException();
 		}
 
 		$event = $this->setIcon($event);
 		$subjectIdentifier = $event->getSubject();
 		$subjectParams = $event->getSubjectParameters();
-		$ownActivity = ($event->getAuthor() === $this->userId);
+		$ownActivity = ($event->getAuthor() === $recipient);
 
 		/**
 		 * Map stored parameter objects to rich string types
@@ -180,11 +180,11 @@ class TablesProvider implements IProvider {
 
 		if (!isset($subjectParameters['sharedWith'])) {
 			if (isset($subjectParameters['table']['id'])
-				&& !$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_TABLE, (int)$subjectParameters['table']['id'])) {
+				&& !$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_TABLE, (int)$subjectParameters['table']['id'], $recipient)) {
 				throw new UnknownActivityException();
 			}
 			if (isset($subjectParameters['view']['id'])
-				&& !$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_VIEW, (int)$subjectParameters['view']['id'])) {
+				&& !$this->permissionsService->canAccessNodeById(Application::NODE_TYPE_VIEW, (int)$subjectParameters['view']['id'], $recipient)) {
 				throw new UnknownActivityException();
 			}
 		}

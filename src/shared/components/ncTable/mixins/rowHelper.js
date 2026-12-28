@@ -1,7 +1,8 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+
 import { ColumnTypes } from './columnHandler.js'
 import { ALLOWED_PROTOCOLS } from '../../../constants.ts'
 import Moment from '@nextcloud/moment'
