@@ -52,6 +52,7 @@ OC.L10N.register(
     "Saving..." : "Saxlama...",
     "Copy" : "Kopyala",
     "Favorites" : "Sevimlilər",
+    "Internal link" : "Internal link",
     "group" : "qrup",
     "Custom permissions" : "Xüsusi icazələr",
     "Sharing" : "Paylaşılır",

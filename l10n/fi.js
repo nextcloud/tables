@@ -560,6 +560,7 @@ OC.L10N.register(
     "Radio" : "Valintanappi",
     "Scanner" : "Skanneri",
     "Scooter" : "Skootteri",
+    "Shapes" : "Muodot",
     "Skateboard" : "Skeittaus",
     "Speaker" : "Kaiutin",
     "Star" : "Tähti",

@@ -651,6 +651,7 @@ OC.L10N.register(
     "Radio" : "Přepínající",
     "Scanner" : "Skener",
     "Scooter" : "Skútr",
+    "Shapes" : "Tvary",
     "Skateboard" : "Skateboard",
     "Snowmobile" : "Sněžný skútr",
     "Speaker" : "Reproduktor",

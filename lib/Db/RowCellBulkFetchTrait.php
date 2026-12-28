@@ -7,6 +7,7 @@
 
 namespace OCA\Tables\Db;
 
+use OCA\Tables\AppInfo\Application;
 use OCP\DB\QueryBuilder\IQueryBuilder;
 
 trait RowCellBulkFetchTrait {
@@ -21,9 +22,8 @@ trait RowCellBulkFetchTrait {
 			return [];
 		}
 
-		$chunkSize = 500;
 		$results = [];
-		foreach (array_chunk($rowIds, $chunkSize) as $rowIdChunk) {
+		foreach (array_chunk($rowIds, Application::MAX_IN_PARAMETERS) as $rowIdChunk) {
 			$qb = $this->db->getQueryBuilder();
 			$qb->select('*')
 				->from($this->table)

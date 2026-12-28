@@ -1,4 +1,4 @@
-/**
+/*!
  * SPDX-FileCopyrightText: 2024 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
@@ -356,6 +356,21 @@ test.describe('Filtering in a view by selection columns', () => {
 			'sevenths row',
 		])
 		await expectMissingRows(page, ['second row', 'fourth row'])
+	})
+
+	test('Switch from Contains items to Contains in a saved view', async () => {
+		await createFilteredView(page, 'Change selection operator', [
+			[{ column: 'selection', operator: 'Contains items', value: ['sel1', 'sel2'] }],
+		])
+		await openCurrentViewForEditing(page)
+		await selectFilterOption(page, 1, 'Contains')
+		await expect(page.locator('[data-cy="filterEntrySeachValue"]')).toBeVisible()
+		const update = page.waitForResponse(response => response.url().includes('/apps/tables/view/') && response.request().method() === 'PUT')
+		await page.locator('[data-cy="modifyViewBtn"]').click()
+		expect((await update).status()).toBe(200)
+		await page.reload()
+		await loadTable(page, tableTitle)
+		await expectVisibleRows(page, ['first row', 'third row'])
 	})
 
 	test('Filter view for single selection - contains items with one value', async () => {

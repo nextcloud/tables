@@ -484,6 +484,7 @@ OC.L10N.register(
     "Radio" : "Választógomb",
     "Scanner" : "Szkenner",
     "Scooter" : "Roller",
+    "Shapes" : "Alakzatok",
     "Skateboard" : "Gördeszka",
     "Snowmobile" : "Motoros szán",
     "Speaker" : "Hangszóró",

@@ -7,6 +7,7 @@
 
 namespace OCA\Tables\Db;
 
+use OCA\Tables\AppInfo\Application;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\AppFramework\Db\Entity;
 use OCP\AppFramework\Db\MultipleObjectsReturnedException;
@@ -18,8 +19,6 @@ use Psr\Log\LoggerInterface;
 
 /** @template-extends QBMapper<RowSleeve> */
 class RowSleeveMapper extends QBMapper {
-	private const DB_CHUNK_SIZE = 1_000;
-
 	protected string $table = 'tables_row_sleeves';
 
 	public function __construct(
@@ -127,7 +126,7 @@ class RowSleeveMapper extends QBMapper {
 			->where($qb->expr()->in('id', $qb->createParameter('chunk')));
 
 		$existing = [];
-		foreach (array_chunk(array_values(array_unique($ids)), self::DB_CHUNK_SIZE) as $chunk) {
+		foreach (array_chunk(array_values(array_unique($ids)), Application::MAX_IN_PARAMETERS) as $chunk) {
 			$qb->setParameter('chunk', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 			$result = $qb->executeQuery();
 			while (($id = $result->fetchOne()) !== false) {
@@ -203,7 +202,7 @@ class RowSleeveMapper extends QBMapper {
 			->groupBy('table_id');
 
 		$counts = [];
-		foreach (array_chunk($tableIds, self::DB_CHUNK_SIZE) as $chunk) {
+		foreach (array_chunk($tableIds, Application::MAX_IN_PARAMETERS) as $chunk) {
 			$qb->setParameter('tableIds', $chunk, IQueryBuilder::PARAM_INT_ARRAY);
 			try {
 				$result = $qb->executeQuery();

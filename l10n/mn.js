@@ -170,6 +170,7 @@ OC.L10N.register(
     "Map" : "Газрын зураг",
     "Microphone" : "Микрофон",
     "Radio" : "Радио",
+    "Shapes" : "Дүрсүүд",
     "Speaker" : "Чанга яригч",
     "Train" : "Галт тэрэг",
     "Watermark" : "Усны тэмдэг",

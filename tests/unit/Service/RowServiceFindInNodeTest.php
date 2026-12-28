@@ -28,6 +28,7 @@ use OCA\Tables\Service\RowService;
 use OCA\Tables\Service\RowVisibilityService;
 use OCP\AppFramework\Db\DoesNotExistException;
 use OCP\EventDispatcher\IEventDispatcher;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -200,9 +201,9 @@ class RowServiceFindInNodeTest extends TestCase {
 	}
 
 	/**
-	 * @dataProvider tableColumnOrders
 	 * @param list<string> $expected
 	 */
+	#[DataProvider('tableColumnOrders')]
 	public function testARowOfTheTableHasItsColumnsInTheOrderOfTheTable(?string $columnOrder, array $expected): void {
 		$table = new Table();
 		$table->setId(3);

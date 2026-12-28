@@ -100,6 +100,7 @@ OC.L10N.register(
     "Permissions" : "Ruxsatnomalar",
     "Delete data" : "Ma'lumotlarni o'chirish",
     "Can edit" : "tahrirlashi mumkin",
+    "Custom permissions" : "Custom permissions",
     "Password" : "Parol",
     "Share link" : "Havolani ulashish",
     "Sharing" : "Ulashish",

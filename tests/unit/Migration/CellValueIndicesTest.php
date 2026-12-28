@@ -18,6 +18,7 @@ use OCP\DB\ISchemaWrapper;
 use OCP\DB\Schema\ITable;
 use OCP\IDBConnection;
 use OCP\Migration\IOutput;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -39,9 +40,7 @@ class CellValueIndicesTest extends TestCase {
 		];
 	}
 
-	/**
-	 * @dataProvider platformsProvider
-	 */
+	#[DataProvider('platformsProvider')]
 	public function testMigrationsCreateTheIndicesTheListenerAdds(string $platform): void {
 		$connection = $this->createMock(IDBConnection::class);
 		$connection->method('getDatabaseProvider')->willReturn($platform);

@@ -180,7 +180,8 @@ class RelationService {
 					null,
 					$view->getFilterArray(),
 					$view->getSortArray(),
-					$this->userId
+					$this->userId,
+					$view->getId()
 				);
 			} else {
 				$rows = $this->row2Mapper->findAll(
