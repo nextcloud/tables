@@ -663,7 +663,7 @@ class RowService extends SuperService {
 					if (!$isStrict) {
 						throw $e;
 					}
-					$errors[RowObjectInputConverter::nameOf($column)] = $e->translatedMessage ?: $e->getMessage();
+					$errors[$column->objectShapeName()] = $e->translatedMessage ?: $e->getMessage();
 					continue;
 				}
 			}
@@ -694,7 +694,7 @@ class RowService extends SuperService {
 				$parsedValue = null;
 			}
 			if ($isStrict && $this->isBlankedByParsing($entry['value'], $parsedValue)) {
-				$errors[RowObjectInputConverter::nameOf($column)] = 'The value cannot be stored in a column of type ' . $column->getType() . ($column->getSubtype() ? '/' . $column->getSubtype() : '') . '.';
+				$errors[$column->objectShapeName()] = 'The value cannot be stored in a column of type ' . $column->getType() . ($column->getSubtype() ? '/' . $column->getSubtype() : '') . '.';
 				continue;
 			}
 			$out->add((int)$entry['columnId'], $parsedValue);
@@ -710,7 +710,7 @@ class RowService extends SuperService {
 				if ($column === null) {
 					continue;
 				}
-				$errors[RowObjectInputConverter::nameOf($column)] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
+				$errors[$column->objectShapeName()] ??= $mandatoryError->translatedMessage ?: $mandatoryError->getMessage();
 			}
 		}
 
@@ -802,7 +802,7 @@ class RowService extends SuperService {
 		$mandatoryInView = $view ? $this->extractColumnsByProperty($view, 'isMandatory') : [];
 		$columnsByName = [];
 		foreach ($columns as $column) {
-			$columnsByName[RowObjectInputConverter::nameOf($column)] = $column;
+			$columnsByName[$column->objectShapeName()] = $column;
 		}
 		$storedValues = [];
 		foreach ($previousData ?? [] as $cell) {

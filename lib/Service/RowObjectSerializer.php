@@ -146,7 +146,7 @@ class RowObjectSerializer {
 			return null;
 		}
 		return match (true) {
-			$this->isDatetimeColumn($column) => $this->plainDatetime((string)$value) ?? $value,
+			self::isDatetimeColumn($column) => $this->plainDatetime((string)$value) ?? $value,
 			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($value),
 			$column->getType() === Column::TYPE_RELATION => $this->relation((int)$value, $relationTargets),
 			$column->getType() === Column::TYPE_SELECTION && ($column->getSubtype() ?? '') === '' => $this->selection($value),
@@ -248,7 +248,7 @@ class RowObjectSerializer {
 	/**
 	 * A datetime column without a subtype, which holds a date and a time.
 	 */
-	private function isDatetimeColumn(Column $column): bool {
+	public static function isDatetimeColumn(Column $column): bool {
 		return $column->getType() === Column::TYPE_DATETIME
 			&& !in_array($column->getSubtype(), [Column::SUBTYPE_DATETIME_DATE, Column::SUBTYPE_DATETIME_TIME], true);
 	}

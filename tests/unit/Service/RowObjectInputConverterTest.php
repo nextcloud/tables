@@ -210,7 +210,7 @@ class RowObjectInputConverterTest extends TestCase {
 	}
 
 	private function isReadAs(Column $column, mixed $given, mixed $stored): bool {
-		$name = RowObjectInputConverter::nameOf($column);
+		$name = $column->objectShapeName();
 		return $this->converter->findValuesAsRead([$name => $given], [$name => $column], [$column->getId() => $stored]) === [$name => true];
 	}
 

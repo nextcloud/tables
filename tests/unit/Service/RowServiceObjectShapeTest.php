@@ -638,7 +638,7 @@ class RowServiceObjectShapeTest extends DatabaseTestCase {
 	private function useView(array $readOnlyNames, array $mandatoryNames = []): void {
 		$settings = [];
 		foreach (array_values($this->columnsByName) as $index => $column) {
-			$name = RowObjectInputConverter::nameOf($column);
+			$name = $column->objectShapeName();
 			$settings[] = ['columnId' => $column->getId(), 'order' => $index + 1, 'readonly' => in_array($name, $readOnlyNames, true), 'mandatory' => in_array($name, $mandatoryNames, true)];
 		}
 		$view = new View();

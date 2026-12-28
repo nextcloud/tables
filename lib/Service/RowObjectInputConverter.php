@@ -26,8 +26,6 @@ use OCA\Tables\Model\RowObjectInput;
  */
 class RowObjectInputConverter {
 	private const ISO_DATETIME_PATTERN = '/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/';
-	/** the subtype multi-selections are stored with, which Column::SUBTYPE_SELECTION_MULTI does not match */
-	private const SUBTYPE_SELECTION_MULTI = 'multi';
 	private const SUBTYPE_NUMBER_STARS = 'stars';
 	private const SUBTYPE_NUMBER_PROGRESS = 'progress';
 	/** the highest value of the number subtypes that take a whole number in a fixed range */
@@ -47,7 +45,7 @@ class RowObjectInputConverter {
 	public function toCells(RowObjectInput $input, array $columns): array {
 		$columnsByName = [];
 		foreach ($columns as $column) {
-			$columnsByName[self::nameOf($column)] = $column;
+			$columnsByName[$column->objectShapeName()] = $column;
 		}
 
 		$cells = new RowDataInput();
@@ -146,7 +144,7 @@ class RowObjectInputConverter {
 		if (self::isEmptyValue($value)) {
 			return null;
 		}
-		if ($this->isPlainDatetime($column) && is_string($value) && preg_match(self::ISO_DATETIME_PATTERN, $value) === 1) {
+		if (RowObjectSerializer::isDatetimeColumn($column) && is_string($value) && preg_match(self::ISO_DATETIME_PATTERN, $value) === 1) {
 			try {
 				return (new DateTimeImmutable($value, $this->instanceTimezone->get()))->format('U.u');
 			} catch (\Exception) {
@@ -189,20 +187,6 @@ class RowObjectInputConverter {
 		return $value;
 	}
 
-	private function isPlainDatetime(Column $column): bool {
-		return $column->getType() === Column::TYPE_DATETIME
-			&& !in_array($column->getSubtype(), [Column::SUBTYPE_DATETIME_DATE, Column::SUBTYPE_DATETIME_TIME], true);
-	}
-
-	/**
-	 * The name a column has in the object shape: its technical name, or `column_{id}`
-	 * for a column that has none.
-	 */
-	public static function nameOf(Column $column): string {
-		$technicalName = $column->getTechnicalName();
-		return $technicalName !== null && $technicalName !== '' ? $technicalName : 'column_' . $column->getId();
-	}
-
 	/**
 	 * @return array{value: array|string|int|float|null, error: ?string}
 	 */
@@ -211,13 +195,13 @@ class RowObjectInputConverter {
 			return ['value' => null, 'error' => null];
 		}
 		return match (true) {
-			$this->isPlainDatetime($column) => $this->datetime($value),
+			RowObjectSerializer::isDatetimeColumn($column) => $this->datetime($value),
 			$column->getType() === Column::TYPE_TEXT && $column->getSubtype() === Column::SUBTYPE_TEXT_LINK => $this->link($column, $value),
 			$column->getType() === Column::TYPE_NUMBER => $this->number($column, $value),
 			$column->getType() === Column::TYPE_RELATION => $this->relation($value),
 			$column->getType() === Column::TYPE_USERGROUP => $this->usergroups($value),
 			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_SELECTION_CHECK => $this->check($value),
-			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === self::SUBTYPE_SELECTION_MULTI => $this->selectionList($value),
+			$column->getType() === Column::TYPE_SELECTION && $column->getSubtype() === Column::SUBTYPE_MULTI => $this->selectionList($value),
 			$column->getType() === Column::TYPE_TEXT => $this->text($value),
 			default => $this->scalar($value),
 		};
