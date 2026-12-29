@@ -110,6 +110,7 @@ OC.L10N.register(
     "A PHP extension stopped the file upload" : "PHP hedapen batek fitxategi igotzea gelditu du",
     "No file uploaded or file size exceeds maximum of %s" : "Ez da fitxategirik igo edo fitxategi-tamainak gehienezko %s muga gainditzen du",
     "Team not found" : "Ez da lantaldea aurkitu",
+    "Invalid filter value for the selected column or operator." : "Iragazki-balio baliogabea hautatutako zutabe edo eragilearentzat.",
     "A new table row has been created in view %2$s by %1$s." : "%1$s(e)k taulako errenkada berri bat sortu du %2$s ikuspegian.",
     "A new table row has been created in table %2$s by %1$s." : "%1$s(e)k taulako errenkada berri bat sortu du %2$s taulan.",
     "{user} has created a new {row} in view {view}" : "{user}(e)k {row} berri bat sortu du {view} ikuspegian",
