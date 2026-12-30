@@ -109,7 +109,10 @@ class View extends EntitySuper implements JsonSerializable {
 	protected ?string $ownership = null;
 	protected ?string $ownerDisplayName = null;
 
-	protected const VIRTUAL_PROPERTIES = ['isShared', 'onSharePermissions', 'hasShares', 'favorite', 'rowsCount', 'ownership', 'ownerDisplayName'];
+	/** @var array<int, ViewColumnInformation>|null */
+	private ?array $columnSettingsById = null;
+
+	protected const VIRTUAL_PROPERTIES = ['isShared', 'onSharePermissions', 'hasShares', 'favorite', 'rowsCount', 'ownership', 'ownerDisplayName', 'columnSettingsById'];
 
 	public function __construct() {
 		$this->addType('id', 'integer');
@@ -122,6 +125,9 @@ class View extends EntitySuper implements JsonSerializable {
 		if ($name === 'uuid') {
 			$this->setOrAssignUuid($args[0]);
 			return;
+		}
+		if ($name === 'columns') {
+			$this->columnSettingsById = null;
 		}
 		parent::setter($name, $args);
 	}
@@ -143,43 +149,44 @@ class View extends EntitySuper implements JsonSerializable {
 	}
 
 	/**
-	 * @psalm-suppress MismatchingDocblockReturnType
 	 * @return list<int>
 	 */
 	public function getColumnsArray(): array {
-
 		$columnSettings = $this->getColumnsSettingsArray();
 		usort($columnSettings, static fn (ViewColumnInformation $a, ViewColumnInformation $b) => $a->getOrder() - $b->getOrder());
 		return array_map(static fn (ViewColumnInformation $column): int => $column->getId(), $columnSettings);
 	}
 
 	/**
+	 * @return array<int, ViewColumnInformation>
+	 */
+	private function getColumnSettingsById(): array {
+		if ($this->columnSettingsById !== null) {
+			return $this->columnSettingsById;
+		}
+
+		$columns = $this->getArray($this->getColumns());
+		$hasSettings = is_array(reset($columns));
+		$byId = [];
+		foreach ($columns as $index => $column) {
+			$setting = $hasSettings
+				? ViewColumnInformation::fromArray($column)
+				: new ViewColumnInformation($column, order: (int)$index + 1);
+			$byId[$setting->getId()] = $setting;
+		}
+
+		return $this->columnSettingsById = $byId;
+	}
+
+	/**
 	 * @return list<ViewColumnInformation>
 	 */
 	public function getColumnsSettingsArray(): array {
-		$columns = $this->getArray($this->getColumns());
-		if (empty($columns)) {
-			return [];
-		}
-
-		if (is_array(reset($columns))) {
-			return array_values(array_map(ViewColumnInformation::fromArray(...), $columns));
-		}
-
-		$result = [];
-		foreach ($columns as $index => $columnId) {
-			$result[] = new ViewColumnInformation($columnId, order: (int)$index + 1);
-		}
-		return $result;
+		return array_values($this->getColumnSettingsById());
 	}
 
 	public function findColumnSettingsForColumn(int $columnId): ?ViewColumnInformation {
-		foreach ($this->getColumnsSettingsArray() as $columnSettings) {
-			if ($columnSettings->getId() === $columnId) {
-				return $columnSettings;
-			}
-		}
-		return null;
+		return $this->getColumnSettingsById()[$columnId] ?? null;
 	}
 
 	/**
@@ -319,13 +326,10 @@ class View extends EntitySuper implements JsonSerializable {
 	}
 
 	/**
-	 * @psalm-suppress MismatchingDocblockReturnType
-	 * @return int[]
+	 * @return list<int>
 	 */
 	public function getColumnIds(): array {
-		$columns = $this->getColumnsSettingsArray();
-
-		return array_map(static fn (ViewColumnInformation $column): int => $column->getId(), $columns);
+		return array_keys($this->getColumnSettingsById());
 	}
 
 	public function isFederated(): bool {
