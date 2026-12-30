@@ -275,6 +275,7 @@ OC.L10N.register(
     "Searching …" : "Cercant …",
     "No elements found." : "No s'ha trobat cap element.",
     "No recommendations. Start typing." : "No hi ha recomanacions. Comenceu a escriure.",
+    "Delete resource" : "Suprimeix el recurs",
     "Download" : "Baixa",
     "Create rows" : "Crea files",
     "You are not allowed to read this table, but you can still create rows." : "No podeu llegir aquesta taula, però encara podeu crear files.",
