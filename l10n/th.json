@@ -758,7 +758,7 @@
     "You can set a default value by clicking on one of the radio buttons next to the label fields." : "ตั้งค่าเริ่มต้นได้โดยคลิกปุ่มตัวเลือกข้างช่องป้ายกำกับ",
     "Click here to unset default selection." : "คลิกที่นี่เพื่อยกเลิกการเลือกเริ่มต้น",
     "You can set default values by marking the checkboxes next to the label fields." : "ตั้งค่าเริ่มต้นได้โดยทำเครื่องหมายในช่องข้างช่องป้ายกำกับ",
-    "Allowed pattern (regex)" : "รูปแบบที่อนุญาต (regex)",
+    "Allowed pattern (regex)" : "รูปแบบที่อนุญาต (นิพจน์ปกติ)",
     "Maximum text length" : "ความยาวข้อความสูงสุด",
     "Unique value" : "ค่าไม่ซ้ำ",
     "Shows previews for files selected from Files when a preview is available." : "แสดงตัวอย่างของไฟล์ที่เลือกจากไฟล์เมื่อมีตัวอย่าง",
