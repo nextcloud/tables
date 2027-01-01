@@ -252,6 +252,35 @@ class Row2MapperTest extends DatabaseTestCase {
 		$this->assertEquals($expectedAgeOrder, $actualAgeOrder, 'Should sort by Age ASC, then Name ASC');
 	}
 
+	public function testFindAllWithoutValuesReturnsTheRowsOfATableWithoutColumns(): void {
+		$tableId = $this->createTestTable(['title' => 'Without columns'])['id'];
+		$rowIds = [];
+		foreach (['user_a', 'user_b', 'user_c'] as $user) {
+			$rowIds[] = $this->createTestRow($tableId, ['created_by' => $user])['id'];
+		}
+
+		$rows = $this->mapper->findAllWithoutValues($tableId, 'test_user');
+
+		$this->assertSame($rowIds, array_map(static fn ($row): int => $row->getId(), $rows));
+		foreach ($rows as $row) {
+			$this->assertSame($tableId, $row->getTableId());
+			$this->assertNotNull($row->getUuid());
+			$this->assertSame([], $row->getData());
+		}
+	}
+
+	public function testFindAllWithoutValuesFiltersSortsAndPages(): void {
+		$columnIds = $this->extractTestIdentMapping(self::$testDataResult['columns']);
+		$filter = [[['columnId' => $columnIds['department'], 'operator' => 'is-equal', 'value' => 'IT']]];
+		$sort = [['columnId' => $columnIds['age'], 'mode' => 'DESC']];
+
+		$rows = $this->mapper->findAllWithoutValues(self::$testTableId, 'test_user', 2, 0, $filter, $sort);
+
+		// IT: Eve (30), Alice (28), Charlie (25)
+		$this->assertSame([self::$testRowIds[4], self::$testRowIds[0]], array_map(static fn ($row): int => $row->getId(), $rows));
+		$this->assertSame([], $rows[0]->getData());
+	}
+
 	/**
 	 * Converts column names to IDs for Row2Mapper
 	 */

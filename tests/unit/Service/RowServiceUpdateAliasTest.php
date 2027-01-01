@@ -21,6 +21,7 @@ use OCA\Tables\Helper\ColumnsHelper;
 use OCA\Tables\Notification\NotificationHelper;
 use OCA\Tables\Service\ColumnTypes\IColumnTypeBusiness;
 use OCA\Tables\Service\PermissionsService;
+use OCA\Tables\Service\RowQueryResolver;
 use OCA\Tables\Service\RowService;
 use OCA\Tables\Service\RowVisibilityService;
 use OCP\EventDispatcher\Event;
@@ -86,6 +87,7 @@ final class RowServiceUpdateAliasTest extends TestCase {
 			$this->createMock(ActivityManager::class),
 			$this->createMock(NotificationHelper::class),
 			$this->createMock(RowVisibilityService::class),
+			$this->createMock(RowQueryResolver::class),
 		);
 	}
 
