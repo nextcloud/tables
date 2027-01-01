@@ -221,6 +221,71 @@ class ShareServiceTest extends TestCase {
 		$this->shareService->deleteForShareReview(12);
 	}
 
+	private function createTeamShare(): Share {
+		$share = $this->createTableShare();
+		$share->setReceiverType('circle');
+		$share->setReceiver('team');
+		$share->setPermissionRead(true);
+		$share->setPermissionCreate(true);
+		$share->setPermissionUpdate(true);
+		$share->setPermissionDelete(true);
+		return $share;
+	}
+
+	private function createTeamTable(string $teamId): Table {
+		$table = new Table();
+		$table->setId(5);
+		$table->setTeamId($teamId);
+		return $table;
+	}
+
+	public function testTeamShareOfATeamTableCannotBeDeleted(): void {
+		$this->mapper->method('find')->with(12)->willReturn($this->createTeamShare());
+		$this->permissionsService->method('canManageElementById')->willReturn(true);
+		$this->tableMapper->method('find')->with(5)->willReturn($this->createTeamTable('team'));
+		$this->mapper->expects($this->never())->method('delete');
+
+		$this->expectException(PermissionError::class);
+		$this->shareService->delete(12);
+	}
+
+	public function testOtherTeamShareOfATeamTableCanBeDeleted(): void {
+		$this->mapper->method('find')->with(12)->willReturn($this->createTeamShare());
+		$this->permissionsService->method('canManageElementById')->willReturn(true);
+		$this->tableMapper->method('find')->with(5)->willReturn($this->createTeamTable('other-team'));
+		$this->mapper->expects($this->once())->method('delete');
+
+		$this->shareService->delete(12);
+	}
+
+	/**
+	 * @dataProvider reducedTeamPermissionProvider
+	 */
+	public function testTeamShareOfATeamTableCannotBeReduced(string $permission): void {
+		$this->mapper->method('find')->with(12)->willReturn($this->createTeamShare());
+		$this->permissionsService->method('canManageElementById')->willReturn(true);
+		$this->tableMapper->method('find')->with(5)->willReturn($this->createTeamTable('team'));
+		$this->mapper->expects($this->never())->method('update');
+
+		$this->expectException(PermissionError::class);
+		$this->shareService->updatePermission(12, [$permission => false]);
+	}
+
+	public static function reducedTeamPermissionProvider(): array {
+		return [['read'], ['create'], ['update'], ['delete']];
+	}
+
+	public function testTeamShareOfATeamTableCanBeExtended(): void {
+		$this->mapper->method('find')->with(12)->willReturn($this->createTeamShare());
+		$this->mapper->method('update')->willReturnArgument(0);
+		$this->permissionsService->method('canManageElementById')->willReturn(true);
+		$this->tableMapper->method('find')->with(5)->willReturn($this->createTeamTable('team'));
+
+		$share = $this->shareService->updatePermission(12, ['manage' => true]);
+
+		$this->assertTrue($share->getPermissionManage());
+	}
+
 	public function testUpdatePermissionThrowsOnContextShare(): void {
 		$share = new Share();
 		$share->setNodeType('context');

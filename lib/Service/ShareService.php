@@ -622,6 +622,28 @@ class ShareService extends SuperService {
 	}
 
 	/**
+	 * The share that gives the team of a team table access to it.
+	 *
+	 * @throws InternalError
+	 */
+	private function isTeamOwnershipShare(Share $share): bool {
+		if ($share->getNodeType() !== 'table' || $share->getReceiverType() !== ShareReceiverType::CIRCLE) {
+			return false;
+		}
+
+		try {
+			$teamId = $this->tableMapper->find($share->getNodeId())->getTeamId();
+		} catch (DoesNotExistException) {
+			return false;
+		} catch (MultipleObjectsReturnedException|Exception $e) {
+			$this->logger->error($e->getMessage(), ['exception' => $e]);
+			throw new InternalError(static::class . ' - ' . __FUNCTION__ . ': ' . $e->getMessage());
+		}
+
+		return $teamId !== null && $teamId === $share->getReceiver();
+	}
+
+	/**
 	 * @param int $id
 	 * @param array<string, bool> $permissions
 	 * @return Share
@@ -649,6 +671,14 @@ class ShareService extends SuperService {
 		// security
 		if (!$this->permissionsService->canManageElementById($item->getNodeId(), $item->getNodeType())) {
 			throw new PermissionError('PermissionError: can not update share with id ' . $id);
+		}
+
+		if ($this->isTeamOwnershipShare($item)) {
+			foreach (['read', 'create', 'update', 'delete'] as $permission) {
+				if (($permissions[$permission] ?? null) === false) {
+					throw new PermissionError('PermissionError: can not reduce the permissions of the team share of a team table');
+				}
+			}
 		}
 
 		$share = $this->applyPermissions($item, $permissions);
@@ -721,6 +751,10 @@ class ShareService extends SuperService {
 		// security
 		if (!$this->permissionsService->canManageElementById($item->getNodeId(), $item->getNodeType())) {
 			throw new PermissionError('PermissionError: can not delete share with id ' . $id);
+		}
+
+		if ($this->isTeamOwnershipShare($item)) {
+			throw new PermissionError('PermissionError: can not delete the team share of a team table');
 		}
 
 		$this->triggerShareActivity($item, ActivityManager::SUBJECT_SHARE_DELETE);
