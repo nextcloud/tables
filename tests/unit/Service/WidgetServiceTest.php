@@ -94,7 +94,7 @@ class WidgetServiceTest extends DatabaseTestCase {
 	 * A node relation of the application of the test pages.
 	 */
 	private function rel(int $number): int {
-		return $this->relations[$number] ??= $this->insertRow('tables_contexts_rel_context_node', ['context_id' => self::CONTEXT, 'node_id' => $number, 'node_type' => 0, 'permissions' => 1]);
+		return $this->relations[$number] ??= $this->insertRow('tables_contexts_rel_context_node', ['context_id' => self::CONTEXT, 'node_id' => $number, 'node_type' => 0, 'permissions' => 1, 'slug' => 'table_' . $number]);
 	}
 
 	/**
@@ -109,7 +109,7 @@ class WidgetServiceTest extends DatabaseTestCase {
 	}
 
 	public function testASourceOfAnotherApplicationIsRefusedOnInsertAndSync(): void {
-		$foreign = $this->insertRow('tables_contexts_rel_context_node', ['context_id' => self::OTHER_CONTEXT, 'node_id' => 1, 'node_type' => 0, 'permissions' => 1]);
+		$foreign = $this->insertRow('tables_contexts_rel_context_node', ['context_id' => self::OTHER_CONTEXT, 'node_id' => 1, 'node_type' => 0, 'permissions' => 1, 'slug' => 'table_1']);
 		$widget = $this->insert($this->page, 'data', null, $this->position(0, 0, 6, 5), [], $this->rel(1));
 
 		try {

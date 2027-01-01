@@ -329,6 +329,7 @@
                 "required": [
                     "id",
                     "name",
+                    "slug",
                     "iconName",
                     "description",
                     "owner",
@@ -340,6 +341,9 @@
                         "format": "int64"
                     },
                     "name": {
+                        "type": "string"
+                    },
+                    "slug": {
                         "type": "string"
                     },
                     "iconName": {
@@ -12748,7 +12752,7 @@
                                     "nodes": {
                                         "type": "array",
                                         "default": [],
-                                        "description": "optional nodes to be connected to this context. Each table or view must be listed only once. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.",
+                                        "description": "optional nodes to be connected to this context, each with an optional slug unique within the context; table_<number> and view_<number> are reserved for automatic slugs. Each table or view must be listed only once. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.",
                                         "items": {
                                             "type": "object",
                                             "required": [
@@ -12767,9 +12771,18 @@
                                                 "permissions": {
                                                     "type": "integer",
                                                     "format": "int64"
+                                                },
+                                                "slug": {
+                                                    "type": "string"
                                                 }
                                             }
                                         }
+                                    },
+                                    "slug": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "Slug of the context, unique on the instance and fixed once given; application_<number> is reserved for automatic slugs, and application_{id} is used when omitted. A slug is a name for the whole instance: creating an application with a slug that another application has is refused, so the slug must not hold confidential information"
                                     }
                                 }
                             }
@@ -13177,7 +13190,7 @@
                                     "nodes": {
                                         "type": "array",
                                         "nullable": true,
-                                        "description": "provide this parameter to set a new list of nodes. Each table or view must be listed only once. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.",
+                                        "description": "provide this parameter to set a new list of nodes. Each table or view must be listed only once. An added node can get a slug other than the reserved table_<number> and view_<number>, a node that is kept keeps its slug, and a node that is removed frees its slug. A node gets another slug only by being removed and added again, which deletes its menu items, widget sources and page placements and gives it a new relation id. When permissions are omitted, a node that is added gets read permissions and a node that is already in the context keeps its permissions. Permissions are a bitmask of read (1), create (2), update (4), delete (8) and manage (16) that includes read.",
                                         "items": {
                                             "type": "object",
                                             "required": [
@@ -13200,9 +13213,18 @@
                                                 "order": {
                                                     "type": "integer",
                                                     "format": "int64"
+                                                },
+                                                "slug": {
+                                                    "type": "string"
                                                 }
                                             }
                                         }
+                                    },
+                                    "slug": {
+                                        "type": "string",
+                                        "nullable": true,
+                                        "default": null,
+                                        "description": "the slug of the context, which cannot be changed: another slug than the current one is refused"
                                     }
                                 }
                             }
@@ -13377,7 +13399,7 @@
                         }
                     },
                     "400": {
-                        "description": "bad request",
+                        "description": "invalid or taken slug, a slug change on the context or a kept node, or another bad request",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -14188,7 +14210,7 @@
                                     },
                                     "nodes": {
                                         "type": "array",
-                                        "description": "Ordered meta data of the related nodes",
+                                        "description": "Ordered meta data of the related nodes; a new node keeps its slug from the scheme when it is valid, unreserved and free",
                                         "items": {
                                             "type": "object",
                                             "required": [
@@ -14207,6 +14229,9 @@
                                                 "permissions": {
                                                     "type": "integer",
                                                     "format": "int64"
+                                                },
+                                                "slug": {
+                                                    "type": "string"
                                                 }
                                             }
                                         }

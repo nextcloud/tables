@@ -81,6 +81,7 @@ class ContextMapperTeamShareTest extends DatabaseTestCase {
 		$qb->insert('tables_contexts_context')
 			->values([
 				'name' => $qb->createNamedParameter('Team application'),
+				'slug' => $qb->createNamedParameter('team_application_' . bin2hex(random_bytes(8))),
 				'icon' => $qb->createNamedParameter('app'),
 				'description' => $qb->createNamedParameter(''),
 				'owner_id' => $qb->createNamedParameter(self::OWNER),

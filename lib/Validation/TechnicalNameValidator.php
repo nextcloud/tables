@@ -8,8 +8,9 @@
 namespace OCA\Tables\Validation;
 
 /**
- * The rule for technical names of columns, views and menu items and for page slugs: lower case
- * letters, digits and underscores, starting with a letter, at most 200 characters.
+ * The rule for technical names of columns, views and menu items and for the slugs of
+ * applications, their tables, views and pages: lower case letters, digits and underscores,
+ * starting with a letter, at most 200 characters.
  * Callers report a broken rule in their own words.
  */
 class TechnicalNameValidator {

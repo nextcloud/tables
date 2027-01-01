@@ -37,7 +37,7 @@ class ContextMapper extends QBMapper {
 
 		$qb->select(
 			'c.*',
-			'r.id as node_rel_id', 'r.node_id', 'r.node_type', 'r.permissions',
+			'r.id as node_rel_id', 'r.node_id', 'r.node_type', 'r.permissions', 'r.slug as node_slug',
 			'p.id as page_id', 'p.page_type', 'p.slug as page_slug', 'p.title as page_title', 'p.icon as page_icon', 'p.description as page_description',
 			'pc.id as content_id', 'pc.order',
 			'n.display_mode as display_mode_default',
@@ -86,6 +86,7 @@ class ContextMapper extends QBMapper {
 		$formatted = [
 			'id' => $rows[0]['id'],
 			'name' => $rows[0]['name'],
+			'slug' => $rows[0]['slug'],
 			'icon' => $rows[0]['icon'],
 			'description' => $rows[0]['description'],
 			'owner_id' => $rows[0]['owner_id'],
@@ -125,6 +126,7 @@ class ContextMapper extends QBMapper {
 				'node_id' => (int)$item['node_id'],
 				'node_type' => (int)$item['node_type'],
 				'permissions' => (int)$item['permissions'],
+				'slug' => $item['node_slug'],
 			];
 			return $carry;
 		}, []);
@@ -293,6 +295,31 @@ class ContextMapper extends QBMapper {
 		}
 
 		return $resultEntities;
+	}
+
+	/**
+	 * The application slugs that are the base or the base with a suffix _...,
+	 * the slugs a suffixed form of the base can collide with.
+	 *
+	 * @return array<string, true>
+	 * @throws Exception
+	 */
+	public function findSlugsWithBase(string $base): array {
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('slug')
+			->from($this->table)
+			->where($qb->expr()->orX(
+				$qb->expr()->eq('slug', $qb->createNamedParameter($base)),
+				$qb->expr()->like('slug', $qb->createNamedParameter($this->db->escapeLikeParameter($base . '_') . '%')),
+			));
+
+		$result = $qb->executeQuery();
+		$slugs = [];
+		while ($row = $result->fetchAssociative()) {
+			$slugs[(string)$row['slug']] = true;
+		}
+		$result->closeCursor();
+		return $slugs;
 	}
 
 	/**
