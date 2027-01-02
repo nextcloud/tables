@@ -4,9 +4,10 @@
  */
 
 import { test, expect } from '../support/fixtures'
+import { createGroup, ocsRequest, uploadFile } from '../support/api'
 import * as fs from 'fs'
 import { type Page } from '@playwright/test'
-import { clickOnTableThreeDotMenu, getTutorialTableName, loadTable } from '../support/commands'
+import { clickOnTableThreeDotMenu, createTable, getNavigationNodeId, getTutorialTableName, loadTable } from '../support/commands'
 
 async function fillSearchInput(page: Page, value: string) {
 	// Scope to the NcTable container to avoid matching Nextcloud header search elements
@@ -34,6 +35,51 @@ async function selectFirstRow(page: Page) {
 }
 
 test.describe('CSV export', () => {
+
+	test('Reimport exported users and groups without the ID column', async ({ userPage: { page, user }, request }) => {
+		const group = { id: 'group_' + user.userId, type: 1 }
+		await createGroup(request, group.id)
+		await page.goto('/index.php/apps/tables')
+		await createTable(page, 'People')
+		const id = await getNavigationNodeId(page, 'table', 'People')
+		const column = await ocsRequest(page.request, user, {
+			method: 'POST', url: '/index.php/apps/tables/api/1/columns',
+			data: { tableId: id, title: 'Members', type: 'usergroup', mandatory: false, usergroupMultipleItems: true, usergroupSelectUsers: true, usergroupSelectGroups: true },
+		})
+		const columnId = (await column.json()).id
+		const url = `/index.php/apps/tables/api/1/tables/${id}/rows`
+		const member = { id: user.userId, type: 0 }
+		for (const value of [[member], [member, group]]) {
+			await ocsRequest(page.request, user, { method: 'POST', url, data: { data: { [columnId]: value } } })
+		}
+
+		await page.reload()
+		await expect(page.locator('[data-cy="customTableRow"]')).toHaveCount(2)
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			clickOnTableThreeDotMenu(page, 'Export all rows'),
+		])
+		const csv = fs.readFileSync(await download.path(), 'utf8')
+		expect(csv).toContain(`"${member.id}, ${group.id}"`)
+		await uploadFile(page.request, user, 'people.csv', 'text/csv', csv)
+		const response = await ocsRequest(page.request, user, {
+			method: 'POST', url: `/index.php/apps/tables/v2/import/table/${id}`,
+			data: { path: '/people.csv', columnsConfig: [{ action: 'ignore' }] },
+		})
+		expect((await response.json()).result).toMatchObject({ insertedRowsCount: 2, errorsParsingCount: 0, errorsCount: 0 })
+
+		await uploadFile(page.request, user, 'unknown.csv', 'text/csv', csv.replaceAll(member.id, 'missing_' + member.id))
+		const update = await ocsRequest(page.request, user, {
+			method: 'POST', url: `/index.php/apps/tables/v2/import/table/${id}`,
+			data: { path: '/unknown.csv', columnsConfig: [{ action: 'exist', existColumn: { id: -1 } }] },
+		})
+		expect((await update.json()).result).toMatchObject({ updatedRowsCount: 0, errorsParsingCount: 2, errorsCount: 0 })
+
+		const rows = await (await ocsRequest(page.request, user, { method: 'GET', url })).json()
+		expect(rows).toHaveLength(4)
+		expect(rows[2].data).toMatchObject([{ columnId, value: [member] }])
+		expect(rows[3].data).toMatchObject([{ columnId, value: [member, group] }])
+	})
 
 	test('Export all rows is always available in the three-dot menu', async ({ userPage: { page } }) => {
 		await page.goto('/index.php/apps/tables')
