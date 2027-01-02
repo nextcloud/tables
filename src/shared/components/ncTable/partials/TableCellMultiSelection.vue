@@ -4,7 +4,7 @@
 -->
 <template>
 	<div class="cell-multi-selection" :style="{ opacity: !canEditCell() ? 0.6 : 1 }">
-		<div v-if="!isEditing" class="non-edit-mode" @click="handleStartEditing">
+		<div v-if="!isEditing" class="non-edit-mode" @click="editOnDoubleClick($event, handleStartEditing)">
 			<ul>
 				<li v-for="v in getObjects()" :key="v.id">
 					{{ v.label }}<span v-if="v.deleted" :title="t('tables', 'This option is outdated.')">&nbsp;⚠️</span>

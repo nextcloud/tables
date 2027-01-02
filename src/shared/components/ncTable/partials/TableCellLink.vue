@@ -5,7 +5,7 @@
 <template>
 	<div class="cell-link">
 		<div v-if="!isEditing" class="non-edit-mode"
-			@click="handleStartEditing"
+			@click="editOnDoubleClick($event, handleStartEditing)"
 			@keydown.enter="handleStartEditing"
 			@keydown.space.prevent="handleStartEditing">
 			<a v-if="showImagePreview"
