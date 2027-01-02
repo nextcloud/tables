@@ -16,6 +16,7 @@ namespace OCA\Tables\Analytics;
 
 use OCA\Tables\Db\Column;
 use OCA\Tables\Db\Row2;
+use OCA\Tables\Db\View;
 use OCA\Tables\Service\ColumnService;
 use OCA\Tables\Service\RelationService;
 use OCA\Tables\Service\RowService;
@@ -57,6 +58,13 @@ final class AnalyticsDatasourceTest extends TestCase {
 		);
 	}
 
+	public function testMetadataOptionDefaultsToNo(): void {
+		$options = array_column($this->datasource->getTemplate(), null, 'id');
+
+		self::assertSame('tf', $options['includeMetadata']['type']);
+		self::assertSame('false-No/true-Yes', $options['includeMetadata']['placeholder']);
+	}
+
 	public function testReadDataAddsCountColumn(): void {
 		$this->mockTableData();
 
@@ -80,6 +88,7 @@ final class AnalyticsDatasourceTest extends TestCase {
 		$result = $this->datasource->readData([
 			'tableId' => '123',
 			'user_id' => 'user1',
+			'includeMetadata' => 'false',
 			'columns' => '1,3',
 		]);
 
@@ -89,6 +98,49 @@ final class AnalyticsDatasourceTest extends TestCase {
 			['Alpha', 1],
 			['Beta', 1],
 		], $result['data']);
+	}
+
+	public function testTableMetadataPrecedesCount(): void {
+		$row = $this->createRow('Alpha', 5);
+		$row->setId(42);
+		$row->setCreatedBy('alice');
+		$row->setLastEditBy('bob');
+		$row->setCreatedAt('2026-01-02 03:04:05');
+		$row->setLastEditAt('2026-02-03 04:05:06');
+		$this->columnService->method('findAllByTable')->willReturn([$this->createColumn(1, 'Name', 'text')]);
+		$this->rowService->method('findAllByTable')->willReturn([$row]);
+
+		$result = $this->datasource->readData([
+			'tableId' => '123',
+			'user_id' => 'user1',
+			'includeMetadata' => 'true',
+		]);
+
+		self::assertSame(['Name', 'ID', 'Creator', 'Last editor', 'Created at', 'Last edited at', 'Count'], $result['header']);
+		self::assertSame(['Name', 'ID', 'Creator', 'Last editor', 'Created at', 'Last edited at'], $result['dimensions']);
+		self::assertSame([['Alpha', 42, 'alice', 'bob', '2026-01-02 03:04:05', '2026-02-03 04:05:06', 1]], $result['data']);
+	}
+
+	public function testViewOnlyOffersConfiguredMetadataForColumnSelection(): void {
+		$view = new View();
+		$view->setColumnsArray([1, Column::TYPE_META_CREATED_AT, Column::TYPE_META_ID]);
+		$row = $this->createRow('Alpha', 5);
+		$row->setId(42);
+		$row->setCreatedBy('alice');
+		$row->setCreatedAt('2026-01-02 03:04:05');
+		$this->viewService->expects($this->once())->method('find')->with(7, true, 'viewer')->willReturn($view);
+		$this->columnService->method('findAllByView')->with(7, 'viewer')->willReturn([$this->createColumn(1, 'Name', 'text')]);
+		$this->rowService->method('findAllByView')->with(7, 'viewer')->willReturn([$row]);
+
+		$result = $this->datasource->readData([
+			'tableId' => '123:7',
+			'user_id' => 'viewer',
+			'includeMetadata' => 'true',
+			'columns' => '3,2,4',
+		]);
+
+		self::assertSame(['Created at', 'ID', 'Count'], $result['header']);
+		self::assertSame([['2026-01-02 03:04:05', 42, 1]], $result['data']);
 	}
 
 	public function testReadDataFormatsDisplayValuesForAnalytics(): void {

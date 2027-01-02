@@ -113,6 +113,12 @@ class AnalyticsDatasource implements IDatasource {
 			'placeholder' => $tableString
 		];
 		$template[] = [
+			'id' => 'includeMetadata',
+			'name' => $this->l10n->t('Include metadata'),
+			'placeholder' => 'false-' . $this->l10n->t('No') . '/true-' . $this->l10n->t('Yes'),
+			'type' => 'tf'
+		];
+		$template[] = [
 			'id' => 'columns',
 			'name' => $this->l10n->t('Select columns'),
 			'placeholder' => $this->l10n->t('e.g. 1,2,4 or leave empty'),
@@ -150,13 +156,14 @@ class AnalyticsDatasource implements IDatasource {
 		// get the ids which come in the format tableId:viewId
 		$ids = explode(':', (string)$option['tableId']);
 		$this->userId = $option['user_id'];
+		$includeMetadata = ($option['includeMetadata'] ?? 'false') === 'true';
 
 		if (count($ids) === 1) {
 			// it's a table
-			$data = $this->getData((int)$ids[0], null, null);
+			$data = $this->getData((int)$ids[0], $includeMetadata);
 		} elseif (count($ids) === 2) {
 			// it's a view
-			$data = $this->getData((int)$ids[1], null, null, 'view');
+			$data = $this->getData((int)$ids[1], $includeMetadata, 'view');
 		}
 
 		// extract the header from the first row
@@ -197,8 +204,7 @@ class AnalyticsDatasource implements IDatasource {
 	 * this was taken over from the former API
 	 *
 	 * @param int $nodeId
-	 * @param int|null $limit
-	 * @param int|null $offset
+	 * @param bool $includeMetadata
 	 * @param string|null $nodeType
 	 * @return array
 	 * @throws DoesNotExistException
@@ -207,14 +213,26 @@ class AnalyticsDatasource implements IDatasource {
 	 * @throws NotFoundError
 	 * @throws PermissionError
 	 */
-	private function getData(int $nodeId, ?int $limit, ?int $offset, ?string $nodeType = null): array {
+	private function getData(int $nodeId, bool $includeMetadata, ?string $nodeType = null): array {
+		$metadata = $includeMetadata ? [
+			Column::TYPE_META_ID => $this->l10n->t('ID'),
+			Column::TYPE_META_CREATED_BY => $this->l10n->t('Creator'),
+			Column::TYPE_META_UPDATED_BY => $this->l10n->t('Last editor'),
+			Column::TYPE_META_CREATED_AT => $this->l10n->t('Created at'),
+			Column::TYPE_META_UPDATED_AT => $this->l10n->t('Last edited at'),
+		] : [];
+
 		if ($nodeType === 'view') {
 			$columns = $this->columnService->findAllByView($nodeId, $this->userId);
-			$rows = $this->rowService->findAllByView($nodeId, $this->userId, $limit, $offset);
+			if ($includeMetadata) {
+				$view = $this->viewService->find($nodeId, true, $this->userId);
+				$metadata = array_intersect_key($metadata, array_flip($view->getColumnIds()));
+			}
+			$rows = $this->rowService->findAllByView($nodeId, $this->userId);
 		} else {
 			// if no nodeType is provided, the old table selection is used to not break anything
 			$columns = $this->columnService->findAllByTable($nodeId, $this->userId);
-			$rows = $this->rowService->findAllByTable($nodeId, $this->userId, $limit, $offset);
+			$rows = $this->rowService->findAllByTable($nodeId, $this->userId);
 		}
 
 		$data = [];
@@ -224,10 +242,12 @@ class AnalyticsDatasource implements IDatasource {
 		foreach ($columns as $column) {
 			$header[] = $column->getTitle();
 		}
+		$header = array_merge($header, $metadata);
 		$header[] = $this->l10n->t('Count');
 		$data[] = $header;
 
 		// now add the rows
+		$metadataIds = array_keys($metadata);
 		foreach ($rows as $row) {
 			$rowData = $row->getData();
 			$line = [];
@@ -243,6 +263,15 @@ class AnalyticsDatasource implements IDatasource {
 					$value = $this->formatDefaultValue($column);
 				}
 				$line[] = $value;
+			}
+			foreach ($metadataIds as $id) {
+				$line[] = match ($id) {
+					Column::TYPE_META_ID => $row->getId(),
+					Column::TYPE_META_CREATED_BY => $row->getCreatedBy(),
+					Column::TYPE_META_UPDATED_BY => $row->getLastEditBy(),
+					Column::TYPE_META_CREATED_AT => $row->getCreatedAt(),
+					Column::TYPE_META_UPDATED_AT => $row->getLastEditAt(),
+				} ?? '';
 			}
 			$line[] = 1; // constant 1 for the count column
 			$data[] = $line;
