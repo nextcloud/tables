@@ -9,8 +9,10 @@ import {
 	createContext,
 	createTable,
 	createTextLineColumn,
+	createView,
 	loadContext,
 	loadTable,
+	loadView,
 	openContextEditModal,
 	openCreateColumnModal,
 	openCreateRowModal,
@@ -43,7 +45,7 @@ async function selectFromVueDropdown(page: Page, label: string, value: string) {
 test.describe('Test column relation', () => {
 	test.setTimeout(60000)
 
-	test('Create relation column, row, and verify label in table', async ({ userPage: { page } }) => {
+	test('A required relation preselects its only available row', async ({ userPage: { page } }) => {
 		await page.goto('/index.php/apps/tables')
 
 		// source table with one row
@@ -76,12 +78,14 @@ test.describe('Test column relation', () => {
 		await targetColumnsResponse
 		await selectFromVueDropdown(page, 'Select label for relation selection', sourceColumnTitle)
 
+		const mandatorySwitch = page.getByRole('dialog', { name: 'Create column' })
+			.getByText('Mandatory', { exact: true }).locator('+ div').getByRole('switch')
+		await mandatorySwitch.check({ force: true })
 		await page.locator('[data-cy="createColumnSaveBtn"]').click()
 		await expect(
 			page.locator('[data-cy="ncTable"] table tr th').filter({ hasText: relationColumnTitle }),
 		).toBeVisible()
 
-		// create a row in the target and select the source row as relation
 		const relationOptionsResponse = page.waitForResponse(
 			r => r.url().includes('/apps/tables/api/1/')
 				&& r.url().includes('/relations')
@@ -89,11 +93,19 @@ test.describe('Test column relation', () => {
 		)
 		await openCreateRowModal(page)
 		await relationOptionsResponse
-		await selectFromVueDropdown(page, 'Select relation value', 'Alice')
+		await expect(page.locator('.relation-select .vs__selected')).toHaveText('Alice')
 		await page.locator('[data-cy="createRowSaveButton"]').click()
 		await expect(
 			page.locator('[data-cy="ncTable"] [data-cy="customTableRow"]').filter({ hasText: 'Alice' }),
 		).toBeVisible()
+
+		const viewTitle = 'View with table-required relation'
+		await createView(page, viewTitle)
+		await loadView(page, viewTitle)
+		await openCreateRowModal(page)
+		const relation = page.locator('[data-cy="createRowModal"] .relation-select')
+		await expect(relation.locator('.vs__selected')).toHaveText('Alice')
+		await expect(relation.locator('.vs__clear')).toBeHidden()
 	})
 
 	test('Relation labels render inside an application context', async ({ userPage: { page } }) => {
@@ -144,6 +156,7 @@ test.describe('Test column relation', () => {
 		)
 		await openCreateRowModal(page)
 		await relationOptionsResponse
+		await expect(page.locator('.relation-select .vs__selected')).toHaveCount(0)
 		await selectFromVueDropdown(page, 'Select relation value', 'Bob')
 		await page.locator('[data-cy="createRowSaveButton"]').click()
 
